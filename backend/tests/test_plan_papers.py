@@ -256,5 +256,8 @@ async def test_replanning_once_revision_has_started_says_so(client, tutor, group
         await s.commit()
     async with async_session() as s:
         g = await s.get(Group, group["id"])
-        with pytest.raises(PlanStateError, match="Revision has to start after today"):
+        with pytest.raises(
+            PlanStateError,
+            match="Revision has already started, so there is nothing left to re-plan",
+        ):
             await replan(s, group=g, today=server_today())

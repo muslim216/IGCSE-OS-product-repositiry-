@@ -79,6 +79,9 @@ async def replan(session: AsyncSession, *, group: Group, today: date) -> Teachin
         JobStatus.running,
     ):
         raise PlanStateError("A plan is already being drafted. Wait for it to finish.")
+    # Said plainly: the generic prefix below would read as a fault in the inputs.
+    if accepted.revision_start_date is not None and accepted.revision_start_date <= today:
+        raise PlanStateError("Revision has already started, so there is nothing left to re-plan.")
     # An exam date that has passed cannot be planned toward.
     try:
         validate_inputs(
