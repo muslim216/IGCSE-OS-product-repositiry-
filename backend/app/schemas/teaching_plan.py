@@ -38,7 +38,8 @@ PAPER_NAME_MAX = 80
 class PaperIn(BaseModel):
     #: A blank or missing name is refused by the service with a plain message.
     name: str = ""
-    exam_date: date
+    #: A missing date is refused by the service with a plain message too.
+    exam_date: date | None = None
 
 
 class PaperOut(BaseModel):

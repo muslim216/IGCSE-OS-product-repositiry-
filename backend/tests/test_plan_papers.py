@@ -8,6 +8,7 @@ from sqlalchemy import select
 from app.db import async_session
 from app.models import TeachingPlan, TeachingPlanPaper
 from tests.factories import server_today
+from tests.plan_world import make_chapters, make_plan
 
 
 def _day(offset: int) -> str:
@@ -98,7 +99,7 @@ async def test_a_seventh_paper_is_refused_and_nothing_is_saved(client, tutor, gr
     assert (await client.get(_url(group), headers=tutor["headers"])).json()["draft"] is None
 
 
-async def test_no_papers_and_no_exam_date_is_refused(client, tutor, group):
+async def test_an_empty_papers_list_is_refused(client, tutor, group):
     resp = await _put(client, tutor, group, papers=[])
     assert resp.status_code == 422
     assert resp.json()["detail"] == "A plan can have between 1 and 6 papers"
@@ -161,3 +162,99 @@ async def test_another_organizations_plan_papers_are_not_readable_or_writable(
     assert put.status_code == 404
     mine = (await client.get(_url(group), headers=tutor["headers"])).json()["draft"]
     assert mine["papers"] == [_paper("A", 120), _paper("B", 140)]
+
+
+async def _raw_put(client, tutor, group, body):
+    return await client.put(_url(group, "/inputs"), json=body, headers=tutor["headers"])
+
+
+async def test_omitting_papers_and_exam_date_is_refused_in_plain_words(client, tutor, group):
+    resp = await _put(client, tutor, group)
+    assert resp.status_code == 422
+    assert resp.json()["detail"] == "Give your exam date, or at least one paper"
+
+
+async def test_a_paper_without_a_date_is_a_plain_message_not_a_validation_dump(
+    client, tutor, group
+):
+    resp = await _put(client, tutor, group, papers=[{"name": "A"}])
+    assert resp.status_code == 422
+    assert resp.json()["detail"] == "Every paper needs an exam date"
+
+
+@pytest.mark.parametrize("offset", [0, -3])
+async def test_revision_that_is_not_after_today_is_refused(client, tutor, group, offset):
+    resp = await _put(
+        client, tutor, group, papers=[_paper("A", 120)], revision_start_date=_day(offset)
+    )
+    assert resp.status_code == 422
+    assert resp.json()["detail"] == "Revision has to start after today"
+    assert (await client.get(_url(group), headers=tutor["headers"])).json()["draft"] is None
+
+
+async def test_revision_tomorrow_is_allowed(client, tutor, group):
+    resp = await _put(client, tutor, group, papers=[_paper("A", 120)], revision_start_date=_day(1))
+    assert resp.status_code == 200, resp.text
+
+
+async def test_an_old_tab_sending_only_exam_date_keeps_papers_and_revision(client, tutor, group):
+    await _put(
+        client,
+        tutor,
+        group,
+        papers=[_paper("Paper 1", 120), _paper("Paper 2", 130)],
+        revision_start_date=_day(90),
+    )
+    # What the old bundle sends: no `papers`, no `revision_start_date`.
+    resp = await _put(client, tutor, group, exam_date=_day(125))
+    assert resp.status_code == 200, resp.text
+    draft = resp.json()["draft"]
+    # The first paper moves; the rest stay.
+    assert [(p["name"], p["exam_date"]) for p in draft["papers"]] == [
+        ("Paper 1", _day(125)),
+        ("Paper 2", _day(130)),
+    ]
+    assert draft["exam_date"] == _day(125)
+    assert draft["revision_start_date"] == _day(90)
+
+
+async def test_sending_revision_null_explicitly_clears_it(client, tutor, group):
+    await _put(client, tutor, group, papers=[_paper("A", 120)], revision_start_date=_day(90))
+    resp = await _put(client, tutor, group, papers=[_paper("A", 120)], revision_start_date=None)
+    assert resp.json()["draft"]["revision_start_date"] is None
+
+
+async def test_an_old_tab_that_would_pass_revision_the_new_paper_date_is_refused(
+    client, tutor, group
+):
+    await _put(client, tutor, group, papers=[_paper("A", 120)], revision_start_date=_day(90))
+    resp = await _put(client, tutor, group, exam_date=_day(60))
+    assert resp.status_code == 422
+    assert resp.json()["detail"] == "Revision has to start on or before your first paper"
+    kept = (await client.get(_url(group), headers=tutor["headers"])).json()["draft"]
+    assert kept["papers"] == [_paper("A", 120)]
+
+
+async def test_a_new_plan_with_only_exam_date_still_gets_one_exam_paper(client, tutor, group):
+    resp = await _put(client, tutor, group, exam_date=_day(100))
+    assert resp.json()["draft"]["papers"] == [_paper("Exam", 100)]
+
+
+async def test_replanning_once_revision_has_started_says_so(client, tutor, group, subject):
+    from app.models import Group
+    from app.services.plan_replan import replan
+    from app.services.teaching_plan import PlanStateError
+
+    ch = await make_chapters(subject)
+    plan_id, _ = await make_plan(
+        group, tutor, [(ch["c1"], server_today() + timedelta(days=14), None)]
+    )
+    async with async_session() as s:
+        (await s.get(TeachingPlan, plan_id)).revision_start_date = server_today() - timedelta(
+            days=2
+        )
+        await s.commit()
+    async with async_session() as s:
+        g = await s.get(Group, group["id"])
+        with pytest.raises(PlanStateError, match="Revision has to start after today"):
+            await replan(s, group=g, today=server_today())

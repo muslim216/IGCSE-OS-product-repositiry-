@@ -18320,15 +18320,19 @@
             "default": ""
           },
           "exam_date": {
-            "type": "string",
-            "format": "date",
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Exam Date"
           }
         },
         "type": "object",
-        "required": [
-          "exam_date"
-        ],
         "title": "PaperIn"
       },
       "PaperOut": {

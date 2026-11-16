@@ -6401,11 +6401,8 @@ export interface components {
              * @default
              */
             name: string;
-            /**
-             * Exam Date
-             * Format: date
-             */
-            exam_date: string;
+            /** Exam Date */
+            exam_date?: string | null;
         };
         /** PaperOut */
         PaperOut: {

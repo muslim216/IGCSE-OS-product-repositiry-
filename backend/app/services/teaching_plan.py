@@ -230,16 +230,32 @@ class PaperSpec:
     exam_date: date
 
 
+class _KeepType:
+    """The type of `KEEP`: "not sent", which is not the same as "sent as null"."""
+
+
+KEEP = _KeepType()
+
 #: What a plan from before papers shows, and what a lone exam date becomes.
 DEFAULT_PAPER_NAME = "Exam"
 
 
 def normalise_papers(
-    papers: Sequence[Mapping[str, Any]] | None, exam_date: date | None
+    papers: Sequence[Mapping[str, Any]] | None,
+    exam_date: date | None,
+    existing: Sequence[PaperSpec] = (),
 ) -> list[PaperSpec]:
     """The plan's papers in date order. `papers` wins; a lone `exam_date` becomes one
-    paper named "Exam" so a client that predates papers keeps working (T-076)."""
+    paper named "Exam" so a client that predates papers keeps working (T-076).
+
+    When `papers` is absent and the plan already has some (`existing`), an old browser
+    tab is saving only the exam date: keep the papers and move the first one's date."""
     if papers is None:
+        if existing:
+            moved = list(existing)
+            if exam_date is not None:
+                moved[0] = PaperSpec(moved[0].name, exam_date)
+            return sorted(moved, key=lambda p: p.exam_date)
         if exam_date is None:
             raise PlanInputError("Give your exam date, or at least one paper")
         return [PaperSpec(DEFAULT_PAPER_NAME, exam_date)]
@@ -253,6 +269,8 @@ def normalise_papers(
             raise PlanInputError("Every paper needs a name")
         if len(name) > PAPER_NAME_MAX:
             raise PlanInputError(f"A paper name can be at most {PAPER_NAME_MAX} characters")
+        if paper.get("exam_date") is None:
+            raise PlanInputError("Every paper needs an exam date")
         specs.append(PaperSpec(name, paper["exam_date"]))
     # Stable, so two papers on one day keep the order they were given in.
     return sorted(specs, key=lambda p: p.exam_date)
@@ -308,6 +326,8 @@ def validate_inputs(
         raise PlanInputError("The exam date must be in the future")
     if past_paper_start_date is not None and past_paper_start_date > exam_date:
         raise PlanInputError("Past papers cannot start after the exam date")
+    if revision_start_date is not None and revision_start_date <= today:
+        raise PlanInputError("Revision has to start after today")
     if revision_start_date is not None and revision_start_date > exam_date:
         raise PlanInputError("Revision has to start on or before your first paper")
 
@@ -337,14 +357,23 @@ async def save_plan_inputs(
     today: date,
     exam_date: date | None = None,
     papers: Sequence[Mapping[str, Any]] | None = None,
-    revision_start_date: date | None = None,
+    revision_start_date: date | None | _KeepType = KEEP,
 ) -> TeachingPlan:
     """Create or update the class's draft. An accepted plan is never touched here:
     changing a live plan's inputs is a re-plan (task 6.6).
 
     `papers` (1-6, each named and dated) or, for a client that predates them, a lone
-    `exam_date`. The plan's `exam_date` becomes the earliest paper's."""
-    specs = normalise_papers(papers, exam_date)
+    `exam_date`. The plan's `exam_date` becomes the earliest paper's. A save that
+    omits `papers` keeps the draft's papers, and one that omits `revision_start_date`
+    (the default) keeps its revision date; an explicit None clears it."""
+    current = await draft_plan_for_group(session, group_id)
+    if isinstance(revision_start_date, _KeepType):
+        revision_start_date = current.revision_start_date if current is not None else None
+    specs = normalise_papers(
+        papers,
+        exam_date,
+        [PaperSpec(p.name, p.exam_date) for p in current.papers] if current else (),
+    )
     first = specs[0].exam_date
     validate_inputs(
         first,
@@ -354,7 +383,7 @@ async def save_plan_inputs(
         today=today,
         revision_start_date=revision_start_date,
     )
-    plan = await draft_plan_for_group(session, group_id)
+    plan = current
     if plan is not None:
         # The read above can be stale by the time we write: an accept that
         # promoted this very row in between would otherwise have its inputs
@@ -762,6 +791,9 @@ async def accept_plan(session: AsyncSession, *, group: Group, user: User) -> Non
         # Deleting the old slots before linking is what frees `uq_plan_slots_lesson_id`.
         await session.execute(delete(PlanSlot).where(PlanSlot.plan_id == current.id))
         await session.execute(delete(PlanBreak).where(PlanBreak.plan_id == current.id))
+        await session.execute(
+            delete(TeachingPlanPaper).where(TeachingPlanPaper.plan_id == current.id)
+        )
         await session.execute(delete(TeachingPlan).where(TeachingPlan.id == current.id))
         session.expunge(current)
         await session.flush()
