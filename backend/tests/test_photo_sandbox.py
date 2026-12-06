@@ -1164,6 +1164,80 @@ async def test_a_photo_saved_by_a_job_while_busy_costs_no_allowance(monkeypatch)
     assert mime == "image/jpeg"
 
 
+# --- review round: a photo's body is read only holding the lock, after it is paid for ---------
+
+#: More than a photo's header ever needs; a read asking for more is the body.
+_HEADER_AT_MOST = 1024
+_PADDING = b"\x00" * 100_000
+
+
+class _WatchedUpload:
+    """An upload that notes every read: how much was asked for, and whether
+    the heavy-work lock was held at the time."""
+
+    def __init__(self, body: bytes) -> None:
+        self._io = BytesIO(body)
+        self.content_type = "image/heic"
+        self.filename = "page1.heic"
+        self.events: list[tuple] = []
+
+    async def read(self, size: int = -1) -> bytes:
+        asked = size if size >= 0 else sys.maxsize
+        self.events.append(("read", asked, heavy_work.lock_for_this_loop().locked()))
+        return self._io.read(size)
+
+    async def seek(self, offset: int) -> None:
+        self._io.seek(offset)
+
+
+def _watch_spending(monkeypatch, events: list[tuple]) -> None:
+    real = storage.spend_daily_allowance
+
+    async def _spend(*args, **kwargs):
+        events.append(("spend",))
+        return await real(*args, **kwargs)
+
+    monkeypatch.setattr(storage, "spend_daily_allowance", _spend)
+
+
+async def test_a_photo_refused_by_its_signature_never_reads_its_body(monkeypatch):
+    upload = _WatchedUpload(_png() + _PADDING)
+    _watch_spending(monkeypatch, upload.events)
+    with pytest.raises(storage.HTTPException) as caught:
+        await storage.save_upload(upload, organization_id=1, student_id=7)
+    assert caught.value.status_code == 415
+    assert ("spend",) not in upload.events
+    assert all(asked <= _HEADER_AT_MOST for _, asked, _ in upload.events), upload.events
+
+
+async def test_a_photo_waiting_for_a_busy_reader_holds_only_its_header(monkeypatch):
+    monkeypatch.setattr(heavy_work, "PHOTO_LOCK_WAIT_SECONDS", 0.2)
+    upload = _WatchedUpload(_heic(50, 50) + _PADDING)
+    _watch_spending(monkeypatch, upload.events)
+    release = await heavy_work.acquire()
+    try:
+        with pytest.raises(storage.HTTPException) as caught:
+            await storage.save_upload(upload, organization_id=1, student_id=7)
+    finally:
+        release()
+    assert caught.value.status_code == 503
+    assert ("spend",) not in upload.events
+    assert all(asked <= _HEADER_AT_MOST for _, asked, _ in upload.events), upload.events
+
+
+async def test_a_photo_body_is_read_holding_the_lock_after_both_allowances(spawned, monkeypatch):
+    upload = _WatchedUpload(_heic(50, 50))
+    _watch_spending(monkeypatch, upload.events)
+    _key, _name, mime = await storage.save_upload(upload, organization_id=1, student_id=7)
+    assert mime == "image/jpeg"
+    spends = [i for i, event in enumerate(upload.events) if event == ("spend",)]
+    body = [i for i, e in enumerate(upload.events) if e[0] == "read" and e[1] > _HEADER_AT_MOST]
+    assert len(spends) == 2 and body, upload.events
+    for i in body:
+        assert i > max(spends), upload.events
+        assert upload.events[i][2], "the body was read without the heavy-work lock"
+
+
 # --- review round: why a photo was unreadable is logged, by class -----------------------------
 
 
@@ -1339,6 +1413,34 @@ def test_no_room_for_the_childs_directory_is_ours_and_logged(run, spawned, monke
     assert not is_permanent(caught.value)
     assert spawned == []
     assert "directory" in caplog.text
+
+
+def test_a_cancel_while_the_childs_directory_is_made_leaves_no_directory(
+    run, spawned, monkeypatch, tmp_path
+):
+    import tempfile
+
+    real = tempfile.mkdtemp
+    made: list[str] = []
+
+    def _slow(*args, **kwargs):
+        time.sleep(0.3)
+        made.append(real(dir=tmp_path))
+        return made[-1]
+
+    monkeypatch.setattr(tempfile, "mkdtemp", _slow)
+
+    async def _scenario():
+        task = asyncio.create_task(pdf_sandbox.photo_to_jpeg(_heic(8, 8)))
+        await asyncio.sleep(0.1)
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+        assert not heavy_work.lock_for_this_loop().locked()
+        await _wait_for(lambda: bool(made) and not os.path.exists(made[0]), seconds=3)
+
+    run(_scenario())
+    assert spawned == []
 
 
 def test_an_upload_folder_that_cannot_be_checked_is_ours(monkeypatch, tmp_path, caplog):

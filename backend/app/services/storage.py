@@ -72,6 +72,12 @@ CONVERT_TO_JPEG = {"image/heic", "image/heif", "image/heic-sequence"}
 #: call, which may lower its own ceiling to this but never raise it.
 MAX_IMAGE_PIXELS = pdf_child.MAX_IMAGE_PIXELS
 
+#: How much of a photo is read before the heavy-work lock: enough for
+#: `pdf_sandbox.looks_like_heif` to see the whole `ftyp` box, which on an
+#: iPhone photo is about 40 bytes. A box longer than this is refused as
+#: unreadable, the same as a file that is not a photo.
+PHOTO_HEADER_BYTES = 256
+
 #: What a student reads about a photo. Written here, from the photo child's
 #: codes: nothing the child sends is ever shown.
 PHOTO_UNREADABLE_MESSAGE = "That photo couldn't be read. Try saving it as JPEG and uploading again."
@@ -632,11 +638,12 @@ _Spent = tuple[RateLimiter, int | None]
 
 
 async def _refuse_photo_before_the_lock(
-    data: bytes, *, organization_id: int, student_id: int | None
+    header: bytes, *, organization_id: int, student_id: int | None
 ) -> None:
-    """A photo is read, and its signature checked, before it waits for the
-    heavy-work lock or spends an allowance: a file that is not a photo is
-    refused at once and never holds up anyone else's.
+    """A photo's header is read, and its signature checked, before it waits
+    for the heavy-work lock or spends an allowance: a file that is not a photo
+    is refused at once and never holds up anyone else's. `_normalize` checks
+    the whole body again under the lock.
 
     The strike check and the strike's recording are a check then a count, not
     one step: uploads sent in parallel can all pass the check before any of
@@ -644,7 +651,7 @@ async def _refuse_photo_before_the_lock(
     through at a time and the student's daily upload allowance caps how many
     they send at all. A tutor's uploads have no strike counter (`student_id`
     is None); they are bounded by the workspace's daily upload allowance."""
-    if not pdf_sandbox.looks_like_heif(data):
+    if not pdf_sandbox.looks_like_heif(header):
         raise HTTPException(status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, PHOTO_UNREADABLE_MESSAGE)
     if student_id is not None and await photo_strikes_spent(organization_id, student_id):
         log.warning(
@@ -718,11 +725,13 @@ async def save_upload(
             status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
             "Only PDF, JPEG, PNG, WebP and iPhone (HEIC) files are accepted",
         )
-    data: bytes | None = None
     if mime in CONVERT_TO_JPEG:
-        data = await _read_capped(file)
+        # Only the start of a photo before the lock: a request refused by its
+        # signature, or waiting in line, never holds its body in memory.
+        header = await file.read(PHOTO_HEADER_BYTES)
+        await file.seek(0)
         await _refuse_photo_before_the_lock(
-            data, organization_id=organization_id, student_id=student_id
+            header, organization_id=organization_id, student_id=student_id
         )
     # A photo is decoded under the heavy-work lock, asked for before either
     # allowance below is spent, so "busy, try again" costs the student nothing.
@@ -732,8 +741,10 @@ async def save_upload(
         raise _busy() from None
     try:
         spent = await _spend_upload_allowances(organization_id, student_id)
-        if data is None:
-            data = await _read_capped(file)
+        # A photo's body is read only now: paid for, and holding the lock, so
+        # at most one photo body is in memory at a time. The size cap applies
+        # to these source bytes, before anything decodes them (`SEC-17`).
+        data = await _read_capped(file)
         # From here `_normalize` owns the lock and makes sure it is given back.
         held, release = release, None
         data, mime = await _normalize_upload(

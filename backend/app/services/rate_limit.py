@@ -461,8 +461,9 @@ class RateLimiter:
         an upload refused because no file reader could run just then.
 
         A Redis that fails here falls back as everywhere else; the shared
-        counter then keeps the use, which errs towards the limit, never past
-        it."""
+        counter then keeps the use, which errs towards the limit. The other way
+        round errs past it by one: a Redis that comes back between `record` and
+        `refund` is given back a use it never counted, freeing one slot."""
         key = self.key(identifier, tenant=tenant)
         now = time.time()
         store = self._available(now)

@@ -403,11 +403,23 @@ async def _run(
     return _outcome(exchange, ranges)
 
 
+def _remove_made_directory(made: "asyncio.Future[str]") -> None:
+    if not made.cancelled() and made.exception() is None:
+        # On a thread, as everywhere here (`BE-13`); nothing waits for it.
+        asyncio.get_running_loop().run_in_executor(None, shutil.rmtree, made.result(), True)
+
+
 async def _exchange_with_child(
     kind: Kind, argv: list[str], head: bytes, data: bytes, op: Op, n_ranges: int
 ) -> _Exchange:
+    made = asyncio.ensure_future(asyncio.to_thread(tempfile.mkdtemp, prefix="pdf-sandbox-"))
     try:
-        cwd = await asyncio.to_thread(tempfile.mkdtemp, prefix="pdf-sandbox-")
+        cwd = await asyncio.shield(made)
+    except asyncio.CancelledError:
+        # The thread makes the directory whether or not anyone still waits for
+        # it, so a cancel here would leave it behind: remove it once made.
+        made.add_done_callback(_remove_made_directory)
+        raise
     except OSError as exc:
         # A full or unwritable temporary disk: the instance, not the file.
         log.exception(
