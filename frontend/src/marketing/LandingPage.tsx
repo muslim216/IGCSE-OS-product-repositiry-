@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Pause, Play } from "lucide-react";
 import { useDocumentTitle } from "../components/page";
 import { SITE } from "../lib/site";
 import { DotGlobe, ParticleStream } from "./canvases";
@@ -70,7 +70,10 @@ function faqItems() {
 
 /* Adds `is-in` once the element scrolls into view (CSS does the movement, and
    only when motion is allowed). With no IntersectionObserver it shows at once. */
-function Reveal({ children, className = "" }: { children: ReactNode; className?: string }) {
+function Reveal({
+  children,
+  className = "",
+}: Readonly<{ children: ReactNode; className?: string }>) {
   const ref = useRef<HTMLDivElement>(null);
   const [seen, setSeen] = useState(typeof IntersectionObserver === "undefined");
   useEffect(() => {
@@ -107,7 +110,11 @@ const TILES = [
 ];
 
 /* A feature card: a heading and a line of text above a small drawn view. */
-function Panel({ title, body, children }: { title: string; body: string; children: ReactNode }) {
+function Panel({
+  title,
+  body,
+  children,
+}: Readonly<{ title: string; body: string; children: ReactNode }>) {
   return (
     <div className="lp-card flex flex-col rounded-[10px] border border-line bg-surface p-6">
       <h3 className="text-lg font-medium tracking-[-0.02em] text-ink-900">{title}</h3>
@@ -130,8 +137,35 @@ const READINESS: { topic: string; width: string | null; word: string }[] = [
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri"];
 
+/* A real pause control for the moving pictures (WCAG 2.2.2). One state drives both. */
+function PauseToggle({
+  paused,
+  onToggle,
+  dark = false,
+  className = "",
+}: Readonly<{ paused: boolean; onToggle: () => void; dark?: boolean; className?: string }>) {
+  const Icon = paused ? Play : Pause;
+  return (
+    <button
+      type="button"
+      aria-pressed={paused}
+      onClick={onToggle}
+      className={`${className} inline-flex h-11 items-center gap-1.5 rounded-[8px] border px-3 text-xs font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 ${
+        dark
+          ? "border-white/20 bg-[#1c1c22] text-[#f4f4f5] hover:bg-[#26262d]"
+          : "border-line-strong bg-surface text-ink-700 hover:bg-surface-muted"
+      }`}
+    >
+      <Icon aria-hidden className="h-3.5 w-3.5" />
+      Pause animation
+    </button>
+  );
+}
+
 export default function LandingPage() {
   useDocumentTitle("Marking, readiness and reporting for IGCSE tutors");
+  const [paused, setPaused] = useState(false);
+  const toggle = () => setPaused((v) => !v);
   return (
     <div className="lp min-h-screen bg-canvas">
       <SiteHeader />
@@ -144,9 +178,9 @@ export default function LandingPage() {
             className="absolute inset-0 -z-10 bg-[radial-gradient(60%_80%_at_76%_62%,#e4e1fb,#eeedfb_40%,transparent_75%)]"
           />
           <div aria-hidden className="lp-dots absolute inset-0 -z-10" />
-          <ParticleStream className="absolute inset-0 -z-10 h-full w-full" />
+          <ParticleStream paused={paused} className="absolute inset-0 -z-10 h-full w-full" />
           <div className="relative z-[2] mx-auto flex w-full max-w-6xl flex-col gap-5 px-6 pb-10 pt-14 sm:pt-20 lg:max-w-[1200px]">
-            <div className="flex max-w-[46rem] flex-col gap-5 max-sm:-mx-6 max-sm:bg-[linear-gradient(to_bottom,#fff_80%,rgba(255,255,255,0))] max-sm:px-6 max-sm:pb-10">
+            <div className="flex max-w-[46rem] flex-col gap-5 max-lg:-mx-6 max-lg:bg-[linear-gradient(to_bottom,#fff_80%,rgba(255,255,255,0))] max-lg:px-6 max-lg:pb-10">
               <p className="text-sm text-ink-500">Marking and readiness for IGCSE tutors</p>
               <h1 className="text-[2.5rem] font-bold leading-[1.02] tracking-[-0.03em] text-ink-900 sm:text-6xl lg:text-[4.25rem]">
                 Know who's ready.{" "}
@@ -170,19 +204,19 @@ export default function LandingPage() {
               </p>
             </div>
           </div>
-          <div className={`${HUD} right-[30%] top-[26%]`}>
+          <div aria-hidden className={`${HUD} right-[30%] top-[26%]`}>
             <i className={`${DOT} bg-ok-700`} />
             Q2 · 2/2
             <br />
             matches your scheme
           </div>
-          <div className={`${HUD} right-[8%] top-[48%]`}>
+          <div aria-hidden className={`${HUD} right-[8%] top-[48%]`}>
             <i className={`${DOT} bg-[#c27803]`} />
             Q3b · not sure
             <br />
             waits for you
           </div>
-          <div className={`${HUD} right-[24%] top-[68%]`}>
+          <div aria-hidden className={`${HUD} right-[24%] top-[68%]`}>
             <i className={`${DOT} bg-risk-600`} />
             Q4 · 0/1
             <br />
@@ -209,6 +243,11 @@ export default function LandingPage() {
               ))}
             </ol>
           </div>
+          <PauseToggle
+            paused={paused}
+            onToggle={toggle}
+            className="absolute right-3 top-3 z-[3] sm:bottom-3 sm:top-auto"
+          />
           <div
             aria-hidden
             className="absolute inset-x-0 bottom-0 z-[1] h-px bg-gradient-to-r from-transparent via-[#4f46c8] to-transparent shadow-[0_0_28px_6px_rgba(79,70,200,0.35)]"
@@ -236,7 +275,7 @@ export default function LandingPage() {
               </div>
             </Reveal>
             <div className="relative mx-auto aspect-square w-full max-w-md md:max-w-none">
-              <DotGlobe className="block h-full w-full" />
+              <DotGlobe paused={paused} className="h-full w-full" />
               {[
                 "left-0 top-0 border-l border-t",
                 "right-0 top-0 border-r border-t",
@@ -249,15 +288,30 @@ export default function LandingPage() {
                   className={`absolute h-3.5 w-3.5 border-[#b4b0f0]/40 ${c}`}
                 />
               ))}
-              <p className="absolute left-[2%] top-[20%] hidden whitespace-nowrap lp-tag px-2 py-1 font-mono text-[10.5px] md:block">
+              <p
+                aria-hidden
+                className="absolute left-[2%] top-[20%] hidden whitespace-nowrap lp-tag px-2 py-1 font-mono text-[10.5px] md:block"
+              >
                 Q3b · <span className="lp-lav">not sure</span> → you
               </p>
-              <p className="absolute right-0 top-[44%] hidden whitespace-nowrap lp-tag px-2 py-1 font-mono text-[10.5px] md:block">
+              <p
+                aria-hidden
+                className="absolute right-0 top-[44%] hidden whitespace-nowrap lp-tag px-2 py-1 font-mono text-[10.5px] md:block"
+              >
                 Bonding · <span className="lp-lav">strong</span>
               </p>
-              <p className="absolute bottom-[12%] left-[10%] hidden whitespace-nowrap lp-tag px-2 py-1 font-mono text-[10.5px] md:block">
+              <p
+                aria-hidden
+                className="absolute bottom-[12%] left-[10%] hidden whitespace-nowrap lp-tag px-2 py-1 font-mono text-[10.5px] md:block"
+              >
                 Energetics · not enough data yet
               </p>
+              <PauseToggle
+                dark
+                paused={paused}
+                onToggle={toggle}
+                className="absolute bottom-0 right-0 z-[3]"
+              />
             </div>
           </div>
         </section>

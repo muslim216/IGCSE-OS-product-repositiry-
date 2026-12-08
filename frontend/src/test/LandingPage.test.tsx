@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, expect, test, vi } from "vitest";
 
@@ -57,6 +57,14 @@ test("the three steps say the tutor checks the marks", () => {
 test("the hero shows an unsure mark waiting for the tutor, as real text", () => {
   renderPage();
   expect(screen.getByText(/Q3b · not sure/i)).toBeTruthy();
+});
+
+test("the moving pictures can be paused, from either button", () => {
+  renderPage();
+  const [hero, globe] = screen.getAllByRole("button", { name: "Pause animation" });
+  expect(hero.getAttribute("aria-pressed")).toBe("false");
+  fireEvent.click(hero);
+  expect(globe.getAttribute("aria-pressed")).toBe("true");
 });
 
 test("the page copy has no em-dashes", () => {

@@ -6,16 +6,18 @@ import { SITE } from "../lib/site";
 
 /* The public site's header and footer. Shared by the landing page, the legal
    pages and anything else a signed-out visitor can reach, so the company looks
-   like one company from every entry point. The look is dark and technical:
-   mono labels, hairlines, small radii. */
+   like one company from every entry point. The look is ink and indigo: white
+   ground, hairlines, small radii. */
 
-/* Button shapes for the public pages. The colours are fixed because they sit on
-   the dark public pages only. Press is a 140ms scale, transform only, and is
-   off under reduced motion. */
+/* Button shapes for the public pages. The colours are fixed because they only
+   appear on these pages. Press is a 140ms scale, transform only, and is off
+   under reduced motion. The radius is written out (not `rounded-lg`) and there
+   is no `border` on the filled buttons, so the app's card selectors and the
+   global border-colour rule never match them. */
 const BTN =
-  "inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-lg border border-transparent text-sm font-medium transition-[transform,background-color,border-color] duration-150 motion-safe:active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7c74f0]";
+  "inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-[8px] text-sm font-medium transition-[transform,background-color,border-color] duration-150 motion-safe:active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7c74f0]";
 export const BTN_PRIMARY = `${BTN} h-11 bg-[#4f46c8] px-5 text-white hover:bg-[#3e37a6]`;
-export const BTN_GHOST = `${BTN} h-11 border-[#d6d6db] bg-white px-5 text-[#18181b] hover:bg-[#f6f6f7]`;
+export const BTN_GHOST = `${BTN} lp-btn-ghost h-11 border bg-surface px-5 text-[#18181b] hover:bg-[#f6f6f7]`;
 export const BTN_NAV = `${BTN} h-11 bg-[#4f46c8] px-4 text-white hover:bg-[#3e37a6]`;
 
 const NAV: { href: string; label: string }[] = [
@@ -55,7 +57,7 @@ export function SiteHeader() {
           <button
             type="button"
             aria-expanded={open}
-            aria-controls="site-menu"
+            aria-controls={open ? "site-menu" : undefined}
             aria-label={open ? "Close menu" : "Open menu"}
             onClick={() => setOpen((v) => !v)}
             className="grid h-11 w-11 place-items-center rounded-lg text-ink-700 hover:bg-surface-muted md:hidden"
