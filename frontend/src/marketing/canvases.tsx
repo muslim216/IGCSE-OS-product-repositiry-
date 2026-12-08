@@ -83,7 +83,7 @@ function runLoop(
     typeof IntersectionObserver === "undefined"
       ? null
       : new IntersectionObserver((es) => {
-          visible = es[es.length - 1].isIntersecting;
+          visible = es.at(-1)?.isIntersecting ?? visible;
           update();
         });
   io?.observe(cv);
