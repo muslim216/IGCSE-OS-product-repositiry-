@@ -65,13 +65,14 @@ function fitTo(cv: HTMLCanvasElement) {
   return d;
 }
 
-type Particle = { t: number; lane: number; sp: number; sz: number; j: number };
+type Particle = { t: number; lane: number; sp: number; sz: number; j: number; lit: boolean };
 
 function seed(p: Particle, fresh: boolean) {
   p.t = fresh ? Math.random() : 0;
   p.lane = Math.random() - 0.5;
   p.sp = 0.0012 + Math.random() * 0.0026;
-  p.sz = Math.random() < 0.1 ? 2.8 : 1.5;
+  p.lit = Math.random() < 0.025;
+  p.sz = p.lit ? 3.4 : Math.random() < 0.1 ? 2.8 : 1.5;
   p.j = Math.random() * 6.28;
 }
 
@@ -95,7 +96,7 @@ function streamColour(t: number, alpha: number) {
 export function ParticleStream({ className = "" }: { className?: string }) {
   const ref = useCanvas((cv, ctx) => {
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const count = window.innerWidth < 640 ? 800 : 2600;
+    const count = window.innerWidth < 640 ? 1000 : 4000;
     const P: Particle[] = Array.from({ length: count }, () => {
       const p = {} as Particle;
       seed(p, true);
@@ -116,17 +117,19 @@ export function ParticleStream({ className = "" }: { className?: string }) {
           if (p.t > 1) seed(p, false);
         }
         const t = p.t;
-        const sx = w * 0.32;
+        const sx = w * 0.04;
         const sy = h * 1.05;
         const ex = w * 1.02;
         const ey = h * 0.08;
-        const cx = w * 0.62;
-        const cy = h * 0.86;
+        const cx = w * 0.55;
+        const cy = h * 0.95;
         const bx = (1 - t) * (1 - t) * sx + 2 * (1 - t) * t * cx + t * t * ex;
         const by = (1 - t) * (1 - t) * sy + 2 * (1 - t) * t * cy + t * t * ey;
         const spread =
-          (40 + t * 260) * dpr * p.lane + Math.sin(time * 0.001 + p.j + t * 8) * 14 * dpr * t;
-        ctx.fillStyle = streamColour(t, 0.35 + 0.55 * Math.abs(Math.sin(p.j)));
+          (60 + t * 340) * dpr * p.lane + Math.sin(time * 0.001 + p.j + t * 8) * 14 * dpr * t;
+        ctx.fillStyle = p.lit
+          ? "rgba(79,70,200,1)"
+          : streamColour(t, 0.35 + 0.55 * Math.abs(Math.sin(p.j)));
         ctx.fillRect(bx - spread * 0.55, by + spread * 0.85, p.sz * dpr, p.sz * dpr);
       }
     };

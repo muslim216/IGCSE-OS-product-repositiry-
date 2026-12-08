@@ -34,7 +34,7 @@ beforeEach(() => {
 test("the headline is the human one", () => {
   renderPage();
   expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(
-    "Every answer marked. Not just counted.",
+    "Know who's ready. Before the exam does.",
   );
 });
 

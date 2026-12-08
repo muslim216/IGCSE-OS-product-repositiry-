@@ -1144,6 +1144,11 @@ details > summary {
   background: #1c1c22;
   border: 1px solid rgba(255, 255, 255, 0.12);
 }
+.lp-dots {
+  background-image: radial-gradient(#e7e7ea 1px, transparent 1.5px);
+  background-size: 24px 24px;
+  mask-image: radial-gradient(65% 85% at 74% 62%, #000 20%, transparent 75%);
+}
 .lp-grid {
   background-image:
     linear-gradient(rgba(255, 255, 255, 0.06) 1px, transparent 1px),

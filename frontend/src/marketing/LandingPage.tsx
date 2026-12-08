@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
+import { ArrowRight } from "lucide-react";
 import { useDocumentTitle } from "../components/page";
 import { SITE } from "../lib/site";
 import { DotGlobe, ParticleStream } from "./canvases";
@@ -95,7 +96,9 @@ const EYEBROW = "mb-4 text-sm text-ink-500";
 const H2 =
   "max-w-2xl text-3xl font-semibold leading-tight tracking-[-0.03em] text-ink-900 sm:text-5xl";
 const HUD =
-  "absolute z-[2] hidden border border-line bg-surface px-2.5 py-1.5 font-mono shadow-[0_1px_2px_rgba(24,24,27,0.08),0_10px_24px_-10px_rgba(24,24,27,0.18)] text-[10.5px] uppercase leading-snug tracking-[0.06em] text-ink-700 before:absolute before:right-full before:top-1/2 before:h-px before:w-[46px] before:bg-line-strong before:content-[''] md:block";
+  "absolute z-[2] hidden border border-line bg-surface px-3 py-2 font-mono shadow-[0_1px_2px_rgba(24,24,27,0.08),0_10px_24px_-10px_rgba(24,24,27,0.18)] text-[11px] uppercase leading-snug tracking-[0.06em] text-ink-700 before:absolute before:right-full before:top-1/2 before:h-px before:w-[46px] before:bg-line-strong before:content-[''] md:block";
+
+const DOT = "mr-2 inline-block h-2 w-2 rounded-full align-middle";
 
 const TILES = [
   { t: "Photo in", s: "from the student's phone" },
@@ -138,18 +141,20 @@ export default function LandingPage() {
         <section className="relative isolate flex min-h-[620px] flex-col overflow-hidden bg-canvas">
           <div
             aria-hidden
-            className="absolute inset-0 -z-10 bg-[radial-gradient(55%_70%_at_72%_62%,#eeedfb,transparent_72%)]"
+            className="absolute inset-0 -z-10 bg-[radial-gradient(60%_80%_at_76%_62%,#e4e1fb,#eeedfb_40%,transparent_75%)]"
           />
+          <div aria-hidden className="lp-dots absolute inset-0 -z-10" />
           <ParticleStream className="absolute inset-0 -z-10 h-full w-full" />
           <div className="relative z-[2] mx-auto flex w-full max-w-6xl flex-col gap-5 px-6 pb-10 pt-14 sm:pt-20 lg:max-w-[1200px]">
-            <div className="flex max-w-[35rem] flex-col gap-5">
-              <p className="text-sm text-ink-500">Marking for IGCSE tutors</p>
-              <h1 className="text-balance text-[2.5rem] font-bold leading-[1.02] tracking-[-0.03em] text-ink-900 sm:text-6xl lg:text-7xl">
-                Every answer marked. <span className="text-brand-600">Not just counted.</span>
+            <div className="flex max-w-[46rem] flex-col gap-5">
+              <p className="text-sm text-ink-500">Marking and readiness for IGCSE tutors</p>
+              <h1 className="text-[2.5rem] font-bold leading-[1.02] tracking-[-0.03em] text-ink-900 sm:text-6xl lg:text-[4.25rem]">
+                Know who's ready.{" "}
+                <span className="block text-brand-600">Before the exam does.</span>
               </h1>
-              <p className="max-w-[44ch] text-base leading-relaxed text-ink-500">
-                Avora reads each photographed answer against your mark scheme and drafts the mark.
-                Anything it isn't sure about waits for you to check.
+              <p className="max-w-[46ch] text-base leading-relaxed text-ink-500">
+                Every answer marked against your scheme and rolled into readiness for each topic,
+                for every student. You check the ones Avora wasn't sure about.
               </p>
               <div className="flex flex-wrap gap-3">
                 <Link to="/signup" className={BTN_PRIMARY}>
@@ -166,28 +171,48 @@ export default function LandingPage() {
             </div>
           </div>
           <div className={`${HUD} right-[30%] top-[26%]`}>
+            <i className={`${DOT} bg-ok-700`} />
             Q2 · 2/2
             <br />
             matches your scheme
           </div>
           <div className={`${HUD} right-[8%] top-[48%]`}>
+            <i className={`${DOT} bg-[#c27803]`} />
             Q3b · not sure
             <br />
             waits for you
           </div>
           <div className={`${HUD} right-[24%] top-[68%]`}>
+            <i className={`${DOT} bg-risk-600`} />
             Q4 · 0/1
             <br />
             electrons, not ions
           </div>
-          <ul className="relative z-[2] mx-auto mt-auto grid w-full max-w-6xl gap-px px-6 pb-8 sm:grid-cols-3 lg:max-w-[1200px] lg:flex lg:gap-0">
-            {TILES.map((x) => (
-              <li key={x.t} className="min-w-[150px] border border-line bg-surface px-3.5 py-2.5">
-                <b className="block text-lg font-semibold text-ink-900">{x.t}</b>
-                <span className="text-xs text-ink-500">{x.s}</span>
-              </li>
-            ))}
-          </ul>
+          <div className="relative z-[2] mx-auto mt-auto w-full max-w-6xl px-6 pb-8 lg:max-w-[1200px]">
+            <ol className="flex flex-col border border-line bg-surface sm:flex-row lg:inline-flex">
+              {TILES.map((x, i) => (
+                <li
+                  key={x.t}
+                  className="relative min-w-[170px] border-b border-line px-4 py-3 last:border-b-0 sm:border-b-0 sm:border-r sm:last:border-r-0"
+                >
+                  <b className="block text-lg font-semibold text-ink-900">{x.t}</b>
+                  <span className="text-xs text-ink-500">{x.s}</span>
+                  {i < TILES.length - 1 && (
+                    <span
+                      aria-hidden
+                      className="absolute -bottom-2.5 left-4 z-10 grid h-5 w-5 rotate-90 place-items-center rounded-full border border-line bg-surface text-ink-500 sm:-right-2.5 sm:bottom-auto sm:left-auto sm:top-1/2 sm:-translate-y-1/2 sm:rotate-0"
+                    >
+                      <ArrowRight className="h-3 w-3" />
+                    </span>
+                  )}
+                </li>
+              ))}
+            </ol>
+          </div>
+          <div
+            aria-hidden
+            className="absolute inset-x-0 bottom-0 z-[1] h-px bg-gradient-to-r from-transparent via-[#4f46c8] to-transparent shadow-[0_0_28px_6px_rgba(79,70,200,0.35)]"
+          />
         </section>
 
         {/* Readiness: the class in orbit */}
