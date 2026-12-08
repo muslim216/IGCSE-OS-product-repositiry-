@@ -1,17 +1,16 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
+import { AvoraGrain } from "../components/brand";
 import { useDocumentTitle } from "../components/page";
 import { SITE } from "../lib/site";
-import "@fontsource/instrument-serif/400-italic.css";
-import HeroVisual from "./HeroVisual";
-import { AvoraGrain } from "../components/brand";
-import { PILL_GHOST, PILL_PRIMARY, SiteFooter, SiteHeader } from "./SiteChrome";
+import { DotGlobe, ParticleStream } from "./canvases";
+import { BTN_GHOST, BTN_PRIMARY, BTN_SKY, SiteFooter, SiteHeader } from "./SiteChrome";
 
 /* Every claim on this page has to be true of the product as built. Where a line
    names a behaviour (the tutor checks what the AI wasn't sure of, missing data
    is never a zero), it is the behaviour CLAUDE.md binds the code to. No logos,
-   counts or quotes appear until real ones exist. The product views below are
-   drawn in markup with made-up example data, and the page says so. */
+   counts or quotes appear until real ones exist. The labels and mini views are
+   drawn in markup with made-up example data. */
 
 const STEPS = [
   {
@@ -71,192 +70,49 @@ function faqItems() {
 
 /* Adds `is-in` once the element scrolls into view (CSS does the movement, and
    only when motion is allowed). With no IntersectionObserver it shows at once. */
-function useInView<T extends HTMLElement>(once: boolean) {
-  const ref = useRef<T>(null);
+function Reveal({ children, className = "" }: { children: ReactNode; className?: string }) {
+  const ref = useRef<HTMLDivElement>(null);
   const [seen, setSeen] = useState(typeof IntersectionObserver === "undefined");
   useEffect(() => {
     const el = ref.current;
     if (!el || typeof IntersectionObserver === "undefined") return;
     const io = new IntersectionObserver(([e]) => {
-      setSeen(e.isIntersecting);
-      if (e.isIntersecting && once) io.disconnect();
+      if (e.isIntersecting) {
+        setSeen(true);
+        io.disconnect();
+      }
     });
     io.observe(el);
     return () => io.disconnect();
-  }, [once]);
-  return [ref, seen] as const;
-}
-
-function Reveal({
-  children,
-  className = "",
-  tilt = false,
-}: {
-  children: ReactNode;
-  className?: string;
-  tilt?: boolean;
-}) {
-  const [ref, seen] = useInView<HTMLDivElement>(true);
+  }, []);
   return (
-    <div
-      ref={ref}
-      className={`lp-reveal ${tilt ? "lp-tilt" : ""} ${seen ? "is-in" : ""} ${className}`}
-    >
+    <div ref={ref} className={`lp-reveal ${seen ? "is-in" : ""} ${className}`}>
       {children}
     </div>
   );
 }
 
-const SUBJECTS = [
-  "Chemistry",
-  "Physics",
-  "Biology",
-  "Mathematics",
-  "Computer Science",
-  "Economics",
-  "English",
+const EYEBROW = "mb-4 font-mono text-xs uppercase tracking-[0.14em] text-brand-700";
+const H2 =
+  "max-w-2xl text-3xl font-medium leading-tight tracking-[-0.035em] text-ink-900 sm:text-5xl";
+const HUD =
+  "absolute z-[2] hidden border border-white/20 bg-canvas/70 px-2.5 py-1.5 font-mono text-[10.5px] uppercase leading-snug tracking-[0.06em] text-ink-700 before:absolute before:right-full before:top-1/2 before:h-px before:w-[46px] before:bg-white/35 before:content-[''] md:block";
+
+const TILES = [
+  { t: "Photo in", s: "from the student's phone" },
+  { t: "Draft mark", s: "against your scheme" },
+  { t: "You check", s: "before it counts" },
 ];
 
-/* Plain subject names, no logos or counts. The second copy is hidden from
-   screen readers and from reduced-motion users (who get a static wrapped row). */
-function Marquee() {
-  const list = (dup: boolean) => (
-    <ul
-      aria-hidden={dup || undefined}
-      className={`flex shrink-0 items-center gap-10 pr-10 ${dup ? "lp-marquee-dup" : ""}`}
-    >
-      {SUBJECTS.map((x) => (
-        <li
-          key={x}
-          className="flex items-center gap-10 whitespace-nowrap text-sm font-medium text-ink-500"
-        >
-          IGCSE {x}
-          <span aria-hidden className="h-1 w-1 rounded-full bg-line-strong" />
-        </li>
-      ))}
-    </ul>
-  );
-  return (
-    <div
-      className="lp-marquee overflow-hidden border-y border-line py-5"
-      aria-label="Subjects tutors teach"
-    >
-      <div className="lp-marquee-track flex w-max">
-        {list(false)}
-        {list(true)}
-      </div>
-    </div>
-  );
-}
-
-const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri"];
-
-const WEEK: { group: string; dot: string; cells: (string | null)[] }[] = [
-  {
-    group: "Year 10 Chemistry",
-    dot: "bg-brand-600",
-    cells: ["Rates of reaction", null, "Energetics", null, null],
-  },
-  { group: "Year 11 Physics", dot: "bg-ok-700", cells: [null, "Specific heat", null, null, null] },
-  { group: "Year 12 Chemistry", dot: "bg-warn-700", cells: [null, null, null, "Bonding", null] },
-];
-
-const NEEDS_YOU = [
-  {
-    dot: "bg-warn-700",
-    title: "Tell Avora how Thursday's lesson went",
-    sub: "Year 12 Chemistry, Bonding",
-    action: "Fill in",
-  },
-  {
-    dot: "bg-brand-600",
-    title: "Check 4 answers Avora wasn't sure about",
-    sub: "Year 10 Chemistry, Lesson 2 homework",
-    action: "Check",
-  },
-];
-
-/* The hero visual: the tutor's week, drawn in markup. The inner view is hidden
-   from screen readers (it is made-up example data); the figure's label says
-   what it is. The lesson grid is dropped on phones to avoid sideways scroll. */
-function WeekShot() {
-  return (
-    <figure
-      aria-label="Example of a tutor's week in Avora, with made-up lessons"
-      className="lp-light mx-auto max-w-5xl overflow-hidden rounded-[14px] border border-white/[0.14] bg-surface text-left shadow-[0_40px_120px_-20px_rgba(0,0,0,0.85),0_0_90px_-10px_rgba(79,70,200,0.35)]"
-    >
-      <div aria-hidden className="space-y-5 p-4 sm:p-7">
-        <p className="text-xl font-semibold tracking-[-0.015em] text-ink-900 sm:text-2xl">
-          This week
-        </p>
-        <div className="overflow-hidden rounded-[10px] border border-line">
-          <p className="flex items-center gap-2 border-b border-line px-4 py-3 text-[13px] font-semibold text-ink-900">
-            Needs you
-            <span className="rounded-full bg-brand-50 px-2 text-xs font-semibold text-brand-700">
-              {NEEDS_YOU.length}
-            </span>
-          </p>
-          {NEEDS_YOU.map((n) => (
-            <div
-              key={n.title}
-              className="flex items-center gap-3 border-b border-line px-4 py-3 last:border-b-0"
-            >
-              <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${n.dot}`} />
-              <span className="min-w-0 flex-1">
-                <span className="block text-sm font-medium text-ink-900">{n.title}</span>
-                <span className="block text-xs text-ink-500">{n.sub}</span>
-              </span>
-              <span className="hidden shrink-0 rounded-lg border border-line-strong px-3 py-1 text-xs font-medium text-ink-900 sm:block">
-                {n.action}
-              </span>
-            </div>
-          ))}
-        </div>
-        <div className="hidden overflow-hidden rounded-[10px] border border-line sm:block">
-          <div className="grid grid-cols-[150px_repeat(5,1fr)] text-[13px]">
-            <div className="border-b border-line" />
-            {DAYS.map((d) => (
-              <div
-                key={d}
-                className="border-b border-l border-line px-3 py-2 text-xs font-medium text-ink-500"
-              >
-                {d}
-              </div>
-            ))}
-            {WEEK.map((row, i) => {
-              const edge = i < WEEK.length - 1 ? "border-b border-line" : "";
-              return (
-                <div key={row.group} className="contents">
-                  <div
-                    className={`flex items-center gap-2 px-3 py-4 font-medium text-ink-900 ${edge}`}
-                  >
-                    <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${row.dot}`} />
-                    {row.group}
-                  </div>
-                  {row.cells.map((c, j) => (
-                    <div key={j} className={`border-l border-line px-3 py-4 text-ink-700 ${edge}`}>
-                      {c}
-                    </div>
-                  ))}
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      </div>
-    </figure>
-  );
-}
-
-/* A product-detail panel: a heading and a line of text above a small drawn view. */
+/* A feature card: a heading and a line of text above a small drawn view. */
 function Panel({ title, body, children }: { title: string; body: string; children: ReactNode }) {
   return (
-    <div className="lp-card lp-ticks flex flex-col rounded-2xl border border-line bg-surface p-6">
-      <h3 className="text-lg font-semibold tracking-[-0.01em] text-ink-900">{title}</h3>
-      <p className="mt-2 text-sm leading-relaxed text-ink-700">{body}</p>
+    <div className="lp-card lp-ticks flex flex-col rounded-[4px] border border-line bg-surface p-6">
+      <h3 className="text-lg font-medium tracking-[-0.02em] text-ink-900">{title}</h3>
+      <p className="mt-2 text-sm leading-relaxed text-ink-500">{body}</p>
       <div
         aria-hidden
-        className="mt-6 flex-1 rounded-[10px] border border-line bg-canvas p-4 text-[13px]"
+        className="mt-6 flex-1 rounded-[3px] border border-line bg-canvas p-4 font-mono text-xs"
       >
         {children}
       </div>
@@ -270,90 +126,142 @@ const READINESS: { topic: string; width: string | null; word: string }[] = [
   { topic: "Energetics", width: null, word: "Not enough data yet" },
 ];
 
-const EYEBROW = "mb-4 font-mono text-xs uppercase tracking-[0.14em] text-brand-700";
-
-const H2 = "max-w-2xl text-3xl font-bold leading-tight tracking-[-0.03em] text-ink-900 sm:text-4xl";
+const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri"];
 
 export default function LandingPage() {
   useDocumentTitle("Marking, readiness and reporting for IGCSE tutors");
-  const [heroRef, heroLive] = useInView<HTMLElement>(false);
   return (
     <div className="lp-dark min-h-screen bg-canvas">
       <AvoraGrain />
       <SiteHeader />
 
       <main>
-        {/* Hero */}
-        <section ref={heroRef} data-live={heroLive} className="relative overflow-hidden">
-          <div
-            aria-hidden
-            className="lp-glow pointer-events-none absolute inset-x-0 bottom-0 h-[38rem]"
-          />
-          <div className="relative mx-auto grid max-w-6xl items-center gap-14 xl:max-w-[80rem] px-6 pb-20 pt-14 sm:pt-20 lg:grid-cols-[1fr_560px] lg:gap-8">
-            <div>
-              <p className="mb-8 inline-flex items-center gap-2 rounded-full border border-white/[0.12] px-3.5 py-1.5 font-mono text-xs uppercase tracking-[0.12em] text-ink-700">
-                <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-brand-600" />
-                For IGCSE tutors
+        {/* Hero: a stream of marked answers */}
+        <section className="relative isolate flex min-h-[620px] flex-col overflow-hidden bg-[#050507]">
+          <ParticleStream className="absolute inset-0 -z-10 h-full w-full" />
+          <div className="relative z-[2] mx-auto flex w-full max-w-6xl flex-col gap-5 px-6 pb-10 pt-14 sm:pt-20 lg:max-w-[1200px]">
+            <div className="flex max-w-[35rem] flex-col gap-5">
+              <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-ink-500">
+                {"// marking for IGCSE tutors"}
               </p>
-              <h1 className="font-sans text-balance text-[2.75rem] font-bold leading-[1] tracking-[-0.035em] text-ink-900 sm:text-[4.25rem] lg:text-[4rem] xl:text-[4.5rem]">
-                Hand back marked homework, not your <span className="lp-serif">evening.</span>
+              <h1 className="text-balance text-[2.5rem] font-medium leading-none tracking-[-0.04em] text-ink-900 sm:text-6xl lg:text-7xl">
+                Every answer marked. <span className="lp-accent">Not just counted.</span>
               </h1>
-              <p className="mt-7 max-w-[32rem] text-[17px] leading-relaxed text-ink-500 sm:text-lg">
-                Students photograph their work. Avora drafts the marks. You check them before they
-                count.
+              <p className="max-w-[44ch] text-base leading-relaxed text-ink-500">
+                Avora reads each photographed answer against your mark scheme and drafts the mark.
+                Anything it isn't sure about waits for you to check.
               </p>
-              <div className="mt-9 flex flex-wrap items-center gap-3">
-                <Link to="/signup" className={PILL_PRIMARY}>
+              <div className="flex flex-wrap gap-3">
+                <Link to="/signup" className={BTN_PRIMARY}>
                   Start free as a tutor
                 </Link>
-                <a href="#how-it-works" className={PILL_GHOST}>
+                <a href="#how-it-works" className={BTN_GHOST}>
                   See how it works
                 </a>
               </div>
-              <p className="mt-4 max-w-md text-sm text-ink-500">
+              <p className="text-sm text-ink-500">
                 Free during the pilot, no card needed. Students and parents join with an invite from
                 you.
               </p>
             </div>
-            <HeroVisual />
           </div>
+          <div className={`${HUD} right-[30%] top-[26%]`}>
+            Q2 · 2/2
+            <br />
+            matches your scheme
+          </div>
+          <div className={`${HUD} right-[8%] top-[48%]`}>
+            Q3b · not sure
+            <br />
+            waits for you
+          </div>
+          <div className={`${HUD} right-[24%] top-[68%]`}>
+            Q4 · 0/1
+            <br />
+            electrons, not ions
+          </div>
+          <ul className="relative z-[2] mx-auto mt-auto grid w-full max-w-6xl gap-px px-6 pb-8 sm:grid-cols-3 lg:max-w-[1200px] lg:flex lg:gap-0">
+            {TILES.map((x) => (
+              <li
+                key={x.t}
+                className="min-w-[150px] border border-white/[0.14] bg-canvas/60 px-3.5 py-2.5"
+              >
+                <b className="block text-lg font-medium text-ink-900 [font-family:'Space_Grotesk',var(--font-sans)]">
+                  {x.t}
+                </b>
+                <span className="font-mono text-[10px] uppercase tracking-[0.06em] text-ink-500">
+                  {x.s}
+                </span>
+              </li>
+            ))}
+          </ul>
         </section>
 
-        <Marquee />
-
-        {/* The tutor's week, below the hero */}
-        <section className="relative overflow-hidden px-6 py-20 sm:py-28">
-          <div
-            aria-hidden
-            className="lp-glow pointer-events-none absolute inset-x-0 bottom-0 h-[30rem] opacity-30"
-          />
-          <div className="relative mx-auto max-w-5xl">
-            <p className={EYEBROW}>{"// this week"}</p>
-            <Reveal tilt>
-              <WeekShot />
+        {/* Readiness: the class in orbit */}
+        <section className="relative overflow-hidden border-t border-line bg-[#030712]">
+          <div aria-hidden className="lp-grid pointer-events-none absolute inset-0" />
+          <div className="relative mx-auto grid max-w-6xl items-center gap-10 px-6 py-20 md:grid-cols-2 sm:py-28">
+            <Reveal>
+              <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-[#7dd3fc]">
+                {"// readiness for each topic"}
+              </p>
+              <h2 className="mt-4 text-4xl font-semibold leading-[1.02] tracking-[-0.035em] text-ink-900 sm:text-6xl">
+                See every answer. <span className="lp-sky">Know</span> every student.
+              </h2>
+              <p className="mt-5 max-w-[44ch] text-base leading-relaxed text-[#94a3b8]">
+                Each homework answer is marked against your scheme and rolled up into readiness for
+                each topic, so you know who needs what before the next lesson. Where there is no
+                work yet, Avora says so instead of showing a zero.
+              </p>
+              <div className="mt-7 flex flex-wrap gap-3">
+                <Link to="/signup" className={BTN_SKY}>
+                  Start free as a tutor
+                </Link>
+              </div>
             </Reveal>
-            <p className="mt-3 text-center text-xs text-ink-500">
-              Example lessons, made up for this page.
-            </p>
+            <div className="relative mx-auto aspect-square w-full max-w-md md:max-w-none">
+              <DotGlobe className="block h-full w-full" />
+              {[
+                "left-0 top-0 border-l border-t",
+                "right-0 top-0 border-r border-t",
+                "bottom-0 left-0 border-b border-l",
+                "bottom-0 right-0 border-b border-r",
+              ].map((c) => (
+                <span
+                  key={c}
+                  aria-hidden
+                  className={`absolute h-3.5 w-3.5 border-[#38bdf8]/60 ${c}`}
+                />
+              ))}
+              <p className="absolute left-[2%] top-[20%] hidden whitespace-nowrap border border-[#1e293b] bg-[#030712]/85 px-2 py-1 font-mono text-[10.5px] text-[#cbd5e1] md:block">
+                Q3b · <span className="lp-sky">not sure</span> → you
+              </p>
+              <p className="absolute right-0 top-[44%] hidden whitespace-nowrap border border-[#1e293b] bg-[#030712]/85 px-2 py-1 font-mono text-[10.5px] text-[#cbd5e1] md:block">
+                Bonding · <span className="lp-sky">strong</span>
+              </p>
+              <p className="absolute bottom-[12%] left-[10%] hidden whitespace-nowrap border border-[#1e293b] bg-[#030712]/85 px-2 py-1 font-mono text-[10.5px] text-[#cbd5e1] md:block">
+                Energetics · not enough data yet
+              </p>
+            </div>
           </div>
         </section>
 
         {/* How it works */}
-        <section id="how-it-works" className="scroll-mt-20 border-t border-line bg-surface">
+        <section id="how-it-works" className="scroll-mt-20 border-t border-line bg-canvas">
           <div className="mx-auto max-w-6xl px-6 py-20 sm:py-24">
             <Reveal>
               <p className={EYEBROW}>{"// how it works"}</p>
               <h2 className={H2}>Three steps, and you check the result.</h2>
-              <ol className="mt-12 grid gap-10 md:grid-cols-3">
+              <ol className="mt-12 grid gap-6 md:grid-cols-3">
                 {STEPS.map(({ title, body }, i) => (
-                  <li key={title} className="lp-card">
-                    <span className="text-sm font-semibold tabular-nums text-brand-700">
+                  <li key={title} className="lp-card lp-ticks border border-line bg-surface p-6">
+                    <span className="font-mono text-sm tabular-nums text-brand-700">
                       {String(i + 1).padStart(2, "0")}
                     </span>
-                    <h3 className="mt-3 text-xl font-semibold tracking-[-0.01em] text-ink-900">
+                    <h3 className="mt-4 text-xl font-medium tracking-[-0.02em] text-ink-900">
                       {title}
                     </h3>
-                    <p className="mt-2 leading-relaxed text-ink-700">{body}</p>
+                    <p className="mt-2 leading-relaxed text-ink-500">{body}</p>
                   </li>
                 ))}
               </ol>
@@ -362,7 +270,7 @@ export default function LandingPage() {
         </section>
 
         {/* What the tutor gets */}
-        <section className="border-t border-line">
+        <section className="border-t border-line bg-surface">
           <div className="mx-auto max-w-6xl px-6 py-20 sm:py-24">
             <Reveal>
               <p className={EYEBROW}>{"// what you get"}</p>
@@ -377,14 +285,12 @@ export default function LandingPage() {
                     Student answer: ionic bonding, electrons transferred
                   </p>
                   <p className="mt-3 text-ink-700">Suggested mark: 1 out of 2</p>
-                  <p className="mt-1 inline-block rounded-full bg-warn-100 px-2 py-0.5 text-xs font-medium text-warn-700">
+                  <p className="mt-1 inline-block bg-warn-100 px-2 py-0.5 text-warn-700">
                     Not sure
                   </p>
                   <div className="mt-4 flex gap-2">
-                    <span className="rounded-lg bg-brand-600 px-3 py-1 text-xs font-medium text-surface">
-                      Accept
-                    </span>
-                    <span className="rounded-lg border border-line-strong px-3 py-1 text-xs font-medium text-ink-900">
+                    <span className="rounded-[3px] bg-brand-600 px-3 py-1 text-canvas">Accept</span>
+                    <span className="rounded-[3px] border border-line-strong px-3 py-1 text-ink-900">
                       Change
                     </span>
                   </div>
@@ -401,8 +307,8 @@ export default function LandingPage() {
                           <span className="text-ink-500">{r.word}</span>
                         </div>
                         {r.width && (
-                          <div className="mt-1.5 h-1.5 rounded-full bg-surface-muted">
-                            <div className={`h-1.5 rounded-full bg-brand-600 ${r.width}`} />
+                          <div className="mt-1.5 h-1.5 bg-surface-muted">
+                            <div className={`h-1.5 bg-[#7dd3fc] ${r.width}`} />
                           </div>
                         )}
                       </li>
@@ -423,12 +329,12 @@ export default function LandingPage() {
                   title="The week at a glance"
                   body="See every lesson and what is waiting on you. Homework only goes out once the lesson has happened."
                 >
-                  <div className="grid grid-cols-5 gap-1.5 text-center text-xs">
+                  <div className="grid grid-cols-5 gap-1.5 text-center">
                     {DAYS.map((d, i) => (
                       <div key={d} className="space-y-1.5">
                         <p className="text-ink-500">{d}</p>
                         <p
-                          className={`rounded-md py-3 ${[0, 2, 3].includes(i) ? "bg-brand-50 font-medium text-brand-700" : "bg-surface-muted text-ink-500"}`}
+                          className={`rounded-[3px] py-3 ${[0, 2, 3].includes(i) ? "bg-brand-50 text-brand-700" : "bg-surface-muted text-ink-500"}`}
                         >
                           {[0, 2, 3].includes(i) ? "Lesson" : "Free"}
                         </p>
@@ -442,7 +348,7 @@ export default function LandingPage() {
         </section>
 
         {/* FAQ */}
-        <section id="faq" className="scroll-mt-20 border-t border-line bg-surface">
+        <section id="faq" className="scroll-mt-20 border-t border-line bg-canvas">
           <Reveal className="mx-auto grid max-w-6xl gap-10 px-6 py-20 sm:py-24 lg:grid-cols-[1fr_2fr]">
             <div>
               <p className={EYEBROW}>{"// faq"}</p>
@@ -450,17 +356,17 @@ export default function LandingPage() {
             </div>
             <div className="divide-y divide-line border-y border-line">
               {faqItems().map(({ q, a }) => (
-                <details key={q} className="group py-5">
+                <details key={q} className="group py-4">
                   <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-4 font-medium text-ink-900 [&::-webkit-details-marker]:hidden">
                     {q}
                     <span
                       aria-hidden
-                      className="text-xl leading-none text-brand-700 transition-transform group-open:rotate-45"
+                      className="font-mono text-xl leading-none text-brand-600 transition-transform group-open:rotate-45"
                     >
                       +
                     </span>
                   </summary>
-                  <p className="mt-3 max-w-2xl leading-relaxed text-ink-700">{a}</p>
+                  <p className="mt-3 max-w-2xl leading-relaxed text-ink-500">{a}</p>
                 </details>
               ))}
             </div>
@@ -468,10 +374,10 @@ export default function LandingPage() {
         </section>
 
         {/* Closing call */}
-        <section className="border-t border-line">
-          <div className="mx-auto flex max-w-6xl flex-col items-center gap-6 px-6 py-20 text-center">
+        <section className="border-t border-line bg-surface">
+          <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-6 px-6 py-16 sm:flex-row sm:items-center">
             <h2 className={H2}>Get your evenings back this term.</h2>
-            <Link to="/signup" className={PILL_PRIMARY}>
+            <Link to="/signup" className={BTN_PRIMARY}>
               Start free as a tutor
             </Link>
           </div>

@@ -34,7 +34,7 @@ beforeEach(() => {
 test("the headline is the human one", () => {
   renderPage();
   expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(
-    "Hand back marked homework, not your evening.",
+    "Every answer marked. Not just counted.",
   );
 });
 
@@ -56,7 +56,7 @@ test("the three steps say the tutor checks the marks", () => {
 
 test("the hero shows an unsure mark waiting for the tutor, as real text", () => {
   renderPage();
-  expect(screen.getByText(/Q3b · not sure · waits for you/i)).toBeTruthy();
+  expect(screen.getByText(/Q3b · not sure/i)).toBeTruthy();
 });
 
 test("the page copy has no em-dashes", () => {
