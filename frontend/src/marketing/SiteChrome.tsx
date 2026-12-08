@@ -2,7 +2,6 @@ import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { Menu, X } from "lucide-react";
 import { AvoraGrain, AvoraLockup } from "../components/brand";
-import { buttonClasses } from "../components/controls";
 import { useDocumentTitle } from "../components/page";
 import { SITE } from "../lib/site";
 
@@ -10,17 +9,24 @@ import { SITE } from "../lib/site";
    pages and anything else a signed-out visitor can reach, so the company looks
    like one company from every entry point. */
 
+/* The public pages' pill buttons: light fill with dark text, and a quiet outline.
+   Colours are fixed because they sit on the dark public pages only. Press is a
+   140ms scale, transform only, and is off under reduced motion. */
+const PILL =
+  "inline-flex shrink-0 items-center justify-center rounded-full font-medium transition-[transform,background-color,border-color] duration-150 motion-safe:active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c4b5fd]";
+export const PILL_PRIMARY = `${PILL} h-12 bg-[#f4f4f5] px-6 text-[15px] text-[#0a0a0c] hover:bg-[#e4e4e7]`;
+export const PILL_GHOST = `${PILL} h-12 border border-white/[0.14] bg-white/[0.06] px-6 text-[15px] text-ink-900 hover:bg-white/[0.1]`;
+const PILL_SM = `${PILL} h-10 bg-[#f4f4f5] px-4 text-sm text-[#0a0a0c] hover:bg-[#e4e4e7]`;
+
 const NAV: { href: string; label: string }[] = [
   { href: "/#how-it-works", label: "How it works" },
-  { href: "/#students-and-parents", label: "Students & parents" },
-  { href: "/#pricing", label: "Pricing" },
   { href: "/#faq", label: "FAQ" },
 ];
 
 export function SiteHeader() {
   const [open, setOpen] = useState(false);
   return (
-    <header className="sticky top-0 z-30 border-b border-line/70 bg-canvas/85 backdrop-blur-md">
+    <header className="sticky top-0 z-30 border-b border-line bg-canvas/90 backdrop-blur-md">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-6 px-6">
         <Link to="/" aria-label="avora home">
           <AvoraLockup />
@@ -39,11 +45,11 @@ export function SiteHeader() {
         <div className="flex items-center gap-2">
           <Link
             to="/login"
-            className="hidden px-2 text-sm text-ink-700 transition-colors hover:text-ink-900 sm:inline"
+            className="hidden min-h-11 items-center px-3 text-sm font-medium text-ink-700 transition-colors hover:text-ink-900 sm:inline-flex"
           >
             Sign in
           </Link>
-          <Link to="/signup" className={buttonClasses("primary", "sm", "hidden sm:inline-flex")}>
+          <Link to="/signup" className={`${PILL_SM} hidden sm:inline-flex`}>
             Start as a tutor
           </Link>
           <button
@@ -52,7 +58,7 @@ export function SiteHeader() {
             aria-controls="site-menu"
             aria-label={open ? "Close menu" : "Open menu"}
             onClick={() => setOpen((v) => !v)}
-            className="rounded-md p-2 text-ink-700 hover:bg-surface-muted md:hidden"
+            className="grid h-11 w-11 place-items-center rounded-md text-ink-700 hover:bg-surface-muted md:hidden"
           >
             {open ? (
               <X aria-hidden className="h-5 w-5" />
@@ -89,7 +95,7 @@ export function SiteHeader() {
               </Link>
             </li>
           </ul>
-          <Link to="/signup" className={buttonClasses("primary", "md", "mt-3 w-full")}>
+          <Link to="/signup" className={`${PILL_SM} mt-3 w-full`}>
             Start as a tutor
           </Link>
         </nav>
@@ -103,8 +109,6 @@ const FOOTER: { heading: string; links: { to: string; label: string }[] }[] = [
     heading: "Product",
     links: [
       { to: "/#how-it-works", label: "How it works" },
-      { to: "/#trust", label: "AI you can check" },
-      { to: "/#pricing", label: "Pricing" },
       { to: "/#faq", label: "FAQ" },
     ],
   },
@@ -113,7 +117,6 @@ const FOOTER: { heading: string; links: { to: string; label: string }[] }[] = [
     links: [
       { to: "/signup", label: "Start as a tutor" },
       { to: "/login", label: "Sign in" },
-      { to: "/#students-and-parents", label: "Joining as a student or parent" },
     ],
   },
   {
@@ -177,7 +180,7 @@ export function SiteFooter() {
 export function PublicPage({ title, children }: { title: string; children: ReactNode }) {
   useDocumentTitle(title);
   return (
-    <div className="flex min-h-screen flex-col bg-canvas">
+    <div className="lp-dark flex min-h-screen flex-col bg-canvas">
       <AvoraGrain />
       <SiteHeader />
       <main className="flex-1">{children}</main>

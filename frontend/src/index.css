@@ -1089,3 +1089,136 @@ details > summary {
     scroll-behavior: auto !important;
   }
 }
+
+/* Public landing page motion (T-059). Scoped `lp-` classes; every moving rule
+   sits behind no-preference, so reduced motion gets the finished page at once.
+   Transform and opacity only. Not in a layer, like the retarget block (UX-1). */
+@media (prefers-reduced-motion: no-preference) {
+  .lp-reveal {
+    opacity: 0;
+    transform: translateY(16px);
+    transition:
+      opacity 420ms cubic-bezier(0.2, 0.8, 0.2, 1),
+      transform 420ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .lp-reveal.lp-tilt {
+    transform: perspective(1400px) translateY(24px) rotateX(7deg) scale(0.96);
+    transform-origin: 50% 0;
+    transition-duration: 500ms;
+  }
+  .lp-reveal.is-in {
+    opacity: 1;
+    transform: none;
+  }
+  .lp-glow {
+    animation: lp-drift 22s ease-in-out infinite alternate;
+    animation-play-state: paused;
+  }
+  [data-live="true"] .lp-glow {
+    animation-play-state: running;
+  }
+  .lp-marquee-track {
+    animation: lp-marquee 40s linear infinite;
+  }
+  .lp-marquee:hover .lp-marquee-track {
+    animation-play-state: paused;
+  }
+  .lp-card {
+    transition:
+      transform 140ms cubic-bezier(0.2, 0.8, 0.2, 1),
+      border-color 140ms;
+  }
+  .lp-card:hover {
+    transform: translateY(-2px);
+  }
+  .lp-card:active {
+    transform: scale(0.98);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lp-marquee-dup {
+    display: none;
+  }
+  .lp-marquee-track {
+    flex-wrap: wrap;
+    justify-content: center;
+    width: auto !important;
+  }
+}
+/* The public pages are dark. The tokens are re-pointed for everything inside
+   `.lp-dark`, so the pages keep using semantic classes (UX-2). `.lp-light`
+   puts the light app palette back for the product shot, which shows the real
+   (light) app on the dark page. */
+.lp-dark {
+  color-scheme: dark;
+  --color-canvas: #0a0a0c;
+  --color-surface: #141417;
+  --color-surface-muted: #1c1c21;
+  --color-surface-pressed: #24242a;
+  --color-ink-900: #f4f4f5;
+  --color-ink-700: #d4d4d8;
+  --color-ink-500: #a1a1aa;
+  --color-brand-700: #c4b5fd;
+  --color-brand-600: #a5a0ff;
+  --color-brand-500: #8b85f0;
+  --color-brand-100: rgba(165, 160, 255, 0.18);
+  --color-brand-50: rgba(165, 160, 255, 0.1);
+  --color-ok-700: #6ee7a0;
+  --color-warn-700: #fbbf6a;
+  --color-warn-100: rgba(251, 191, 106, 0.14);
+  --color-line: rgba(255, 255, 255, 0.08);
+  --color-line-strong: rgba(255, 255, 255, 0.16);
+  --color-line-control: rgba(255, 255, 255, 0.4);
+  background: var(--color-canvas);
+  color: var(--color-ink-700);
+}
+.lp-dark .lp-light {
+  color-scheme: light;
+  --color-surface: #fdf9f4;
+  --color-surface-muted: #f0ebe1;
+  --color-canvas: #faf7f2;
+  --color-ink-900: #2c1a0e;
+  --color-ink-700: #4a3527;
+  --color-ink-500: #786351;
+  --color-brand-700: #96452a;
+  --color-brand-600: #a85033;
+  --color-brand-100: rgba(184, 96, 64, 0.14);
+  --color-brand-50: rgba(184, 96, 64, 0.07);
+  --color-ok-700: #22593a;
+  --color-warn-700: #744c0e;
+  --color-warn-100: rgba(138, 90, 22, 0.14);
+  --color-line: #e2d9cc;
+  --color-line-strong: #cbbca8;
+  color: var(--color-ink-700);
+}
+.lp-dark .avora-grain {
+  mix-blend-mode: screen;
+  opacity: 0.045;
+}
+.lp-serif {
+  font-family: "Instrument Serif", var(--font-display);
+  font-style: italic;
+  font-weight: 400;
+  color: #b9b2ff;
+  letter-spacing: -0.02em;
+}
+.lp-glow {
+  background:
+    radial-gradient(45% 60% at 50% 100%, rgba(79, 70, 200, 0.55), transparent 70%),
+    radial-gradient(60% 40% at 50% 100%, rgba(245, 158, 11, 0.16), transparent 75%);
+  filter: blur(40px);
+  opacity: 0.55;
+}
+@keyframes lp-drift {
+  from {
+    transform: translate3d(-4%, -2%, 0) scale(1);
+  }
+  to {
+    transform: translate3d(4%, 3%, 0) scale(1.08);
+  }
+}
+@keyframes lp-marquee {
+  to {
+    transform: translateX(-50%);
+  }
+}

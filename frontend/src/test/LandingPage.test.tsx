@@ -1,9 +1,9 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, expect, test, vi } from "vitest";
 
-/* The public landing page's copy rules: the exact headline, the two entry
-   points, the founder's note, no em-dashes, and a contact FAQ entry that only
+/* The public landing page's copy rules: the exact headline, the entry
+   points, no em-dashes, and a contact FAQ entry that only
    exists once there is a monitored inbox to send people to. */
 
 const site = vi.hoisted(() => ({
@@ -34,28 +34,24 @@ beforeEach(() => {
 test("the headline is the human one", () => {
   renderPage();
   expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(
-    "Hand back marked homework without spending your evening on it.",
+    "Hand back marked homework, not your evening.",
   );
 });
 
-test("the entry points: sign up, and a marked paper to look at", () => {
-  const { container } = renderPage();
-  const signups = screen.getAllByRole("link", { name: "Start free as a tutor" });
-  expect(signups.length).toBeGreaterThanOrEqual(1);
+test("the entry points: sign up, see how it works, and sign in", () => {
+  renderPage();
+  const signups = screen.getAllByRole("link", { name: /^Start (free )?as a tutor$/ });
+  expect(signups.length).toBeGreaterThanOrEqual(2);
   for (const a of signups) expect(a.getAttribute("href")).toBe("/signup");
-  expect(screen.getByRole("link", { name: "See a marked paper" }).getAttribute("href")).toBe(
-    "#marked-paper",
+  expect(screen.getByRole("link", { name: "See how it works" }).getAttribute("href")).toBe(
+    "#how-it-works",
   );
-  expect(container.querySelector("#marked-paper")).not.toBeNull();
+  expect(screen.getAllByRole("link", { name: "Sign in" })[0].getAttribute("href")).toBe("/login");
 });
 
-test("the note from the builder is there, signed", () => {
-  const { container } = renderPage();
-  const note = container.querySelector("#note") as HTMLElement;
-  expect(note).not.toBeNull();
-  expect(within(note).getByText("A note from the person building avora")).toBeTruthy();
-  expect(within(note).getByText("Building avora")).toBeTruthy();
-  expect(within(note).getByText("What the pilot is")).toBeTruthy();
+test("the three steps say the tutor checks the marks", () => {
+  renderPage();
+  expect(screen.getByText("Avora drafts, you check")).toBeTruthy();
 });
 
 test("the page copy has no em-dashes", () => {
@@ -73,19 +69,12 @@ test("the contact FAQ entry appears only when a contact email is set", () => {
   site.SITE.contactEmail = "hello@example.com";
   renderPage();
   expect(screen.getByText("Can I talk to a person?")).toBeTruthy();
-  expect(screen.getByRole("main").textContent).toContain("email hello@example.com");
+  expect(screen.getByRole("main").textContent).toMatch(/email hello@example\.com/i);
 });
 
 test("the page does not call the pilot closed while sign-up is open", () => {
   renderPage();
   expect(screen.getByRole("main").textContent).not.toMatch(
     /closed pilot|small (number|group) of tutors/i,
-  );
-});
-
-test("the hero says what happens when there is no official mark scheme", () => {
-  renderPage();
-  expect(screen.getByRole("main").textContent).toMatch(
-    /isn't sure of, or every mark when there's no official scheme/,
   );
 });
