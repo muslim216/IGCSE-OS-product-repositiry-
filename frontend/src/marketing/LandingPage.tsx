@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { AvoraGrain } from "../components/brand";
 import { useDocumentTitle } from "../components/page";
 import { SITE } from "../lib/site";
 import { DotGlobe, ParticleStream } from "./canvases";
@@ -94,9 +93,9 @@ function Reveal({ children, className = "" }: { children: ReactNode; className?:
 
 const EYEBROW = "mb-4 text-sm text-ink-500";
 const H2 =
-  "max-w-2xl text-3xl font-medium leading-tight tracking-[-0.035em] text-ink-900 sm:text-5xl";
+  "max-w-2xl text-3xl font-semibold leading-tight tracking-[-0.03em] text-ink-900 sm:text-5xl";
 const HUD =
-  "absolute z-[2] hidden border border-white/20 bg-canvas/70 px-2.5 py-1.5 font-mono text-[10.5px] uppercase leading-snug tracking-[0.06em] text-ink-700 before:absolute before:right-full before:top-1/2 before:h-px before:w-[46px] before:bg-white/35 before:content-[''] md:block";
+  "absolute z-[2] hidden border border-line bg-surface px-2.5 py-1.5 font-mono shadow-[0_1px_2px_rgba(24,24,27,0.08),0_10px_24px_-10px_rgba(24,24,27,0.18)] text-[10.5px] uppercase leading-snug tracking-[0.06em] text-ink-700 before:absolute before:right-full before:top-1/2 before:h-px before:w-[46px] before:bg-line-strong before:content-[''] md:block";
 
 const TILES = [
   { t: "Photo in", s: "from the student's phone" },
@@ -107,10 +106,13 @@ const TILES = [
 /* A feature card: a heading and a line of text above a small drawn view. */
 function Panel({ title, body, children }: { title: string; body: string; children: ReactNode }) {
   return (
-    <div className="lp-card flex flex-col rounded-lg border border-line bg-surface p-6">
+    <div className="lp-card flex flex-col rounded-[10px] border border-line bg-surface p-6">
       <h3 className="text-lg font-medium tracking-[-0.02em] text-ink-900">{title}</h3>
       <p className="mt-2 text-sm leading-relaxed text-ink-500">{body}</p>
-      <div aria-hidden className="mt-6 flex-1 rounded-md border border-line bg-canvas p-4 text-xs">
+      <div
+        aria-hidden
+        className="mt-6 flex-1 rounded-md border border-line bg-surface-muted p-4 text-xs"
+      >
         {children}
       </div>
     </div>
@@ -128,19 +130,18 @@ const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri"];
 export default function LandingPage() {
   useDocumentTitle("Marking, readiness and reporting for IGCSE tutors");
   return (
-    <div className="lp-dark min-h-screen bg-canvas">
-      <AvoraGrain />
+    <div className="lp min-h-screen bg-canvas">
       <SiteHeader />
 
       <main>
         {/* Hero: a stream of marked answers */}
-        <section className="relative isolate flex min-h-[620px] flex-col overflow-hidden bg-[#050507]">
+        <section className="relative isolate flex min-h-[620px] flex-col overflow-hidden bg-canvas">
           <ParticleStream className="absolute inset-0 -z-10 h-full w-full" />
           <div className="relative z-[2] mx-auto flex w-full max-w-6xl flex-col gap-5 px-6 pb-10 pt-14 sm:pt-20 lg:max-w-[1200px]">
             <div className="flex max-w-[35rem] flex-col gap-5">
               <p className="text-sm text-ink-500">Marking for IGCSE tutors</p>
-              <h1 className="text-balance text-[2.5rem] font-medium leading-none tracking-[-0.04em] text-ink-900 sm:text-6xl lg:text-7xl">
-                Every answer marked. <span className="lp-accent">Not just counted.</span>
+              <h1 className="text-balance text-[2.5rem] font-bold leading-[1.02] tracking-[-0.03em] text-ink-900 sm:text-6xl lg:text-7xl">
+                Every answer marked. <span className="text-brand-600">Not just counted.</span>
               </h1>
               <p className="max-w-[44ch] text-base leading-relaxed text-ink-500">
                 Avora reads each photographed answer against your mark scheme and drafts the mark.
@@ -177,13 +178,8 @@ export default function LandingPage() {
           </div>
           <ul className="relative z-[2] mx-auto mt-auto grid w-full max-w-6xl gap-px px-6 pb-8 sm:grid-cols-3 lg:max-w-[1200px] lg:flex lg:gap-0">
             {TILES.map((x) => (
-              <li
-                key={x.t}
-                className="min-w-[150px] border border-white/[0.14] bg-canvas/60 px-3.5 py-2.5"
-              >
-                <b className="block text-lg font-medium text-ink-900 [font-family:'Space_Grotesk',var(--font-sans)]">
-                  {x.t}
-                </b>
+              <li key={x.t} className="min-w-[150px] border border-line bg-surface px-3.5 py-2.5">
+                <b className="block text-lg font-semibold text-ink-900">{x.t}</b>
                 <span className="text-xs text-ink-500">{x.s}</span>
               </li>
             ))}
@@ -191,15 +187,15 @@ export default function LandingPage() {
         </section>
 
         {/* Readiness: the class in orbit */}
-        <section className="relative overflow-hidden border-t border-line bg-[#030712]">
+        <section className="lp-band relative overflow-hidden bg-[#111114]">
           <div aria-hidden className="lp-grid pointer-events-none absolute inset-0" />
           <div className="relative mx-auto grid max-w-6xl items-center gap-10 px-6 py-20 md:grid-cols-2 sm:py-28">
             <Reveal>
-              <p className="text-sm text-[#94a3b8]">Readiness for each topic</p>
-              <h2 className="mt-4 text-4xl font-semibold leading-[1.02] tracking-[-0.035em] text-ink-900 sm:text-6xl">
-                See every answer. <span className="lp-sky">Know</span> every student.
+              <p className="text-sm text-[#a1a1aa]">Readiness for each topic</p>
+              <h2 className="mt-4 text-4xl font-semibold leading-[1.05] tracking-[-0.03em] sm:text-6xl">
+                See every answer. <span className="text-[#b4b0f0]">Know</span> every student.
               </h2>
-              <p className="mt-5 max-w-[44ch] text-base leading-relaxed text-[#94a3b8]">
+              <p className="mt-5 max-w-[44ch] text-base leading-relaxed text-[#a1a1aa]">
                 Each homework answer is marked against your scheme and rolled up into readiness for
                 each topic, so you know who needs what before the next lesson. Where there is no
                 work yet, Avora says so instead of showing a zero.
@@ -221,16 +217,16 @@ export default function LandingPage() {
                 <span
                   key={c}
                   aria-hidden
-                  className={`absolute h-3.5 w-3.5 border-[#38bdf8]/60 ${c}`}
+                  className={`absolute h-3.5 w-3.5 border-[#b4b0f0]/40 ${c}`}
                 />
               ))}
-              <p className="absolute left-[2%] top-[20%] hidden whitespace-nowrap border border-[#1e293b] bg-[#030712]/85 px-2 py-1 font-mono text-[10.5px] text-[#cbd5e1] md:block">
-                Q3b · <span className="lp-sky">not sure</span> → you
+              <p className="absolute left-[2%] top-[20%] hidden whitespace-nowrap border border-white/15 bg-[#111114]/90 px-2 py-1 font-mono text-[10.5px] text-[#e4e4e7] md:block">
+                Q3b · <span className="text-[#b4b0f0]">not sure</span> → you
               </p>
-              <p className="absolute right-0 top-[44%] hidden whitespace-nowrap border border-[#1e293b] bg-[#030712]/85 px-2 py-1 font-mono text-[10.5px] text-[#cbd5e1] md:block">
-                Bonding · <span className="lp-sky">strong</span>
+              <p className="absolute right-0 top-[44%] hidden whitespace-nowrap border border-white/15 bg-[#111114]/90 px-2 py-1 font-mono text-[10.5px] text-[#e4e4e7] md:block">
+                Bonding · <span className="text-[#b4b0f0]">strong</span>
               </p>
-              <p className="absolute bottom-[12%] left-[10%] hidden whitespace-nowrap border border-[#1e293b] bg-[#030712]/85 px-2 py-1 font-mono text-[10.5px] text-[#cbd5e1] md:block">
+              <p className="absolute bottom-[12%] left-[10%] hidden whitespace-nowrap border border-white/15 bg-[#111114]/90 px-2 py-1 font-mono text-[10.5px] text-[#e4e4e7] md:block">
                 Energetics · not enough data yet
               </p>
             </div>
@@ -245,7 +241,10 @@ export default function LandingPage() {
               <h2 className={H2}>Three steps, and you check the result.</h2>
               <ol className="mt-12 grid gap-6 md:grid-cols-3">
                 {STEPS.map(({ title, body }, i) => (
-                  <li key={title} className="lp-card rounded-lg border border-line bg-surface p-6">
+                  <li
+                    key={title}
+                    className="lp-card rounded-[10px] border border-line bg-surface p-6"
+                  >
                     <span className="text-sm font-medium tabular-nums text-brand-700">
                       {String(i + 1).padStart(2, "0")}
                     </span>
@@ -261,7 +260,7 @@ export default function LandingPage() {
         </section>
 
         {/* What the tutor gets */}
-        <section className="border-t border-line bg-surface">
+        <section className="border-t border-line bg-surface-muted">
           <div className="mx-auto max-w-6xl px-6 py-20 sm:py-24">
             <Reveal>
               <p className={EYEBROW}>What you get</p>
@@ -280,7 +279,7 @@ export default function LandingPage() {
                     Not sure
                   </p>
                   <div className="mt-4 flex gap-2">
-                    <span className="rounded-[3px] bg-brand-600 px-3 py-1 text-canvas">Accept</span>
+                    <span className="rounded-[3px] bg-brand-600 px-3 py-1 text-white">Accept</span>
                     <span className="rounded-[3px] border border-line-strong px-3 py-1 text-ink-900">
                       Change
                     </span>
@@ -298,8 +297,8 @@ export default function LandingPage() {
                           <span className="text-ink-500">{r.word}</span>
                         </div>
                         {r.width && (
-                          <div className="mt-1.5 h-1.5 bg-surface-muted">
-                            <div className={`h-1.5 bg-[#7dd3fc] ${r.width}`} />
+                          <div className="mt-1.5 h-1.5 bg-line">
+                            <div className={`h-1.5 bg-brand-600 ${r.width}`} />
                           </div>
                         )}
                       </li>
@@ -365,7 +364,7 @@ export default function LandingPage() {
         </section>
 
         {/* Closing call */}
-        <section className="border-t border-line bg-surface">
+        <section className="border-t border-line bg-surface-muted">
           <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-6 px-6 py-16 sm:flex-row sm:items-center">
             <h2 className={H2}>Get your evenings back this term.</h2>
             <Link to="/signup" className={BTN_PRIMARY}>

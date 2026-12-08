@@ -75,6 +75,22 @@ function seed(p: Particle, fresh: boolean) {
   p.j = Math.random() * 6.28;
 }
 
+const STOPS = [
+  [79, 70, 200],
+  [124, 58, 237],
+  [180, 176, 240],
+];
+
+/** Indigo, then violet, then a soft lavender, along the stream. */
+function streamColour(t: number, alpha: number) {
+  const k = Math.min(t, 0.999) * 2;
+  const i = Math.floor(k);
+  const f = k - i;
+  const [a, b] = [STOPS[i], STOPS[i + 1]];
+  const c = a.map((v, n) => Math.round(v + (b[n] - v) * f));
+  return `rgba(${c[0]},${c[1]},${c[2]},${alpha})`;
+}
+
 /** A river of particles curving from bottom-left to top-right, indigo to orange. */
 export function ParticleStream({ className = "" }: { className?: string }) {
   const ref = useCanvas((cv, ctx) => {
@@ -89,9 +105,8 @@ export function ParticleStream({ className = "" }: { className?: string }) {
     const draw = (time: number) => {
       const w = cv.width;
       const h = cv.height;
-      ctx.fillStyle = "rgba(5,5,7,.28)";
+      ctx.fillStyle = "rgba(255,255,255,.22)";
       ctx.fillRect(0, 0, w, h);
-      ctx.globalCompositeOperation = "lighter";
       for (const p of P) {
         if (!still) {
           p.t += p.sp;
@@ -108,10 +123,9 @@ export function ParticleStream({ className = "" }: { className?: string }) {
         const by = (1 - t) * (1 - t) * sy + 2 * (1 - t) * t * cy + t * t * ey;
         const spread =
           (40 + t * 260) * dpr * p.lane + Math.sin(time * 0.001 + p.j + t * 8) * 14 * dpr * t;
-        ctx.fillStyle = `hsla(${(240 + t * 147) % 360},95%,${55 + t * 10}%,${0.35 + t * 0.5})`;
+        ctx.fillStyle = streamColour(t, 0.3 + 0.4 * Math.abs(Math.sin(p.j)));
         ctx.fillRect(bx - spread * 0.55, by + spread * 0.85, p.sz * dpr, p.sz * dpr);
       }
-      ctx.globalCompositeOperation = "source-over";
     };
     return runLoop(
       cv,
@@ -150,8 +164,8 @@ export function DotGlobe({ className = "" }: { className?: string }) {
       const cy = h / 2;
       ctx.clearRect(0, 0, w, h);
       const g = ctx.createRadialGradient(cx, cy, R * 0.2, cx, cy, R * 1.25);
-      g.addColorStop(0, "rgba(56,189,248,.16)");
-      g.addColorStop(1, "rgba(56,189,248,0)");
+      g.addColorStop(0, "rgba(180,176,240,.14)");
+      g.addColorStop(1, "rgba(180,176,240,0)");
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, w, h);
       const c = Math.cos(rot);
@@ -170,7 +184,7 @@ export function DotGlobe({ className = "" }: { className?: string }) {
         const py = cy + y * R * sc * 1.3;
         const a = 0.15 + (z + 1) * 0.35;
         if (p.lit > 0) {
-          const col = p.kind < 0.7 ? "125,211,252" : p.kind < 0.9 ? "251,191,36" : "248,113,113";
+          const col = p.kind < 0.6 ? "180,176,240" : p.kind < 0.8 ? "74,200,130" : "245,180,60";
           ctx.fillStyle = `rgba(${col},${Math.min(1, a + p.lit * 0.6)})`;
           ctx.beginPath();
           ctx.arc(px, py, (1.6 + p.lit * 2.4) * dpr * sc, 0, 6.28);
@@ -178,11 +192,11 @@ export function DotGlobe({ className = "" }: { className?: string }) {
           if (!still) p.lit *= 0.985;
           if (p.lit < 0.05) p.lit = 0;
         } else {
-          ctx.fillStyle = `rgba(148,163,184,${a * 0.7})`;
+          ctx.fillStyle = `rgba(228,228,231,${a * 0.6})`;
           ctx.fillRect(px, py, 1.3 * dpr, 1.3 * dpr);
         }
       }
-      ctx.strokeStyle = "rgba(56,189,248,.18)";
+      ctx.strokeStyle = "rgba(180,176,240,.22)";
       ctx.lineWidth = dpr;
       ctx.beginPath();
       ctx.ellipse(cx, cy, R * 1.32, R * 0.36, -0.2, 0, 6.28);

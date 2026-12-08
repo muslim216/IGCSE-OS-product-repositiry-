@@ -1,11 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { Menu, X } from "lucide-react";
-import "@fontsource/space-grotesk/500.css";
-import "@fontsource/space-grotesk/700.css";
-import "@fontsource/jetbrains-mono/400.css";
-import "@fontsource/jetbrains-mono/500.css";
-import { AvoraGrain } from "../components/brand";
 import { useDocumentTitle } from "../components/page";
 import { SITE } from "../lib/site";
 
@@ -18,10 +13,10 @@ import { SITE } from "../lib/site";
    the dark public pages only. Press is a 140ms scale, transform only, and is
    off under reduced motion. */
 const BTN =
-  "inline-flex shrink-0 items-center justify-center rounded-lg border border-transparent text-sm font-medium transition-[transform,background-color,border-color] duration-150 motion-safe:active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#fdba74]";
-export const BTN_PRIMARY = `${BTN} h-11 bg-[#fb923c] px-5 text-[#0a0a0a] hover:bg-[#fdba74]`;
-export const BTN_GHOST = `${BTN} h-11 border-white/20 px-5 text-[#e4e4e7] hover:bg-white/[0.06]`;
-export const BTN_NAV = `${BTN} h-11 bg-[#fb923c] px-4 text-[#0a0a0a] hover:bg-[#fdba74]`;
+  "inline-flex shrink-0 items-center justify-center rounded-lg border border-transparent text-sm font-medium transition-[transform,background-color,border-color] duration-150 motion-safe:active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7c74f0]";
+export const BTN_PRIMARY = `${BTN} h-11 bg-[#4f46c8] px-5 text-white hover:bg-[#3e37a6]`;
+export const BTN_GHOST = `${BTN} h-11 border-[#d6d6db] bg-white px-5 text-[#18181b] hover:bg-[#f6f6f7]`;
+export const BTN_NAV = `${BTN} h-11 bg-[#4f46c8] px-4 text-white hover:bg-[#3e37a6]`;
 
 const NAV: { href: string; label: string }[] = [
   { href: "/#how-it-works", label: "How it works" },
@@ -29,11 +24,7 @@ const NAV: { href: string; label: string }[] = [
 ];
 
 function Wordmark() {
-  return (
-    <span className="text-lg font-bold tracking-[-0.02em] text-ink-900 [font-family:'Space_Grotesk',var(--font-sans)]">
-      avora
-    </span>
-  );
+  return <span className="text-lg font-bold tracking-[-0.03em] text-ink-900">avora</span>;
 }
 
 const NAV_LINK =
@@ -188,8 +179,7 @@ export function SiteFooter() {
 export function PublicPage({ title, children }: { title: string; children: ReactNode }) {
   useDocumentTitle(title);
   return (
-    <div className="lp-dark flex min-h-screen flex-col bg-canvas">
-      <AvoraGrain />
+    <div className="lp flex min-h-screen flex-col bg-canvas">
       <SiteHeader />
       <main className="flex-1">{children}</main>
       <SiteFooter />
