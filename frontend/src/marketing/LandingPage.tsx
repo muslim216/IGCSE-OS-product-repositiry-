@@ -2,6 +2,8 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { useDocumentTitle } from "../components/page";
 import { SITE } from "../lib/site";
+import "@fontsource/instrument-serif/400-italic.css";
+import HeroVisual from "./HeroVisual";
 import { AvoraGrain } from "../components/brand";
 import { PILL_GHOST, PILL_PRIMARY, SiteFooter, SiteHeader } from "./SiteChrome";
 
@@ -249,7 +251,7 @@ function WeekShot() {
 /* A product-detail panel: a heading and a line of text above a small drawn view. */
 function Panel({ title, body, children }: { title: string; body: string; children: ReactNode }) {
   return (
-    <div className="lp-card flex flex-col rounded-2xl border border-line bg-surface p-6">
+    <div className="lp-card lp-ticks flex flex-col rounded-2xl border border-line bg-surface p-6">
       <h3 className="text-lg font-semibold tracking-[-0.01em] text-ink-900">{title}</h3>
       <p className="mt-2 text-sm leading-relaxed text-ink-700">{body}</p>
       <div
@@ -267,6 +269,8 @@ const READINESS: { topic: string; width: string | null; word: string }[] = [
   { topic: "Rates of reaction", width: "w-1/2", word: "Building" },
   { topic: "Energetics", width: null, word: "Not enough data yet" },
 ];
+
+const EYEBROW = "mb-4 font-mono text-xs uppercase tracking-[0.14em] text-brand-700";
 
 const H2 =
   "max-w-2xl text-3xl font-semibold leading-tight tracking-[-0.02em] text-ink-900 sm:text-4xl";
@@ -286,46 +290,61 @@ export default function LandingPage() {
             aria-hidden
             className="lp-glow pointer-events-none absolute inset-x-0 bottom-0 h-[38rem]"
           />
-          <div className="relative mx-auto max-w-6xl px-6 pb-16 pt-16 text-center sm:pb-24 sm:pt-24">
-            <p className="mx-auto mb-8 inline-flex items-center gap-2 rounded-full border border-white/[0.12] px-3.5 py-1.5 font-mono text-xs uppercase tracking-[0.12em] text-ink-700">
-              <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-brand-600" />
-              For IGCSE tutors
-            </p>
-            <h1 className="mx-auto max-w-5xl text-balance text-[2.75rem] font-semibold leading-none tracking-[-0.035em] text-ink-900 sm:text-[4.5rem] lg:text-[5.25rem]">
-              Hand back marked homework, not your <span className="lp-serif">evening.</span>
-            </h1>
-            <p className="mx-auto mt-7 max-w-[35rem] text-[17px] leading-relaxed text-ink-500 sm:text-lg">
-              Students photograph their work. Avora drafts the marks. You check them before they
-              count.
-            </p>
-            <div className="mt-9 flex flex-wrap items-center justify-center gap-3">
-              <Link to="/signup" className={PILL_PRIMARY}>
-                Start free as a tutor
-              </Link>
-              <a href="#how-it-works" className={PILL_GHOST}>
-                See how it works
-              </a>
+          <div className="relative mx-auto grid max-w-6xl items-center gap-14 px-6 pb-20 pt-14 sm:pt-20 lg:grid-cols-[1fr_560px] lg:gap-8">
+            <div>
+              <p className="mb-8 inline-flex items-center gap-2 rounded-full border border-white/[0.12] px-3.5 py-1.5 font-mono text-xs uppercase tracking-[0.12em] text-ink-700">
+                <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-brand-600" />
+                For IGCSE tutors
+              </p>
+              <h1 className="font-sans text-balance text-[2.75rem] font-bold leading-[1] tracking-[-0.035em] text-ink-900 sm:text-[4.25rem] lg:text-[4rem] xl:text-[4.5rem]">
+                Hand back marked homework, not your <span className="lp-serif">evening.</span>
+              </h1>
+              <p className="mt-7 max-w-[32rem] text-[17px] leading-relaxed text-ink-500 sm:text-lg">
+                Students photograph their work. Avora drafts the marks. You check them before they
+                count.
+              </p>
+              <div className="mt-9 flex flex-wrap items-center gap-3">
+                <Link to="/signup" className={PILL_PRIMARY}>
+                  Start free as a tutor
+                </Link>
+                <a href="#how-it-works" className={PILL_GHOST}>
+                  See how it works
+                </a>
+              </div>
+              <p className="mt-4 max-w-md text-sm text-ink-500">
+                Free during the pilot, no card needed. Students and parents join with an invite from
+                you.
+              </p>
             </div>
-            <p className="mt-4 text-sm text-ink-500">
-              Free during the pilot, no card needed. Students and parents join with an invite from
-              you.
-            </p>
-            <div className="mt-16 sm:mt-24">
-              <Reveal tilt>
-                <WeekShot />
-              </Reveal>
-              <p className="mt-3 text-xs text-ink-500">Example lessons, made up for this page.</p>
-            </div>
+            <HeroVisual />
           </div>
         </section>
 
         <Marquee />
 
+        {/* The tutor's week, below the hero */}
+        <section className="relative overflow-hidden px-6 py-20 sm:py-28">
+          <div
+            aria-hidden
+            className="lp-glow pointer-events-none absolute inset-x-0 bottom-0 h-[30rem] opacity-30"
+          />
+          <div className="relative mx-auto max-w-5xl">
+            <p className={EYEBROW}>{"// this week"}</p>
+            <Reveal tilt>
+              <WeekShot />
+            </Reveal>
+            <p className="mt-3 text-center text-xs text-ink-500">
+              Example lessons, made up for this page.
+            </p>
+          </div>
+        </section>
+
         {/* How it works */}
         <section id="how-it-works" className="scroll-mt-20 border-t border-line bg-surface">
           <div className="mx-auto max-w-6xl px-6 py-20 sm:py-24">
             <Reveal>
-              <h2 className={H2}>How it works</h2>
+              <p className={EYEBROW}>{"// how it works"}</p>
+              <h2 className={H2}>Three steps, and you check the result.</h2>
               <ol className="mt-12 grid gap-10 md:grid-cols-3">
                 {STEPS.map(({ title, body }, i) => (
                   <li key={title} className="lp-card">
@@ -347,6 +366,7 @@ export default function LandingPage() {
         <section className="border-t border-line">
           <div className="mx-auto max-w-6xl px-6 py-20 sm:py-24">
             <Reveal>
+              <p className={EYEBROW}>{"// what you get"}</p>
               <h2 className={H2}>You stay in charge of every mark.</h2>
               <div className="mt-12 grid gap-6 md:grid-cols-2">
                 <Panel
@@ -425,7 +445,10 @@ export default function LandingPage() {
         {/* FAQ */}
         <section id="faq" className="scroll-mt-20 border-t border-line bg-surface">
           <Reveal className="mx-auto grid max-w-6xl gap-10 px-6 py-20 sm:py-24 lg:grid-cols-[1fr_2fr]">
-            <h2 className={H2}>Questions</h2>
+            <div>
+              <p className={EYEBROW}>{"// faq"}</p>
+              <h2 className={H2}>Questions</h2>
+            </div>
             <div className="divide-y divide-line border-y border-line">
               {faqItems().map(({ q, a }) => (
                 <details key={q} className="group py-5">

@@ -1222,3 +1222,94 @@ details > summary {
     transform: translateX(-50%);
   }
 }
+
+/* Hero centrepiece (T-059 round 2): the answer page is marked on load, once.
+   The finished state is the default, so reduced motion shows it at once. */
+@media (prefers-reduced-motion: no-preference) {
+  .lp-draw {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+    animation: lp-draw 520ms cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+    animation-delay: var(--d, 0s);
+  }
+  .lp-hud {
+    opacity: 0;
+    animation: lp-fade 480ms cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+    animation-delay: var(--d, 0s);
+  }
+  .lp-fill {
+    transform: scaleX(0);
+    animation: lp-scale 900ms cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+    animation-delay: 3.6s;
+  }
+  .lp-core {
+    animation: lp-drift 18s ease-in-out infinite alternate;
+    animation-play-state: paused;
+  }
+  [data-live="true"] .lp-core {
+    animation-play-state: running;
+  }
+}
+@keyframes lp-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes lp-fade {
+  to {
+    opacity: 1;
+  }
+}
+@keyframes lp-scale {
+  to {
+    transform: scaleX(1);
+  }
+}
+.lp-paper {
+  transform: perspective(1200px) rotateY(-9deg) rotateX(4deg) rotateZ(-1.5deg);
+}
+.lp-core {
+  background:
+    radial-gradient(
+      closest-side at 45% 50%,
+      rgba(104, 92, 240, 0.6),
+      rgba(79, 70, 200, 0.28) 55%,
+      transparent 100%
+    ),
+    radial-gradient(40% 40% at 90% 85%, rgba(245, 158, 11, 0.2), transparent 100%);
+  filter: blur(36px);
+}
+.lp-grid {
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.05) 1px, transparent 1px);
+  background-size: 32px 32px;
+  mask-image: radial-gradient(closest-side, #000 40%, transparent 100%);
+}
+/* Corner ticks on the feature cards: top-left and bottom-right only. */
+.lp-ticks {
+  position: relative;
+}
+.lp-ticks::before,
+.lp-ticks::after {
+  content: "";
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  border: 1px solid var(--color-brand-600);
+  pointer-events: none;
+}
+.lp-ticks::before {
+  top: -1px;
+  left: -1px;
+  border-right: 0;
+  border-bottom: 0;
+  border-top-left-radius: 16px;
+}
+.lp-ticks::after {
+  right: -1px;
+  bottom: -1px;
+  border-left: 0;
+  border-top: 0;
+  border-bottom-right-radius: 16px;
+}
