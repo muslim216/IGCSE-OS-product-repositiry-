@@ -536,7 +536,7 @@ jobs:
           # shipped (8 Dec 2026) and failed this job on every PR. pip now keeps
           # each locked version, and fails loudly only if moto truly needs a newer one.
           pip freeze --exclude-editable > /tmp/installed-constraints.txt
-          pip install "moto[server]>=5,<6" -c /tmp/installed-constraints.txt
+          pip install --only-binary :all: "moto[server]>=5,<6" -c /tmp/installed-constraints.txt
           python -m scripts.check_lock_installed
           moto_server -H 0.0.0.0 -p 9000 >/tmp/moto.log 2>&1 &
           # Poll rather than sleep a guess: a fixed sleep is either flaky or
