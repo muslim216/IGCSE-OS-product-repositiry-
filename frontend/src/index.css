@@ -1195,6 +1195,13 @@ details > summary {
   mix-blend-mode: screen;
   opacity: 0.045;
 }
+/* The global `h1, h2` display-serif rule is unlayered and beats the font-sans
+   utility, so the public pages' headings are set sans here. */
+.lp-dark h1,
+.lp-dark h2,
+.lp-dark h3 {
+  font-family: var(--font-sans);
+}
 .lp-serif {
   font-family: "Instrument Serif", var(--font-display);
   font-style: italic;
@@ -1266,17 +1273,17 @@ details > summary {
   }
 }
 .lp-paper {
-  transform: perspective(1200px) rotateY(-9deg) rotateX(4deg) rotateZ(-1.5deg);
+  transform: perspective(1200px) rotateY(-15deg) rotateX(7deg) rotateZ(-2deg);
 }
 .lp-core {
   background:
     radial-gradient(
       closest-side at 45% 50%,
-      rgba(104, 92, 240, 0.6),
-      rgba(79, 70, 200, 0.28) 55%,
+      rgba(112, 100, 255, 0.85),
+      rgba(79, 70, 200, 0.45) 55%,
       transparent 100%
     ),
-    radial-gradient(40% 40% at 90% 85%, rgba(245, 158, 11, 0.2), transparent 100%);
+    radial-gradient(40% 40% at 90% 85%, rgba(245, 158, 11, 0.28), transparent 100%);
   filter: blur(36px);
 }
 .lp-grid {

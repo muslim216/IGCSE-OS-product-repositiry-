@@ -64,7 +64,7 @@ function Mark({ kind, y, delay }: { kind: string; y: number; delay: number }) {
 
 export default function HeroVisual() {
   return (
-    <div className="relative mx-auto w-full max-w-[34rem] lg:h-[520px] lg:w-[560px] lg:max-w-none">
+    <div className="relative mx-auto w-full max-w-[34rem] lg:h-[520px] lg:w-[560px] lg:max-w-none xl:origin-[25%_50%] xl:scale-[1.22]">
       {/* Faint grid and corner ticks behind the page. */}
       <div aria-hidden className="lp-grid pointer-events-none absolute -inset-4 lg:-inset-6" />
       <div aria-hidden className="lp-core pointer-events-none absolute inset-0" />
@@ -86,7 +86,7 @@ export default function HeroVisual() {
         <svg
           aria-hidden
           viewBox="0 0 330 440"
-          className="block h-auto w-full rounded-[6px] shadow-[0_40px_90px_-20px_rgba(0,0,0,0.9)]"
+          className="block h-auto w-full rounded-[6px] shadow-[0_60px_110px_-20px_rgba(0,0,0,1),0_0_0_1px_rgba(255,255,255,0.06)]"
         >
           <rect width="330" height="440" rx="6" fill="#f6f1e6" />
           {Array.from({ length: 12 }, (_, i) => (

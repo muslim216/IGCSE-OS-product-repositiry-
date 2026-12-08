@@ -272,8 +272,7 @@ const READINESS: { topic: string; width: string | null; word: string }[] = [
 
 const EYEBROW = "mb-4 font-mono text-xs uppercase tracking-[0.14em] text-brand-700";
 
-const H2 =
-  "max-w-2xl text-3xl font-semibold leading-tight tracking-[-0.02em] text-ink-900 sm:text-4xl";
+const H2 = "max-w-2xl text-3xl font-bold leading-tight tracking-[-0.03em] text-ink-900 sm:text-4xl";
 
 export default function LandingPage() {
   useDocumentTitle("Marking, readiness and reporting for IGCSE tutors");
@@ -290,7 +289,7 @@ export default function LandingPage() {
             aria-hidden
             className="lp-glow pointer-events-none absolute inset-x-0 bottom-0 h-[38rem]"
           />
-          <div className="relative mx-auto grid max-w-6xl items-center gap-14 px-6 pb-20 pt-14 sm:pt-20 lg:grid-cols-[1fr_560px] lg:gap-8">
+          <div className="relative mx-auto grid max-w-6xl items-center gap-14 xl:max-w-[80rem] px-6 pb-20 pt-14 sm:pt-20 lg:grid-cols-[1fr_560px] lg:gap-8">
             <div>
               <p className="mb-8 inline-flex items-center gap-2 rounded-full border border-white/[0.12] px-3.5 py-1.5 font-mono text-xs uppercase tracking-[0.12em] text-ink-700">
                 <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-brand-600" />
