@@ -18,11 +18,10 @@ import { SITE } from "../lib/site";
    the dark public pages only. Press is a 140ms scale, transform only, and is
    off under reduced motion. */
 const BTN =
-  "inline-flex shrink-0 items-center justify-center rounded-[4px] border border-transparent font-mono text-xs font-medium uppercase tracking-[0.06em] transition-[transform,background-color,border-color] duration-150 motion-safe:active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#a5b4fc]";
+  "inline-flex shrink-0 items-center justify-center rounded-lg border border-transparent text-sm font-medium transition-[transform,background-color,border-color] duration-150 motion-safe:active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#fdba74]";
 export const BTN_PRIMARY = `${BTN} h-11 bg-[#fb923c] px-5 text-[#0a0a0a] hover:bg-[#fdba74]`;
 export const BTN_GHOST = `${BTN} h-11 border-white/20 px-5 text-[#e4e4e7] hover:bg-white/[0.06]`;
-export const BTN_SKY = `${BTN} h-11 bg-[#e0f2fe] px-5 text-[#030712] hover:bg-white`;
-const BTN_NAV = `${BTN} h-11 bg-[#4f46e5] px-4 text-white hover:bg-[#6366f1]`;
+export const BTN_NAV = `${BTN} h-11 bg-[#fb923c] px-4 text-[#0a0a0a] hover:bg-[#fdba74]`;
 
 const NAV: { href: string; label: string }[] = [
   { href: "/#how-it-works", label: "How it works" },
@@ -32,13 +31,13 @@ const NAV: { href: string; label: string }[] = [
 function Wordmark() {
   return (
     <span className="text-lg font-bold tracking-[-0.02em] text-ink-900 [font-family:'Space_Grotesk',var(--font-sans)]">
-      avora<span className="text-brand-600">_</span>
+      avora
     </span>
   );
 }
 
 const NAV_LINK =
-  "inline-flex min-h-11 items-center font-mono text-xs uppercase tracking-[0.06em] text-ink-500 transition-colors hover:text-ink-900";
+  "inline-flex min-h-11 items-center text-sm text-ink-500 transition-colors hover:text-ink-900";
 
 export function SiteHeader() {
   const [open, setOpen] = useState(false);
@@ -51,7 +50,7 @@ export function SiteHeader() {
         <nav aria-label="Site" className="hidden items-center gap-7 md:flex">
           {NAV.map((item) => (
             <a key={item.href} href={item.href} className={NAV_LINK}>
-              [{item.label}]
+              {item.label}
             </a>
           ))}
         </nav>
@@ -68,7 +67,7 @@ export function SiteHeader() {
             aria-controls="site-menu"
             aria-label={open ? "Close menu" : "Open menu"}
             onClick={() => setOpen((v) => !v)}
-            className="grid h-11 w-11 place-items-center rounded-[4px] text-ink-700 hover:bg-surface-muted md:hidden"
+            className="grid h-11 w-11 place-items-center rounded-lg text-ink-700 hover:bg-surface-muted md:hidden"
           >
             {open ? (
               <X aria-hidden className="h-5 w-5" />
@@ -92,7 +91,7 @@ export function SiteHeader() {
                   onClick={() => setOpen(false)}
                   className={`${NAV_LINK} w-full px-2 hover:bg-surface-muted`}
                 >
-                  [{item.label}]
+                  {item.label}
                 </a>
               </li>
             ))}
@@ -154,10 +153,7 @@ export function SiteFooter() {
         </div>
         {FOOTER.map((col) => (
           <div key={col.heading}>
-            <p className="font-mono text-xs uppercase tracking-[0.14em] text-ink-500">
-              {"// "}
-              {col.heading}
-            </p>
+            <p className="text-sm font-medium text-ink-900">{col.heading}</p>
             <ul className="mt-4 space-y-1.5 text-sm">
               {col.links.map((l) => (
                 <li key={l.label}>

@@ -1143,31 +1143,6 @@ details > summary {
   background-size: 48px 48px;
   mask-image: radial-gradient(ellipse at 70% 50%, #000 30%, transparent 75%);
 }
-/* Corner ticks on cards: top-left and bottom-right. */
-.lp-ticks {
-  position: relative;
-}
-.lp-ticks::before,
-.lp-ticks::after {
-  content: "";
-  position: absolute;
-  width: 10px;
-  height: 10px;
-  border: 1px solid var(--color-brand-600);
-  pointer-events: none;
-}
-.lp-ticks::before {
-  top: -1px;
-  left: -1px;
-  border-right: 0;
-  border-bottom: 0;
-}
-.lp-ticks::after {
-  right: -1px;
-  bottom: -1px;
-  border-left: 0;
-  border-top: 0;
-}
 /* Scroll reveals and card feedback. Every moving rule sits behind
    no-preference, so reduced motion gets the finished page at once. */
 @media (prefers-reduced-motion: no-preference) {

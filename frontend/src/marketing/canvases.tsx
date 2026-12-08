@@ -108,7 +108,7 @@ export function ParticleStream({ className = "" }: { className?: string }) {
         const by = (1 - t) * (1 - t) * sy + 2 * (1 - t) * t * cy + t * t * ey;
         const spread =
           (40 + t * 260) * dpr * p.lane + Math.sin(time * 0.001 + p.j + t * 8) * 14 * dpr * t;
-        ctx.fillStyle = `hsla(${230 - t * 200},95%,${55 + t * 10}%,${0.35 + t * 0.5})`;
+        ctx.fillStyle = `hsla(${(240 + t * 147) % 360},95%,${55 + t * 10}%,${0.35 + t * 0.5})`;
         ctx.fillRect(bx - spread * 0.55, by + spread * 0.85, p.sz * dpr, p.sz * dpr);
       }
       ctx.globalCompositeOperation = "source-over";

@@ -4,7 +4,7 @@ import { AvoraGrain } from "../components/brand";
 import { useDocumentTitle } from "../components/page";
 import { SITE } from "../lib/site";
 import { DotGlobe, ParticleStream } from "./canvases";
-import { BTN_GHOST, BTN_PRIMARY, BTN_SKY, SiteFooter, SiteHeader } from "./SiteChrome";
+import { BTN_GHOST, BTN_PRIMARY, SiteFooter, SiteHeader } from "./SiteChrome";
 
 /* Every claim on this page has to be true of the product as built. Where a line
    names a behaviour (the tutor checks what the AI wasn't sure of, missing data
@@ -92,7 +92,7 @@ function Reveal({ children, className = "" }: { children: ReactNode; className?:
   );
 }
 
-const EYEBROW = "mb-4 font-mono text-xs uppercase tracking-[0.14em] text-brand-700";
+const EYEBROW = "mb-4 text-sm text-ink-500";
 const H2 =
   "max-w-2xl text-3xl font-medium leading-tight tracking-[-0.035em] text-ink-900 sm:text-5xl";
 const HUD =
@@ -107,13 +107,10 @@ const TILES = [
 /* A feature card: a heading and a line of text above a small drawn view. */
 function Panel({ title, body, children }: { title: string; body: string; children: ReactNode }) {
   return (
-    <div className="lp-card lp-ticks flex flex-col rounded-[4px] border border-line bg-surface p-6">
+    <div className="lp-card flex flex-col rounded-lg border border-line bg-surface p-6">
       <h3 className="text-lg font-medium tracking-[-0.02em] text-ink-900">{title}</h3>
       <p className="mt-2 text-sm leading-relaxed text-ink-500">{body}</p>
-      <div
-        aria-hidden
-        className="mt-6 flex-1 rounded-[3px] border border-line bg-canvas p-4 font-mono text-xs"
-      >
+      <div aria-hidden className="mt-6 flex-1 rounded-md border border-line bg-canvas p-4 text-xs">
         {children}
       </div>
     </div>
@@ -141,9 +138,7 @@ export default function LandingPage() {
           <ParticleStream className="absolute inset-0 -z-10 h-full w-full" />
           <div className="relative z-[2] mx-auto flex w-full max-w-6xl flex-col gap-5 px-6 pb-10 pt-14 sm:pt-20 lg:max-w-[1200px]">
             <div className="flex max-w-[35rem] flex-col gap-5">
-              <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-ink-500">
-                {"// marking for IGCSE tutors"}
-              </p>
+              <p className="text-sm text-ink-500">Marking for IGCSE tutors</p>
               <h1 className="text-balance text-[2.5rem] font-medium leading-none tracking-[-0.04em] text-ink-900 sm:text-6xl lg:text-7xl">
                 Every answer marked. <span className="lp-accent">Not just counted.</span>
               </h1>
@@ -189,9 +184,7 @@ export default function LandingPage() {
                 <b className="block text-lg font-medium text-ink-900 [font-family:'Space_Grotesk',var(--font-sans)]">
                   {x.t}
                 </b>
-                <span className="font-mono text-[10px] uppercase tracking-[0.06em] text-ink-500">
-                  {x.s}
-                </span>
+                <span className="text-xs text-ink-500">{x.s}</span>
               </li>
             ))}
           </ul>
@@ -202,9 +195,7 @@ export default function LandingPage() {
           <div aria-hidden className="lp-grid pointer-events-none absolute inset-0" />
           <div className="relative mx-auto grid max-w-6xl items-center gap-10 px-6 py-20 md:grid-cols-2 sm:py-28">
             <Reveal>
-              <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-[#7dd3fc]">
-                {"// readiness for each topic"}
-              </p>
+              <p className="text-sm text-[#94a3b8]">Readiness for each topic</p>
               <h2 className="mt-4 text-4xl font-semibold leading-[1.02] tracking-[-0.035em] text-ink-900 sm:text-6xl">
                 See every answer. <span className="lp-sky">Know</span> every student.
               </h2>
@@ -214,7 +205,7 @@ export default function LandingPage() {
                 work yet, Avora says so instead of showing a zero.
               </p>
               <div className="mt-7 flex flex-wrap gap-3">
-                <Link to="/signup" className={BTN_SKY}>
+                <Link to="/signup" className={BTN_PRIMARY}>
                   Start free as a tutor
                 </Link>
               </div>
@@ -250,12 +241,12 @@ export default function LandingPage() {
         <section id="how-it-works" className="scroll-mt-20 border-t border-line bg-canvas">
           <div className="mx-auto max-w-6xl px-6 py-20 sm:py-24">
             <Reveal>
-              <p className={EYEBROW}>{"// how it works"}</p>
+              <p className={EYEBROW}>How it works</p>
               <h2 className={H2}>Three steps, and you check the result.</h2>
               <ol className="mt-12 grid gap-6 md:grid-cols-3">
                 {STEPS.map(({ title, body }, i) => (
-                  <li key={title} className="lp-card lp-ticks border border-line bg-surface p-6">
-                    <span className="font-mono text-sm tabular-nums text-brand-700">
+                  <li key={title} className="lp-card rounded-lg border border-line bg-surface p-6">
+                    <span className="text-sm font-medium tabular-nums text-brand-700">
                       {String(i + 1).padStart(2, "0")}
                     </span>
                     <h3 className="mt-4 text-xl font-medium tracking-[-0.02em] text-ink-900">
@@ -273,7 +264,7 @@ export default function LandingPage() {
         <section className="border-t border-line bg-surface">
           <div className="mx-auto max-w-6xl px-6 py-20 sm:py-24">
             <Reveal>
-              <p className={EYEBROW}>{"// what you get"}</p>
+              <p className={EYEBROW}>What you get</p>
               <h2 className={H2}>You stay in charge of every mark.</h2>
               <div className="mt-12 grid gap-6 md:grid-cols-2">
                 <Panel
@@ -351,8 +342,8 @@ export default function LandingPage() {
         <section id="faq" className="scroll-mt-20 border-t border-line bg-canvas">
           <Reveal className="mx-auto grid max-w-6xl gap-10 px-6 py-20 sm:py-24 lg:grid-cols-[1fr_2fr]">
             <div>
-              <p className={EYEBROW}>{"// faq"}</p>
-              <h2 className={H2}>Questions</h2>
+              <p className={EYEBROW}>Questions</p>
+              <h2 className={H2}>Frequently asked</h2>
             </div>
             <div className="divide-y divide-line border-y border-line">
               {faqItems().map(({ q, a }) => (
@@ -361,7 +352,7 @@ export default function LandingPage() {
                     {q}
                     <span
                       aria-hidden
-                      className="font-mono text-xl leading-none text-brand-600 transition-transform group-open:rotate-45"
+                      className="text-xl leading-none text-brand-600 transition-transform group-open:rotate-45"
                     >
                       +
                     </span>
