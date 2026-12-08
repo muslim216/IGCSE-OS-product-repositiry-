@@ -136,6 +136,10 @@ export default function LandingPage() {
       <main>
         {/* Hero: a stream of marked answers */}
         <section className="relative isolate flex min-h-[620px] flex-col overflow-hidden bg-canvas">
+          <div
+            aria-hidden
+            className="absolute inset-0 -z-10 bg-[radial-gradient(55%_70%_at_72%_62%,#eeedfb,transparent_72%)]"
+          />
           <ParticleStream className="absolute inset-0 -z-10 h-full w-full" />
           <div className="relative z-[2] mx-auto flex w-full max-w-6xl flex-col gap-5 px-6 pb-10 pt-14 sm:pt-20 lg:max-w-[1200px]">
             <div className="flex max-w-[35rem] flex-col gap-5">
@@ -191,11 +195,11 @@ export default function LandingPage() {
           <div aria-hidden className="lp-grid pointer-events-none absolute inset-0" />
           <div className="relative mx-auto grid max-w-6xl items-center gap-10 px-6 py-20 md:grid-cols-2 sm:py-28">
             <Reveal>
-              <p className="text-sm text-[#a1a1aa]">Readiness for each topic</p>
+              <p className="lp-muted text-sm">Readiness for each topic</p>
               <h2 className="mt-4 text-4xl font-semibold leading-[1.05] tracking-[-0.03em] sm:text-6xl">
-                See every answer. <span className="text-[#b4b0f0]">Know</span> every student.
+                See every answer. <span className="lp-lav">Know</span> every student.
               </h2>
-              <p className="mt-5 max-w-[44ch] text-base leading-relaxed text-[#a1a1aa]">
+              <p className="mt-5 max-w-[44ch] text-base leading-relaxed lp-muted">
                 Each homework answer is marked against your scheme and rolled up into readiness for
                 each topic, so you know who needs what before the next lesson. Where there is no
                 work yet, Avora says so instead of showing a zero.
@@ -220,13 +224,13 @@ export default function LandingPage() {
                   className={`absolute h-3.5 w-3.5 border-[#b4b0f0]/40 ${c}`}
                 />
               ))}
-              <p className="absolute left-[2%] top-[20%] hidden whitespace-nowrap border border-white/15 bg-[#111114]/90 px-2 py-1 font-mono text-[10.5px] text-[#e4e4e7] md:block">
-                Q3b · <span className="text-[#b4b0f0]">not sure</span> → you
+              <p className="absolute left-[2%] top-[20%] hidden whitespace-nowrap lp-tag px-2 py-1 font-mono text-[10.5px] md:block">
+                Q3b · <span className="lp-lav">not sure</span> → you
               </p>
-              <p className="absolute right-0 top-[44%] hidden whitespace-nowrap border border-white/15 bg-[#111114]/90 px-2 py-1 font-mono text-[10.5px] text-[#e4e4e7] md:block">
-                Bonding · <span className="text-[#b4b0f0]">strong</span>
+              <p className="absolute right-0 top-[44%] hidden whitespace-nowrap lp-tag px-2 py-1 font-mono text-[10.5px] md:block">
+                Bonding · <span className="lp-lav">strong</span>
               </p>
-              <p className="absolute bottom-[12%] left-[10%] hidden whitespace-nowrap border border-white/15 bg-[#111114]/90 px-2 py-1 font-mono text-[10.5px] text-[#e4e4e7] md:block">
+              <p className="absolute bottom-[12%] left-[10%] hidden whitespace-nowrap lp-tag px-2 py-1 font-mono text-[10.5px] md:block">
                 Energetics · not enough data yet
               </p>
             </div>

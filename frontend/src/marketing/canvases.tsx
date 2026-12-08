@@ -71,7 +71,7 @@ function seed(p: Particle, fresh: boolean) {
   p.t = fresh ? Math.random() : 0;
   p.lane = Math.random() - 0.5;
   p.sp = 0.0012 + Math.random() * 0.0026;
-  p.sz = Math.random() < 0.08 ? 2.2 : 1.1;
+  p.sz = Math.random() < 0.1 ? 2.8 : 1.5;
   p.j = Math.random() * 6.28;
 }
 
@@ -105,8 +105,11 @@ export function ParticleStream({ className = "" }: { className?: string }) {
     const draw = (time: number) => {
       const w = cv.width;
       const h = cv.height;
-      ctx.fillStyle = "rgba(255,255,255,.22)";
+      // Fade the old frame to transparent (not white) so the glow behind shows.
+      ctx.globalCompositeOperation = "destination-out";
+      ctx.fillStyle = "rgba(0,0,0,.22)";
       ctx.fillRect(0, 0, w, h);
+      ctx.globalCompositeOperation = "source-over";
       for (const p of P) {
         if (!still) {
           p.t += p.sp;
@@ -123,7 +126,7 @@ export function ParticleStream({ className = "" }: { className?: string }) {
         const by = (1 - t) * (1 - t) * sy + 2 * (1 - t) * t * cy + t * t * ey;
         const spread =
           (40 + t * 260) * dpr * p.lane + Math.sin(time * 0.001 + p.j + t * 8) * 14 * dpr * t;
-        ctx.fillStyle = streamColour(t, 0.3 + 0.4 * Math.abs(Math.sin(p.j)));
+        ctx.fillStyle = streamColour(t, 0.35 + 0.55 * Math.abs(Math.sin(p.j)));
         ctx.fillRect(bx - spread * 0.55, by + spread * 0.85, p.sz * dpr, p.sz * dpr);
       }
     };
@@ -173,7 +176,7 @@ export function DotGlobe({ className = "" }: { className?: string }) {
       const tilt = 0.38;
       const ct = Math.cos(tilt);
       const st = Math.sin(tilt);
-      if (!still && Math.random() < 0.5) pts[(Math.random() * M) | 0].lit = 1;
+      if (!still && Math.random() < 0.9) pts[(Math.random() * M) | 0].lit = 1;
       for (const p of pts) {
         const x = p.x * c - p.z * s;
         let z = p.x * s + p.z * c;
@@ -185,18 +188,18 @@ export function DotGlobe({ className = "" }: { className?: string }) {
         const a = 0.15 + (z + 1) * 0.35;
         if (p.lit > 0) {
           const col = p.kind < 0.6 ? "180,176,240" : p.kind < 0.8 ? "74,200,130" : "245,180,60";
-          ctx.fillStyle = `rgba(${col},${Math.min(1, a + p.lit * 0.6)})`;
+          ctx.fillStyle = `rgba(${col},${1})`;
           ctx.beginPath();
-          ctx.arc(px, py, (1.6 + p.lit * 2.4) * dpr * sc, 0, 6.28);
+          ctx.arc(px, py, (0.7 + p.lit * 2) * 1.3 * dpr * sc, 0, 6.28);
           ctx.fill();
-          if (!still) p.lit *= 0.985;
+          if (!still) p.lit *= 0.992;
           if (p.lit < 0.05) p.lit = 0;
         } else {
-          ctx.fillStyle = `rgba(228,228,231,${a * 0.6})`;
+          ctx.fillStyle = `rgba(228,228,231,${a * 0.85})`;
           ctx.fillRect(px, py, 1.3 * dpr, 1.3 * dpr);
         }
       }
-      ctx.strokeStyle = "rgba(180,176,240,.22)";
+      ctx.strokeStyle = "rgba(255,255,255,.25)";
       ctx.lineWidth = dpr;
       ctx.beginPath();
       ctx.ellipse(cx, cy, R * 1.32, R * 0.36, -0.2, 0, 6.28);

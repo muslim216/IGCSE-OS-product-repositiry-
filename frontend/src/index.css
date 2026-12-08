@@ -1131,6 +1131,19 @@ details > summary {
 .lp-band h3 {
   color: #fafafa;
 }
+/* Everything inside the dark band gets explicit light colours (unlayered, so
+   no token remap or global rule can turn them ink-on-ink). */
+.lp-band .lp-muted {
+  color: #a1a1aa;
+}
+.lp-band .lp-lav {
+  color: #b4b0f0;
+}
+.lp-band .lp-tag {
+  color: #f4f4f5;
+  background: #1c1c22;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
 .lp-grid {
   background-image:
     linear-gradient(rgba(255, 255, 255, 0.06) 1px, transparent 1px),
