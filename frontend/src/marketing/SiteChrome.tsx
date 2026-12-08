@@ -13,7 +13,7 @@ import { SITE } from "../lib/site";
    the dark public pages only. Press is a 140ms scale, transform only, and is
    off under reduced motion. */
 const BTN =
-  "inline-flex shrink-0 items-center justify-center rounded-lg border border-transparent text-sm font-medium transition-[transform,background-color,border-color] duration-150 motion-safe:active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7c74f0]";
+  "inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-lg border border-transparent text-sm font-medium transition-[transform,background-color,border-color] duration-150 motion-safe:active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7c74f0]";
 export const BTN_PRIMARY = `${BTN} h-11 bg-[#4f46c8] px-5 text-white hover:bg-[#3e37a6]`;
 export const BTN_GHOST = `${BTN} h-11 border-[#d6d6db] bg-white px-5 text-[#18181b] hover:bg-[#f6f6f7]`;
 export const BTN_NAV = `${BTN} h-11 bg-[#4f46c8] px-4 text-white hover:bg-[#3e37a6]`;
@@ -46,10 +46,10 @@ export function SiteHeader() {
           ))}
         </nav>
         <div className="flex items-center gap-2">
-          <Link to="/login" className={`${NAV_LINK} hidden px-3 sm:inline-flex`}>
+          <Link to="/login" className={`${NAV_LINK} whitespace-nowrap px-3 max-sm:hidden`}>
             Sign in
           </Link>
-          <Link to="/signup" className={`${BTN_NAV} hidden sm:inline-flex`}>
+          <Link to="/signup" className={BTN_NAV}>
             Start as a tutor
           </Link>
           <button

@@ -146,7 +146,7 @@ export default function LandingPage() {
           <div aria-hidden className="lp-dots absolute inset-0 -z-10" />
           <ParticleStream className="absolute inset-0 -z-10 h-full w-full" />
           <div className="relative z-[2] mx-auto flex w-full max-w-6xl flex-col gap-5 px-6 pb-10 pt-14 sm:pt-20 lg:max-w-[1200px]">
-            <div className="flex max-w-[46rem] flex-col gap-5">
+            <div className="flex max-w-[46rem] flex-col gap-5 max-sm:-mx-6 max-sm:bg-[linear-gradient(to_bottom,#fff_80%,rgba(255,255,255,0))] max-sm:px-6 max-sm:pb-10">
               <p className="text-sm text-ink-500">Marking and readiness for IGCSE tutors</p>
               <h1 className="text-[2.5rem] font-bold leading-[1.02] tracking-[-0.03em] text-ink-900 sm:text-6xl lg:text-[4.25rem]">
                 Know who's ready.{" "}
