@@ -14,16 +14,16 @@ import { BTN_GHOST, BTN_PRIMARY, SiteFooter, SiteHeader } from "./SiteChrome";
 
 const STEPS = [
   {
-    title: "Set the homework",
-    body: "Drop in a past paper. Avora pulls out the questions and sends it to your class.",
+    title: "Set up your classes and syllabus",
+    body: "Add your classes and invite students with a code. Upload your syllabus and Avora turns it into a topic list for you to check.",
   },
   {
-    title: "Students photograph their work",
-    body: "They hand in from their phone. No scanning, no printing.",
+    title: "Teach and set work",
+    body: "Plan lessons, set homework and past papers, and record mocks. Students hand in from their phone. Avora drafts the marks and you check the ones it wasn't sure of.",
   },
   {
-    title: "Avora drafts, you check",
-    body: "Each answer is marked against the mark scheme. You check the marks Avora wasn't sure of before they count, and you can change any mark.",
+    title: "See who's ready, tell parents",
+    body: "Readiness for each topic updates as work is checked. Send parents a plain weekly summary and class reports.",
   },
 ];
 
@@ -38,7 +38,7 @@ const FAQ_BASE: { q: string; a: string }[] = [
   },
   {
     q: "Which subjects and exam boards does it work with?",
-    a: "Any IGCSE subject. Upload your exam board's syllabus and avora drafts its chapters and topics for you to check; homework and readiness are then tracked against that topic list.",
+    a: "Any subject at IGCSE, O Level and A Level. Upload your exam board's syllabus and avora drafts its chapters and topics for you to check. Homework, lessons and readiness are then tracked against that topic list.",
   },
   {
     q: "How do students and parents join?",
@@ -114,17 +114,19 @@ function Panel({
   title,
   body,
   children,
-}: Readonly<{ title: string; body: string; children: ReactNode }>) {
+}: Readonly<{ title: string; body: string; children?: ReactNode }>) {
   return (
     <div className="lp-card flex flex-col rounded-[10px] border border-line bg-surface p-6">
       <h3 className="text-lg font-medium tracking-[-0.02em] text-ink-900">{title}</h3>
       <p className="mt-2 text-sm leading-relaxed text-ink-500">{body}</p>
-      <div
-        aria-hidden
-        className="mt-6 flex-1 rounded-md border border-line bg-surface-muted p-4 text-xs"
-      >
-        {children}
-      </div>
+      {children && (
+        <div
+          aria-hidden
+          className="mt-6 flex-1 rounded-md border border-line bg-surface-muted p-4 text-xs"
+        >
+          {children}
+        </div>
+      )}
     </div>
   );
 }
@@ -163,7 +165,7 @@ function PauseToggle({
 }
 
 export default function LandingPage() {
-  useDocumentTitle("Marking, readiness and reporting for IGCSE tutors");
+  useDocumentTitle("The operating system for IGCSE and A Level tutors");
   const [paused, setPaused] = useState(false);
   const toggle = () => setPaused((v) => !v);
   return (
@@ -181,14 +183,16 @@ export default function LandingPage() {
           <ParticleStream paused={paused} className="absolute inset-0 -z-10 h-full w-full" />
           <div className="relative z-[2] mx-auto flex w-full max-w-6xl flex-col gap-5 px-6 pb-10 pt-14 sm:pt-20 lg:max-w-[1200px]">
             <div className="flex max-w-[46rem] flex-col gap-5 max-lg:-mx-6 max-lg:bg-[linear-gradient(to_bottom,#fff_80%,rgba(255,255,255,0))] max-lg:px-6 max-lg:pb-10">
-              <p className="text-sm text-ink-500">Marking and readiness for IGCSE tutors</p>
+              <p className="text-sm text-ink-500">
+                The operating system for IGCSE and A Level tutors
+              </p>
               <h1 className="text-[2.5rem] font-bold leading-[1.02] tracking-[-0.03em] text-ink-900 sm:text-6xl lg:text-[4.25rem]">
                 Know who's ready.{" "}
                 <span className="block text-brand-600">Before the exam does.</span>
               </h1>
               <p className="max-w-[46ch] text-base leading-relaxed text-ink-500">
-                Every answer marked against your scheme and rolled into readiness for each topic,
-                for every student. You check the ones Avora wasn't sure about.
+                Your classes, lessons, homework, past papers, mocks and parent reports in one place.
+                Every piece of work rolls up into readiness for each topic, for every student.
               </p>
               <div className="flex flex-wrap gap-3">
                 <Link to="/signup" className={BTN_PRIMARY}>
@@ -264,9 +268,9 @@ export default function LandingPage() {
                 See every answer. <span className="lp-lav">Know</span> every student.
               </h2>
               <p className="mt-5 max-w-[44ch] text-base leading-relaxed lp-muted">
-                Each homework answer is marked against your scheme and rolled up into readiness for
-                each topic, so you know who needs what before the next lesson. Where there is no
-                work yet, Avora says so instead of showing a zero.
+                Homework, past papers and mocks all feed readiness for each topic, so you know who
+                needs what before the next lesson. Where there is no work yet, Avora says so instead
+                of showing a zero.
               </p>
               <div className="mt-7 flex flex-wrap gap-3">
                 <Link to="/signup" className={BTN_PRIMARY}>
@@ -347,11 +351,32 @@ export default function LandingPage() {
           <div className="mx-auto max-w-6xl px-6 py-20 sm:py-24">
             <Reveal>
               <p className={EYEBROW}>What you get</p>
-              <h2 className={H2}>You stay in charge of every mark.</h2>
-              <div className="mt-12 grid gap-6 md:grid-cols-2">
+              <h2 className={H2}>Everything you run, in one place</h2>
+              <div className="mt-12 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
                 <Panel
-                  title="Check answers Avora wasn't sure about"
-                  body="Marks Avora is unsure of wait for you. Change any mark and both versions are kept."
+                  title="Classes and students"
+                  body="Every class and student in one place, with a record for each student and a code to invite them."
+                />
+                <Panel
+                  title="Lessons and your teaching plan"
+                  body="Plan and schedule lessons and take attendance. Syllabus coverage comes from the topics you teach."
+                >
+                  <div className="grid grid-cols-5 gap-1.5 text-center">
+                    {DAYS.map((d, i) => (
+                      <div key={d} className="space-y-1.5">
+                        <p className="text-ink-500">{d}</p>
+                        <p
+                          className={`rounded-[3px] py-3 ${[0, 2, 3].includes(i) ? "bg-brand-50 text-brand-700" : "bg-surface-muted text-ink-500"}`}
+                        >
+                          {[0, 2, 3].includes(i) ? "Lesson" : "Free"}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                </Panel>
+                <Panel
+                  title="Homework and past papers"
+                  body="Marked against your scheme. Marks Avora is unsure of wait for you, and you can change any mark."
                 >
                   <p className="text-ink-500">Question 3b</p>
                   <p className="mt-1 text-ink-900">
@@ -368,6 +393,10 @@ export default function LandingPage() {
                     </span>
                   </div>
                 </Panel>
+                <Panel
+                  title="Mocks and grade boundaries"
+                  body="Record mock and test marks for a class. Predicted grades come from the boundaries you set, never from the AI."
+                />
                 <Panel
                   title="Readiness for each topic"
                   body="Every checked mark counts as evidence. Where there is no work yet, Avora says so instead of showing a zero."
@@ -389,31 +418,14 @@ export default function LandingPage() {
                   </ul>
                 </Panel>
                 <Panel
-                  title="Parent updates"
-                  body="Parents see plain-language progress through a private link you send. Only their own child, never anyone else's."
+                  title="Reports and parent updates"
+                  body="Class reports and a weekly summary in plain language. Parents see it through a private link, and only their own child."
                 >
                   <p className="text-ink-500">Chemistry this week</p>
                   <p className="mt-2 leading-relaxed text-ink-900">
                     Homework handed in on time. Bonding is going well. Energetics has not been
                     marked yet.
                   </p>
-                </Panel>
-                <Panel
-                  title="The week at a glance"
-                  body="See every lesson and what is waiting on you. Homework only goes out once the lesson has happened."
-                >
-                  <div className="grid grid-cols-5 gap-1.5 text-center">
-                    {DAYS.map((d, i) => (
-                      <div key={d} className="space-y-1.5">
-                        <p className="text-ink-500">{d}</p>
-                        <p
-                          className={`rounded-[3px] py-3 ${[0, 2, 3].includes(i) ? "bg-brand-50 text-brand-700" : "bg-surface-muted text-ink-500"}`}
-                        >
-                          {[0, 2, 3].includes(i) ? "Lesson" : "Free"}
-                        </p>
-                      </div>
-                    ))}
-                  </div>
                 </Panel>
               </div>
             </Reveal>
@@ -449,7 +461,7 @@ export default function LandingPage() {
         {/* Closing call */}
         <section className="border-t border-line bg-surface-muted">
           <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-6 px-6 py-16 sm:flex-row sm:items-center">
-            <h2 className={H2}>Get your evenings back this term.</h2>
+            <h2 className={H2}>Run your whole teaching week from one place.</h2>
             <Link to="/signup" className={BTN_PRIMARY}>
               Start free as a tutor
             </Link>

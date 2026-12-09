@@ -49,9 +49,39 @@ test("the entry points: sign up, see how it works, and sign in", () => {
   expect(screen.getAllByRole("link", { name: "Sign in" })[0].getAttribute("href")).toBe("/login");
 });
 
-test("the three steps say the tutor checks the marks", () => {
+test("the hero presents the whole operating system", () => {
   renderPage();
-  expect(screen.getByText("Avora drafts, you check")).toBeTruthy();
+  expect(screen.getByText("The operating system for IGCSE and A Level tutors")).toBeTruthy();
+});
+
+test("the everything-in-one-place section lists the parts of the product", () => {
+  renderPage();
+  expect(screen.getByRole("heading", { name: "Everything you run, in one place" })).toBeTruthy();
+  for (const part of [
+    "Classes and students",
+    "Lessons and your teaching plan",
+    "Homework and past papers",
+    "Mocks and grade boundaries",
+    "Readiness for each topic",
+    "Reports and parent updates",
+  ]) {
+    expect(screen.getByRole("heading", { level: 3, name: part })).toBeTruthy();
+  }
+});
+
+test("the three steps are a first week across the whole system", () => {
+  renderPage();
+  expect(screen.getByText("Set up your classes and syllabus")).toBeTruthy();
+});
+
+test("the FAQ says A Level and O Level are covered", () => {
+  renderPage();
+  expect(screen.getByRole("main").textContent).toMatch(/IGCSE, O Level and A Level/);
+});
+
+test("the page does not claim WhatsApp", () => {
+  renderPage();
+  expect(screen.getByRole("main").textContent).not.toMatch(/whatsapp/i);
 });
 
 test("the hero shows an unsure mark waiting for the tutor, as real text", () => {
