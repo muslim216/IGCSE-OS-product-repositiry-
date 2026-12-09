@@ -99,7 +99,7 @@ const EYEBROW = "mb-4 text-sm text-ink-500";
 const H2 =
   "max-w-2xl text-3xl font-semibold leading-tight tracking-[-0.03em] text-ink-900 sm:text-5xl";
 const HUD =
-  "absolute z-[2] hidden border border-line bg-surface px-3 py-2 font-mono shadow-[0_1px_2px_rgba(24,24,27,0.08),0_10px_24px_-10px_rgba(24,24,27,0.18)] text-[11px] uppercase leading-snug tracking-[0.06em] text-ink-700 before:absolute before:right-full before:top-1/2 before:h-px before:w-[46px] before:bg-line-strong before:content-[''] md:block";
+  "absolute z-[2] hidden border border-line bg-surface px-3 py-2 font-mono shadow-[0_1px_2px_rgba(24,24,27,0.08),0_10px_24px_-10px_rgba(24,24,27,0.18)] text-[11px] uppercase leading-snug tracking-[0.06em] text-ink-700 before:absolute before:right-full before:top-1/2 before:h-px before:w-[46px] before:bg-line-strong before:content-[''] xl:block";
 
 const DOT = "mr-2 inline-block h-2 w-2 rounded-full align-middle";
 
@@ -216,7 +216,7 @@ export default function LandingPage() {
             <br />
             waits for you
           </div>
-          <div aria-hidden className={`${HUD} right-[24%] top-[68%]`}>
+          <div aria-hidden className={`${HUD} right-[16%] top-[68%]`}>
             <i className={`${DOT} bg-risk-600`} />
             Q4 · 0/1
             <br />
