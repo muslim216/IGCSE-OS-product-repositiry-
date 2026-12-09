@@ -56,7 +56,7 @@ test("the hero presents the whole operating system", () => {
 
 test("the everything-in-one-place section lists the parts of the product", () => {
   renderPage();
-  expect(screen.getByRole("heading", { name: "Everything you run, in one place" })).toBeTruthy();
+  expect(screen.getByRole("heading", { name: "Everything you run, in one place." })).toBeTruthy();
   for (const part of [
     "Classes and students",
     "Lessons and your teaching plan",
@@ -90,7 +90,7 @@ test("the page does not claim WhatsApp", () => {
   expect(screen.getByRole("main").textContent).not.toMatch(/whatsapp/i);
 });
 
-test("the hero shows an unsure mark waiting for the tutor, as real text", () => {
+test("the hero's example label shows an unsure mark waiting for the tutor", () => {
   renderPage();
   expect(screen.getByText(/Q3b · not sure/i)).toBeTruthy();
 });
@@ -126,4 +126,11 @@ test("the page does not call the pilot closed while sign-up is open", () => {
   expect(screen.getByRole("main").textContent).not.toMatch(
     /closed pilot|small (number|group) of tutors/i,
   );
+});
+
+test("the page does not claim mocks feed topic readiness", () => {
+  renderPage();
+  const text = screen.getByRole("main").textContent ?? "";
+  expect(text).not.toMatch(/every piece of work/i);
+  expect(text).not.toMatch(/mocks[^.]*(feed|roll)/i);
 });

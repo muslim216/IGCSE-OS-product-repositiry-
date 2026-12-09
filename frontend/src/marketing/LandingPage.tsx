@@ -23,7 +23,7 @@ const STEPS = [
   },
   {
     title: "See who's ready, tell parents",
-    body: "Readiness for each topic updates as work is checked. Send parents a plain weekly summary and class reports.",
+    body: "Readiness for each topic updates as work is checked. Send each parent a plain weekly summary and a progress report for their child.",
   },
 ];
 
@@ -119,14 +119,14 @@ function Panel({
     <div className="lp-card flex flex-col rounded-[10px] border border-line bg-surface p-6">
       <h3 className="text-lg font-medium tracking-[-0.02em] text-ink-900">{title}</h3>
       <p className="mt-2 text-sm leading-relaxed text-ink-500">{body}</p>
-      {children && (
+      {children != null ? (
         <div
           aria-hidden
           className="mt-6 flex-1 rounded-md border border-line bg-surface-muted p-4 text-xs"
         >
           {children}
         </div>
-      )}
+      ) : null}
     </div>
   );
 }
@@ -192,7 +192,7 @@ export default function LandingPage() {
               </h1>
               <p className="max-w-[46ch] text-base leading-relaxed text-ink-500">
                 Your classes, lessons, homework, past papers, mocks and parent reports in one place.
-                Every piece of work rolls up into readiness for each topic, for every student.
+                Homework and past papers roll up into readiness for each topic, for every student.
               </p>
               <div className="flex flex-wrap gap-3">
                 <Link to="/signup" className={BTN_PRIMARY}>
@@ -265,7 +265,7 @@ export default function LandingPage() {
             <Reveal>
               <p className="lp-muted text-sm">Readiness for each topic</p>
               <h2 className="mt-4 text-4xl font-semibold leading-[1.05] tracking-[-0.03em] sm:text-6xl">
-                See every answer. <span className="lp-lav">Know</span> every student.
+                Where each student stands, topic by topic.
               </h2>
               <p className="mt-5 max-w-[44ch] text-base leading-relaxed lp-muted">
                 Homework and past papers feed readiness for each topic, so you know who needs what
@@ -325,7 +325,7 @@ export default function LandingPage() {
           <div className="mx-auto max-w-6xl px-6 py-20 sm:py-24">
             <Reveal>
               <p className={EYEBROW}>How it works</p>
-              <h2 className={H2}>Three steps, and you check the result.</h2>
+              <h2 className={H2}>Your first week.</h2>
               <ol className="mt-12 grid gap-6 md:grid-cols-3">
                 {STEPS.map(({ title, body }, i) => (
                   <li
@@ -351,11 +351,11 @@ export default function LandingPage() {
           <div className="mx-auto max-w-6xl px-6 py-20 sm:py-24">
             <Reveal>
               <p className={EYEBROW}>What you get</p>
-              <h2 className={H2}>Everything you run, in one place</h2>
+              <h2 className={H2}>Everything you run, in one place.</h2>
               <div className="mt-12 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
                 <Panel
                   title="Classes and students"
-                  body="Every class and student in one place, with a record for each student and a code to invite them."
+                  body="Every class and student, with a record for each student and a code to invite them."
                 />
                 <Panel
                   title="Lessons and your teaching plan"
@@ -399,7 +399,7 @@ export default function LandingPage() {
                 />
                 <Panel
                   title="Readiness for each topic"
-                  body="Every checked mark counts as evidence. Where there is no work yet, Avora says so instead of showing a zero."
+                  body="Every checked homework and past-paper mark counts as evidence. Where there is no work yet, Avora says so instead of showing a zero."
                 >
                   <ul className="space-y-4">
                     {READINESS.map((r) => (
@@ -419,7 +419,7 @@ export default function LandingPage() {
                 </Panel>
                 <Panel
                   title="Reports and parent updates"
-                  body="Class reports and a weekly summary in plain language. Parents see it through a private link, and only their own child."
+                  body="Class reports for you. Each parent gets a weekly summary and a progress report for their own child, and signs in through a private link."
                 >
                   <p className="text-ink-500">Chemistry this week</p>
                   <p className="mt-2 leading-relaxed text-ink-900">
@@ -461,7 +461,7 @@ export default function LandingPage() {
         {/* Closing call */}
         <section className="border-t border-line bg-surface-muted">
           <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-6 px-6 py-16 sm:flex-row sm:items-center">
-            <h2 className={H2}>Run your whole teaching week from one place.</h2>
+            <h2 className={H2}>Run your whole teaching week from avora.</h2>
             <Link to="/signup" className={BTN_PRIMARY}>
               Start free as a tutor
             </Link>
