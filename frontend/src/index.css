@@ -1089,3 +1089,108 @@ details > summary {
     scroll-behavior: auto !important;
   }
 }
+
+/* The public pages (T-059): the ink-and-indigo look. Tokens are re-pointed for
+   everything inside `.lp`, so the pages keep using semantic classes (UX-2).
+   One accent, indigo. Green, amber and red are data colours only. Not in a
+   layer, like the retarget block (UX-1). */
+.lp {
+  --font-mono: ui-monospace, "SF Mono", menlo, consolas, monospace;
+  --color-canvas: #ffffff;
+  --color-surface: #ffffff;
+  --color-surface-muted: #f6f6f7;
+  --color-surface-pressed: #eeeef0;
+  --color-ink-900: #18181b;
+  --color-ink-700: #3f3f46;
+  --color-ink-500: #5b5e66;
+  --color-brand-700: #3e37a6;
+  --color-brand-600: #4f46c8;
+  --color-brand-500: #7c3aed;
+  --color-brand-100: rgba(79, 70, 200, 0.16);
+  --color-brand-50: #eeedfb;
+  --color-ok-700: #16794a;
+  --color-warn-700: #8f5a00;
+  --color-warn-100: rgba(194, 120, 3, 0.12);
+  --color-risk-600: #c0362c;
+  --color-line: #e7e7ea;
+  --color-line-strong: #d6d6db;
+  --color-line-control: #d6d6db;
+  background: var(--color-canvas);
+  color: var(--color-ink-700);
+}
+/* The global `h1, h2` display-serif rule is unlayered and beats utilities, so
+   the public pages' headings are set here: Inter, tight. */
+.lp h1,
+.lp h2,
+.lp h3 {
+  font-family: var(--font-sans);
+  letter-spacing: -0.03em;
+}
+/* The one dark band: headings flip to white (an unlayered rule, like above). */
+.lp-band h2,
+.lp-band h3 {
+  color: #fafafa;
+}
+/* Everything inside the dark band gets explicit light colours (unlayered, so
+   no token remap or global rule can turn them ink-on-ink). */
+.lp-band .lp-muted {
+  color: #a1a1aa;
+}
+.lp-band .lp-lav {
+  color: #b4b0f0;
+}
+.lp-band .lp-tag {
+  color: #f4f4f5;
+  background: #1c1c22;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+/* An unlayered rule, so the border colour beats the global `.border` one. */
+.lp .lp-btn-ghost {
+  border-color: #d6d6db;
+}
+/* Keyboard focus on the dark band needs a light ring (the global one is indigo). */
+.lp-band :focus-visible {
+  outline-color: #b4b0f0;
+}
+/* The sticky header must not cover a focused item when the page scrolls to it. */
+html:has(.lp) {
+  scroll-padding-top: 5rem;
+}
+.lp-dots {
+  background-image: radial-gradient(#e7e7ea 1px, transparent 1.5px);
+  background-size: 24px 24px;
+  mask-image: radial-gradient(65% 85% at 74% 62%, #000 20%, transparent 75%);
+}
+.lp-grid {
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.06) 1px, transparent 1px);
+  background-size: 48px 48px;
+  mask-image: radial-gradient(ellipse at 70% 50%, #000 30%, transparent 75%);
+}
+/* Scroll reveals and card feedback. Every moving rule sits behind
+   no-preference, so reduced motion gets the finished page at once. */
+@media (prefers-reduced-motion: no-preference) {
+  .lp-reveal {
+    opacity: 0;
+    transform: translateY(16px);
+    transition:
+      opacity 420ms cubic-bezier(0.2, 0.8, 0.2, 1),
+      transform 420ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .lp-reveal.is-in {
+    opacity: 1;
+    transform: none;
+  }
+  .lp-card {
+    transition:
+      transform 140ms cubic-bezier(0.2, 0.8, 0.2, 1),
+      border-color 140ms;
+  }
+  .lp-card:hover {
+    transform: translateY(-2px);
+  }
+  .lp-card:active {
+    transform: scale(0.98);
+  }
+}
