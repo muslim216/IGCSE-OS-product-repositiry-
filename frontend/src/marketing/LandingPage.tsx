@@ -104,9 +104,9 @@ const HUD =
 const DOT = "mr-2 inline-block h-2 w-2 rounded-full align-middle";
 
 const TILES = [
-  { t: "Photo in", s: "from the student's phone" },
-  { t: "Draft mark", s: "against your scheme" },
-  { t: "You check", s: "before it counts" },
+  { t: "Plan", s: "lessons and your syllabus" },
+  { t: "Teach", s: "homework, past papers, mocks" },
+  { t: "Know", s: "readiness, then tell parents" },
 ];
 
 /* A feature card: a heading and a line of text above a small drawn view. */
@@ -268,9 +268,9 @@ export default function LandingPage() {
                 See every answer. <span className="lp-lav">Know</span> every student.
               </h2>
               <p className="mt-5 max-w-[44ch] text-base leading-relaxed lp-muted">
-                Homework, past papers and mocks all feed readiness for each topic, so you know who
-                needs what before the next lesson. Where there is no work yet, Avora says so instead
-                of showing a zero.
+                Homework and past papers feed readiness for each topic, so you know who needs what
+                before the next lesson. Where there is no work yet, Avora says so instead of showing
+                a zero.
               </p>
               <div className="mt-7 flex flex-wrap gap-3">
                 <Link to="/signup" className={BTN_PRIMARY}>

@@ -69,6 +69,12 @@ test("the everything-in-one-place section lists the parts of the product", () =>
   }
 });
 
+test("the hero strip runs the whole week: plan, teach, know", () => {
+  renderPage();
+  const tiles = screen.getAllByRole("listitem").filter((li) => li.querySelector("b"));
+  expect(tiles.map((li) => li.querySelector("b")?.textContent)).toEqual(["Plan", "Teach", "Know"]);
+});
+
 test("the three steps are a first week across the whole system", () => {
   renderPage();
   expect(screen.getByText("Set up your classes and syllabus")).toBeTruthy();
