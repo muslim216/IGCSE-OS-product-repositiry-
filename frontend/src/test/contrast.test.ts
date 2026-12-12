@@ -186,3 +186,9 @@ describe("filled controls", () => {
     expect(ratio(token("brand-600"), token("canvas"))).toBeGreaterThanOrEqual(4.5);
   });
 });
+
+describe("heading defaults", () => {
+  test("the h1/h2 weight default is in @layer base, so utilities can override it", () => {
+    expect(css).toMatch(/@layer base\s*\{\s*h1,\s*h2\s*\{[^}]*font-weight:\s*600/);
+  });
+});

@@ -480,11 +480,16 @@ h2 {
   font-family: var(--font-display);
   color: var(--color-ink-900);
 }
-/* :where() keeps the specificity at zero, so a utility such as font-bold or
-   font-medium on a heading still wins over this default. */
-:where(h1, h2) {
-  font-weight: 600;
-  letter-spacing: -0.02em;
+/* The weight default is in a layer, unlike the rules around it: an unlayered
+   rule beats every Tailwind utility whatever its specificity, so a heading
+   with font-bold or font-medium would be forced to 600. In `@layer base` the
+   utilities win. src/test/contrast.test.ts keeps it there. */
+@layer base {
+  h1,
+  h2 {
+    font-weight: 600;
+    letter-spacing: -0.02em;
+  }
 }
 h3 {
   color: var(--color-ink-900);
