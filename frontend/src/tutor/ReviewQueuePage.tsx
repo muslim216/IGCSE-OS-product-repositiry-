@@ -55,7 +55,7 @@ export default function ReviewQueuePage() {
   return (
     <div>
       <PageHeader
-        title="Review"
+        title="Mark"
         description="Homework is marked automatically. You review only the marks the AI wasn't sure about, plus anything a learner has asked you to look at again."
       />
 
@@ -64,13 +64,13 @@ export default function ReviewQueuePage() {
             goes here then — that list, or "all caught up" — is not known yet. */}
         {queue.isLoading || (queueEmpty && attention.isLoading) ? (
           <SectionCard>
-            <SectionSkeleton rows={4} label="Loading your review queue" />
+            <SectionSkeleton rows={4} label="Loading the work to mark" />
           </SectionCard>
         ) : queue.isError ? (
           // "Nothing to review" would be a claim; the request failed, so the
           // surface does not know what is in the queue.
           <ErrorState
-            title="Your review queue didn't load"
+            title="Couldn't load the work to mark"
             error={queue.error}
             onRetry={() => queue.refetch()}
           />

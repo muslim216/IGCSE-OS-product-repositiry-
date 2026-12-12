@@ -261,7 +261,9 @@ export default function GroupAnalyticsPage() {
   return (
     <div className="space-y-6">
       {/* Said aloud, since only the content below changes (WCAG 4.1.3). */}
-      <output className="sr-only">Showing {open.label}</output>
+      <output aria-live="polite" className="sr-only">
+        Showing {open.label}
+      </output>
       <nav aria-label="Progress sections" className="flex flex-wrap gap-1 print:hidden">
         {SECTIONS.map((s) => (
           <Link

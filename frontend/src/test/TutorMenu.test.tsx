@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, onTestFinished, test, vi } from "vitest";
 import App from "../App";
 import { AuthProvider } from "../auth/AuthContext";
 import { formatDayMonth } from "../lib/timezones";
@@ -22,6 +22,8 @@ const CLASS = (id: number) => ({
 });
 
 let calls: string[] = [];
+let orgCalls = 0;
+let client: QueryClient;
 
 const PAPER = (id: number, subjectId: number, extra: object = {}) => ({
   id,
@@ -49,11 +51,14 @@ function stub(
     timezone?: string;
     orgPending?: boolean;
     orgStatus?: number;
+    /** Org requests after this many answers fail, so a refetch can fail. */
+    orgFailAfter?: number;
     groupsStatus?: number;
     assignmentsGate?: Promise<void>;
   } = {},
 ) {
   calls = [];
+  orgCalls = 0;
   const user = { id: 1, email: "d@example.com", username: null, role, name: "Demo User" };
   vi.stubGlobal(
     "fetch",
@@ -78,6 +83,9 @@ function stub(
       if (url.endsWith("/api/v1/me/organization") && more.orgPending)
         return new Promise<Response>(() => {});
       if (url.endsWith("/api/v1/me/organization")) {
+        orgCalls += 1;
+        if (more.orgStatus || (more.orgFailAfter !== undefined && orgCalls > more.orgFailAfter))
+          return new Response("{}", { status: more.orgStatus ?? 500 });
         if (more.orgStatus) return new Response("{}", { status: more.orgStatus });
         return json({ id: 1, name: "Org", timezone: more.timezone ?? "UTC" });
       }
@@ -101,10 +109,9 @@ function Probe() {
 }
 
 function renderApp(entry: string) {
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
-    <QueryClientProvider
-      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
-    >
+    <QueryClientProvider client={client}>
       <AuthProvider>
         <MemoryRouter initialEntries={[entry]}>
           <App />
@@ -568,7 +575,7 @@ test("Tab in the account menu puts focus on its button first, and a press outsid
 
   fireEvent.click(button);
   await screen.findByRole("menu");
-  fireEvent.mouseDown(document.body);
+  fireEvent.pointerDown(document.body);
   await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
 });
 
@@ -687,17 +694,17 @@ test("a press outside closes the account menu, and opening one of the two closes
 
   fireEvent.click(account);
   await screen.findByRole("menu");
-  fireEvent.mouseDown(document.body);
+  fireEvent.pointerDown(document.body);
   await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
 
   fireEvent.click(account);
   await screen.findByRole("menu");
-  fireEvent.mouseDown(more);
+  fireEvent.pointerDown(more);
   fireEvent.click(more);
   await screen.findByRole("group", { name: "More" });
   expect(screen.queryByRole("menu")).not.toBeInTheDocument();
 
-  fireEvent.mouseDown(account);
+  fireEvent.pointerDown(account);
   fireEvent.click(account);
   await screen.findByRole("menu");
   expect(screen.queryByRole("group", { name: "More" })).not.toBeInTheDocument();
@@ -714,15 +721,38 @@ const FORCES = {
   submission_count: 2,
 };
 
-test("a failed organization request still shows due dates, in UTC", async () => {
-  stub("tutor", 1, { orgStatus: 500, assignments: [FORCES] });
+const LATE = { ...FORCES, due_at: "2026-11-20T23:30:00Z" };
+
+test("a failed first organization request still shows due dates, in UTC", async () => {
+  stub("tutor", 1, { orgStatus: 500, assignments: [LATE] });
   renderApp("/tutor/groups/5/homework");
-  expect(await screen.findByText(/^Due .*\b20\b/)).toBeInTheDocument();
+  const utc = formatDayMonth(new Date(LATE.due_at), "UTC");
+  expect(await screen.findByText(new RegExp(`^Due ${utc}`))).toBeInTheDocument();
+});
+
+test("a failed refetch keeps the organization's zone it already knew", async () => {
+  stub("tutor", 1, { timezone: "Asia/Dubai", orgFailAfter: 1, assignments: [LATE] });
+  renderApp("/tutor/groups/5/homework");
+  const dubai = formatDayMonth(new Date(LATE.due_at), "Asia/Dubai");
+  const utc = formatDayMonth(new Date(LATE.due_at), "UTC");
+  expect(dubai).not.toEqual(utc);
+  await screen.findByText(new RegExp(`^Due ${dubai}`));
+  await client.refetchQueries({ queryKey: ["my-organization"] });
+  await waitFor(() => expect(orgCalls).toBe(2));
+  expect(screen.getByText(new RegExp(`^Due ${dubai}`))).toBeInTheDocument();
 });
 
 test("the #past-papers jump waits for the homework list, then focuses the section", async () => {
   const scroll = vi.fn();
-  Element.prototype.scrollIntoView = scroll;
+  // jsdom has no scrollIntoView, so define one and take it away again after.
+  Object.defineProperty(Element.prototype, "scrollIntoView", {
+    value: scroll,
+    configurable: true,
+    writable: true,
+  });
+  onTestFinished(() => {
+    Reflect.deleteProperty(Element.prototype, "scrollIntoView");
+  });
   let release: () => void = () => {};
   const gate = new Promise<void>((resolve) => (release = resolve));
   stub("tutor", 1, { assignments: [FORCES], assignmentsGate: gate });

@@ -78,7 +78,7 @@ export default function NeedsYou({
         to="/tutor/review"
         className="mt-3 inline-block text-sm font-medium text-brand-600 hover:text-brand-700"
       >
-        Open the review queue →
+        Open marking →
       </Link>
     </section>
   );

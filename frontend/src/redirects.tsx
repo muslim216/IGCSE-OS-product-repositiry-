@@ -60,7 +60,7 @@ export function ReportRedirect() {
 /** The old to-do link to one past paper (`#paper-N`) now goes to the
     all-subjects shelf, which can act on any paper; any other old past-papers
     address goes to the class Work tab as before. */
-export function PastPapersEntry({ children }: { children: ReactNode }) {
+export function PastPapersEntry({ children }: Readonly<{ children: ReactNode }>) {
   const location = useLocation();
   return location.hash.startsWith("#paper-") ? (
     <Keep to="/tutor/past-papers/all" />

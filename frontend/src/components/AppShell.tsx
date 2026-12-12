@@ -115,11 +115,11 @@ function usePopover(pathname: string) {
       setOpen(false);
       button.current?.focus();
     };
-    document.addEventListener("mousedown", outside);
+    document.addEventListener("pointerdown", outside);
     document.addEventListener("focusin", outside);
     document.addEventListener("keydown", onKey);
     return () => {
-      document.removeEventListener("mousedown", outside);
+      document.removeEventListener("pointerdown", outside);
       document.removeEventListener("focusin", outside);
       document.removeEventListener("keydown", onKey);
     };

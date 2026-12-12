@@ -46,7 +46,11 @@ export default function HomeworkTab() {
   const section = useRef<HTMLElement>(null);
   const jumpedFor = useRef<string | null>(null);
   useEffect(() => {
-    if (hash !== "#past-papers" || !settled || jumpedFor.current === hash) return;
+    if (hash !== "#past-papers") {
+      jumpedFor.current = null;
+      return;
+    }
+    if (!settled || jumpedFor.current === hash) return;
     jumpedFor.current = hash;
     section.current?.scrollIntoView?.();
     section.current?.focus();
@@ -59,7 +63,7 @@ export default function HomeworkTab() {
         id="past-papers"
         aria-label="Past papers"
         tabIndex={-1}
-        className="scroll-mt-24 outline-none"
+        className="scroll-mt-24 rounded-sm focus:outline focus:outline-2 focus:outline-offset-4 focus:outline-brand-600"
       >
         <PastPapersPage subjectId={group.subject.id} />
       </section>
@@ -88,8 +92,9 @@ function HomeworkList() {
   // A failed organization request reads as UTC, the server's own fallback,
   // so the dates do not stay blank for good.
   let timeZone: string | null = myZone || null;
-  if (!timeZone && org.isSuccess) timeZone = org.data.timezone || "UTC";
-  if (!timeZone && org.isError) timeZone = "UTC";
+  // Cached data first: a failed refetch sets isError but keeps the zone already known.
+  if (!timeZone && org.data) timeZone = org.data.timezone || "UTC";
+  else if (!timeZone && org.isError) timeZone = "UTC";
   const assignments = useQuery({
     queryKey: ["assignments", groupId],
     queryFn: () => listGroupAssignments(groupId),
