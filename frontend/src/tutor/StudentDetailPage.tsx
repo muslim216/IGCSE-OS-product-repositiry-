@@ -1,9 +1,10 @@
-import { useRef, useState, type KeyboardEvent } from "react";
+import { useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createObservation, seedStudentReadiness, studentReadiness } from "../api/readiness";
 import { ApiError } from "../api/client";
 import { ErrorState, NotFoundState, PageHeader, PageSkeleton } from "../components/page";
+import { Tabs } from "../components/ui";
 import StudentSummary from "./student/StudentSummary";
 import ProgressTab from "./student/ProgressTab";
 import WorkTab from "./student/WorkTab";
@@ -35,7 +36,6 @@ function StudentDetail() {
   // The open tab is in the URL so Back and a shared link both land on it; an
   // unknown value is the default rather than an empty page.
   const tab: TabId = TABS.find((t) => t.id === params.get("tab"))?.id ?? "progress";
-  const tabRefs = useRef<Partial<Record<TabId, HTMLButtonElement | null>>>({});
 
   const readiness = useQuery({
     queryKey: ["student-readiness", sid],
@@ -86,16 +86,6 @@ function StudentDetail() {
       next.set("tab", id);
       setParams(next);
     }
-    tabRefs.current[id]?.focus();
-  }
-
-  // Manual activation: each panel loads over the network, so arrowing across
-  // the bar only moves focus; Enter, Space or a click opens the tab.
-  function onTabKey(e: KeyboardEvent, i: number) {
-    const to = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: TABS.length - 1 }[e.key];
-    if (to === undefined) return;
-    e.preventDefault();
-    tabRefs.current[TABS[(to + TABS.length) % TABS.length].id]?.focus();
   }
 
   if (readiness.isLoading) return <PageSkeleton label="Loading the student" />;
@@ -127,31 +117,14 @@ function StudentDetail() {
       <PageHeader title={r.student_name} back={back} />
       <StudentSummary readiness={r} />
 
-      <div role="tablist" aria-label="Student sections" className="mb-6 flex border-b border-line">
-        {TABS.map((t, i) => (
-          <button
-            key={t.id}
-            ref={(el) => {
-              tabRefs.current[t.id] = el;
-            }}
-            type="button"
-            role="tab"
-            id={`student-tab-${t.id}`}
-            aria-selected={tab === t.id}
-            aria-controls={tab === t.id ? `student-panel-${t.id}` : undefined}
-            tabIndex={tab === t.id ? 0 : -1}
-            onClick={() => open(t.id)}
-            onKeyDown={(e) => onTabKey(e, i)}
-            className={`min-h-11 flex-1 border-b-2 px-3 text-sm font-medium sm:flex-none sm:px-5 ${
-              tab === t.id
-                ? "-mb-px border-brand-600 text-ink-900"
-                : "border-transparent text-ink-500 hover:text-ink-900"
-            }`}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
+      <Tabs
+        label="Student sections"
+        idPrefix="student"
+        items={[...TABS]}
+        selected={tab}
+        onSelect={(id) => open(id as TabId)}
+        className="mb-6"
+      />
 
       {/* Only the open tab is mounted, so a closed tab asks for nothing. */}
       <div role="tabpanel" id={`student-panel-${tab}`} aria-labelledby={`student-tab-${tab}`}>
