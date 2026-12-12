@@ -204,3 +204,33 @@ test("the section index moves focus to the section it names", async () => {
   fireEvent.click(within(index).getByRole("link", { name: "Account and integrations" }));
   await waitFor(() => expect(document.activeElement?.id).toBe("account"));
 });
+
+test("the More button names the current page for a screen reader", async () => {
+  mockAuthedFetch("student");
+  renderApp("/student/exams");
+  const tabBar = await screen.findByRole("navigation", { name: "Student tabs" });
+  const more = within(tabBar).getByRole("button", { name: /^More\s*,\s*current page: Exams$/ });
+  expect(more.textContent).toContain("More");
+});
+
+test("More says nothing extra when the page is not inside it", async () => {
+  mockAuthedFetch("student");
+  renderApp("/student");
+  const tabBar = await screen.findByRole("navigation", { name: "Student tabs" });
+  expect(within(tabBar).getByRole("button", { name: "More" })).toBeInTheDocument();
+});
+
+test("choosing an item closes the More sheet, and Escape returns focus to its button", async () => {
+  mockAuthedFetch("student");
+  renderApp("/student");
+  const tabBar = await screen.findByRole("navigation", { name: "Student tabs" });
+  const more = within(tabBar).getByRole("button", { name: "More" });
+  fireEvent.click(more);
+  await screen.findByRole("menu");
+  fireEvent.keyDown(document, { key: "Escape" });
+  await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
+  expect(more).toHaveFocus();
+  fireEvent.click(more);
+  fireEvent.click(within(await screen.findByRole("menu")).getByRole("menuitem", { name: "Files" }));
+  await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
+});

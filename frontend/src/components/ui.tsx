@@ -190,15 +190,15 @@ export function Kpi({
   value?: string | number | null;
   suffix?: string;
 }) {
-  const missing = value === undefined || value === null || value === "";
+  const missing = value === undefined || value === null || value === "" || Number.isNaN(value);
   return (
     <div className="min-w-0 rounded-[10px] border border-line bg-surface px-4 py-3.5">
       <p className="text-xs font-medium text-ink-500">{label}</p>
       <p className="mt-0.5 text-xl font-semibold tabular-nums tracking-tight text-ink-900">
         {missing ? (
           <>
-            <span aria-hidden>–</span>
-            <span className="sr-only">No data yet</span>
+            <span aria-hidden>–</span>{" "}
+            <small className="text-xs font-medium text-ink-500">No data yet</small>
           </>
         ) : (
           value
@@ -208,30 +208,6 @@ export function Kpi({
         )}
       </p>
     </div>
-  );
-}
-
-const CHIP_TONES = {
-  neutral: "border-line bg-surface text-ink-700",
-  accent: "border-brand-100 bg-brand-100 text-brand-700",
-  ok: "border-transparent bg-ok-100 text-ok-700",
-  warn: "border-transparent bg-warn-100 text-warn-700",
-  danger: "border-transparent bg-risk-100 text-risk-600",
-} as const;
-
-export function Chip({
-  tone = "neutral",
-  children,
-}: {
-  tone?: keyof typeof CHIP_TONES;
-  children: ReactNode;
-}) {
-  return (
-    <span
-      className={`inline-flex h-[22px] items-center gap-1.5 whitespace-nowrap rounded-full border px-2 text-xs font-medium ${CHIP_TONES[tone]}`}
-    >
-      {children}
-    </span>
   );
 }
 

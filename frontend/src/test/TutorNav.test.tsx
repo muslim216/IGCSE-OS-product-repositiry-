@@ -101,7 +101,7 @@ test("the sidebar shows the new menu, with a swatch on each group, and none of t
     ["Today", "/tutor"],
     ["Students", "/tutor/students"],
     ["Library", "/tutor/library"],
-    ["All", "/tutor/classes"],
+    ["All groups", "/tutor/classes"],
     ["Subjects", "/tutor/subject-setup"],
     ["Settings", "/tutor/settings"],
   ])
@@ -153,8 +153,9 @@ test("while the groups load the sidebar shows three placeholder rows", async () 
   mockTutor("never");
   renderApp("/tutor");
   const nav = await sidebar();
-  const loading = await nav.findByRole("status", { name: "Loading your groups" });
-  expect(loading.children).toHaveLength(3);
+  const loading = await nav.findByRole("status");
+  expect(loading).toHaveTextContent("Loading your groups");
+  expect(loading.querySelectorAll(".avora-skeleton")).toHaveLength(3);
 });
 
 test("a failed groups request says so and Retry asks again", async () => {
@@ -176,7 +177,7 @@ test("a tutor with no groups sees a plain line and a way to make one", async () 
   expect(nav.getByRole("link", { name: "New group" })).toHaveAttribute("href", "/tutor/classes");
 });
 
-test("the phone bar has exactly four tabs, and Groups opens the groups, Subjects and Settings", async () => {
+test("the phone bar has exactly four tabs, and Groups opens a list of links, not a menu", async () => {
   mockTutor();
   renderApp("/tutor");
   const bar = await screen.findByRole("navigation", { name: "Tutor tabs" });
@@ -189,28 +190,73 @@ test("the phone bar has exactly four tabs, and Groups opens the groups, Subjects
   expect(within(bar).getAllByRole("link").length + within(bar).getAllByRole("button").length).toBe(
     4,
   );
+  expect(groups).toHaveAttribute("aria-expanded", "false");
+  expect(groups).not.toHaveAttribute("aria-haspopup");
   fireEvent.click(groups);
-  const menu = await screen.findByRole("menu");
-  expect(
-    await within(menu).findByRole("menuitem", { name: "Year 10 Chemistry" }),
-  ).toBeInTheDocument();
-  for (const name of ["Year 11 Physics", "Subjects", "Settings"])
-    expect(within(menu).getByRole("menuitem", { name })).toBeInTheDocument();
+  expect(groups).toHaveAttribute("aria-expanded", "true");
+  const panel = document.getElementById(
+    groups.getAttribute("aria-controls") as string,
+  ) as HTMLElement;
+  expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+  const list = within(panel);
+  expect(await list.findByRole("link", { name: "Year 10 Chemistry" })).toBeInTheDocument();
+  expect(list.getAllByRole("link").map((l) => l.textContent)).toEqual([
+    "All groups",
+    "Year 10 Chemistry",
+    "Year 11 Physics",
+    "Subjects",
+    "Settings",
+  ]);
+  expect(list.getByRole("link", { name: "All groups" })).toHaveAttribute("href", "/tutor/classes");
+  for (const l of list.getAllByRole("link")) expect(l.className).toContain("min-h-11");
   fireEvent.keyDown(document, { key: "Escape" });
-  await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
+  await waitFor(() => expect(groups).toHaveAttribute("aria-expanded", "false"));
+  expect(panel).not.toBeInTheDocument();
   expect(groups).toHaveFocus();
 });
 
-test("choosing a group closes the phone menu, and Groups is lit while inside a group", async () => {
+test("choosing a group closes the phone panel, and the Groups button names the group and is barred", async () => {
   mockTutor();
   renderApp("/tutor/groups/9/homework");
   const bar = await screen.findByRole("navigation", { name: "Tutor tabs" });
-  const groups = within(bar).getByRole("button", { name: /^Groups/ });
-  // Colour is not the only cue: the lit button also names the page for a screen reader.
-  expect(groups.textContent).toContain("current page");
+  const groups = await within(bar).findByRole("button", {
+    name: /^Groups\s*,\s*current page: Year 11 Physics$/,
+  });
+  // Colour is not the only cue: a bar sits on the button too.
+  expect(groups.querySelector("span[aria-hidden]")).not.toBeNull();
   fireEvent.click(groups);
-  fireEvent.click(await screen.findByRole("menuitem", { name: "Year 10 Chemistry" }));
-  await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
+  const panel = document.getElementById(
+    groups.getAttribute("aria-controls") as string,
+  ) as HTMLElement;
+  fireEvent.click(await within(panel).findByRole("link", { name: "Year 10 Chemistry" }));
+  await waitFor(() => expect(groups).toHaveAttribute("aria-expanded", "false"));
+});
+
+test("the Groups button names Settings when the page is Settings, and nothing on Today", async () => {
+  mockTutor();
+  const first = renderApp("/tutor/settings");
+  const bar = await screen.findByRole("navigation", { name: "Tutor tabs" });
+  expect(
+    within(bar).getByRole("button", { name: /^Groups\s*,\s*current page: Settings$/ }),
+  ).toBeInTheDocument();
+  first.unmount();
+  mockTutor();
+  renderApp("/tutor");
+  expect(
+    within(await screen.findByRole("navigation", { name: "Tutor tabs" })).getByRole("button", {
+      name: "Groups",
+    }),
+  ).toBeInTheDocument();
+});
+
+test("the current group row and the All link carry a marker beyond colour", async () => {
+  mockTutor();
+  renderApp("/tutor/classes");
+  const nav = await sidebar();
+  const all = await nav.findByRole("link", { name: "All groups" });
+  expect(all).toHaveAttribute("aria-current", "page");
+  const row = nav.getByRole("link", { name: "Year 10 Chemistry" });
+  expect(row.className).toContain("border-transparent");
 });
 
 test("the Library page links to Past papers, Booklets and Mocks", async () => {

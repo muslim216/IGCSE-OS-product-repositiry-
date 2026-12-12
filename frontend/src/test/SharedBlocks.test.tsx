@@ -1,13 +1,20 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { expect, test, vi } from "vitest";
-import { Chip, Kpi, Tabs } from "../components/ui";
+import { Kpi, Tabs } from "../components/ui";
 
 test("a Kpi with no value shows a dash and says there is no data, never 0", () => {
   render(<Kpi label="Average" />);
   expect(screen.getByText("–")).toBeInTheDocument();
-  expect(screen.getByText("No data yet")).toBeInTheDocument();
+  // Said in words on screen, not left as a bare dash.
+  expect(screen.getByText("No data yet")).toBeVisible();
   expect(screen.queryByText("0")).not.toBeInTheDocument();
+});
+
+test("a NaN value is missing too", () => {
+  render(<Kpi label="Average" value={Number.NaN} />);
+  expect(screen.getByText("No data yet")).toBeInTheDocument();
+  expect(screen.queryByText("NaN")).not.toBeInTheDocument();
 });
 
 test("a Kpi shows its value and suffix, and a real zero stays a zero", () => {
@@ -15,11 +22,6 @@ test("a Kpi shows its value and suffix, and a real zero stays a zero", () => {
   expect(screen.getByText("0")).toBeInTheDocument();
   expect(screen.getByText("of 12")).toBeInTheDocument();
   expect(screen.queryByText("No data yet")).not.toBeInTheDocument();
-});
-
-test("a Chip renders its text", () => {
-  render(<Chip tone="warn">3 to review</Chip>);
-  expect(screen.getByText("3 to review")).toBeInTheDocument();
 });
 
 test("link tabs mark the current page", () => {

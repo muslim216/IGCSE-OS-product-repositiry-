@@ -2,7 +2,7 @@ import { Link, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { groupAnalytics } from "../api/readiness";
 import { classOverview } from "../api/today";
-import { Button } from "../components/controls";
+import { Button, buttonClasses } from "../components/controls";
 import ReadinessFigure from "../components/ReadinessFigure";
 import { ABSENT } from "../lib/labels";
 import { bandOf } from "../lib/readiness";
@@ -64,6 +64,16 @@ export default function GroupAnalyticsPage() {
   // Rendered as a tab inside GroupLayout, which already shows the class header.
   return (
     <div className="space-y-6">
+      {/* The only way in from a group to the class report and to readiness across
+          classes, now that neither has a menu entry. */}
+      <nav aria-label="Reports" className="flex flex-wrap gap-2">
+        <Link to={`/tutor/reports/${id}`} className={buttonClasses("secondary", "sm")}>
+          Class report
+        </Link>
+        <Link to="/tutor/readiness" className={buttonClasses("secondary", "sm")}>
+          Readiness across classes
+        </Link>
+      </nav>
       <SectionCard>
         <CardTitle
           title="How often you agreed with the AI"

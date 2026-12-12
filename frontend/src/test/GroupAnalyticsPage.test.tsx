@@ -187,3 +187,16 @@ test("readiness by student reads grade, status and percentage, lowest first", as
   const names = screen.getAllByRole("link").map((a) => a.textContent);
   expect(names.indexOf("Lowe")).toBeLessThan(names.indexOf("Sara"));
 });
+
+test("the page links to the class report and to readiness across classes", async () => {
+  stubFetch(BASE);
+  renderPage();
+  expect(await screen.findByRole("link", { name: "Class report" })).toHaveAttribute(
+    "href",
+    "/tutor/reports/5",
+  );
+  expect(screen.getByRole("link", { name: "Readiness across classes" })).toHaveAttribute(
+    "href",
+    "/tutor/readiness",
+  );
+});

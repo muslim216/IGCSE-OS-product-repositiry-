@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { LogOut, MoreHorizontal, Users, type LucideIcon } from "lucide-react";
 import { useAuth } from "../auth/AuthContext";
@@ -6,6 +6,8 @@ import { InitialsAvatar } from "./ui";
 import { AvoraGrain, AvoraLockup } from "./brand";
 import ActivityMenu from "./ActivityMenu";
 import { ErrorBoundary } from "./page";
+import { useQuery } from "@tanstack/react-query";
+import { listGroups } from "../api/groups";
 import GroupNav, { GroupLinks } from "./GroupNav";
 
 export interface NavItem {
@@ -51,8 +53,8 @@ function SidebarLink({ item, flat = false }: { item: NavItem; flat?: boolean }) 
       className={`avora-press flex items-center gap-2.5 rounded-md px-3 py-2 text-sm transition ${
         flat
           ? current
-            ? "bg-surface-pressed font-medium text-ink-900"
-            : "text-ink-700 hover:bg-surface-pressed/50 hover:text-ink-900"
+            ? "border-l-2 border-brand-600 bg-surface-pressed font-semibold text-ink-900"
+            : "border-l-2 border-transparent text-ink-700 hover:bg-surface-pressed/50 hover:text-ink-900"
           : current
             ? "bg-brand-600 font-medium text-canvas"
             : "text-ink-500 hover:bg-surface hover:text-ink-900"
@@ -101,26 +103,11 @@ function BottomTab({ item, onNavigate }: { item: NavItem; onNavigate?: () => voi
     phone (the slot split is preserved: "bottom"-slot items live here, never as a
     primary tab). The button is lit while the current page is one of them, so a
     reader on Settings can tell where they are. */
-function MoreTab({
-  items,
-  label = "More",
-  icon: Icon = MoreHorizontal,
-  before,
-  insidePrefix,
-}: {
-  items: NavItem[];
-  label?: string;
-  icon?: LucideIcon;
-  /** Extra content above the items (the tutor's groups). */
-  before?: (close: () => void) => ReactNode;
-  /** A path prefix that also counts as inside, for pages the items do not list. */
-  insidePrefix?: string;
-}) {
+function MoreTab({ items }: { items: NavItem[] }) {
   const [open, setOpen] = useState(false);
   const { pathname } = useLocation();
   const current = items.find((item) => isCurrent(item, pathname));
-  const inGroup = insidePrefix !== undefined && pathname.startsWith(`${insidePrefix}/`);
-  const inside = current !== undefined || inGroup;
+  const inside = current !== undefined;
   const button = useRef<HTMLButtonElement>(null);
 
   // Escape closes the sheet and hands focus back to the control that opened it,
@@ -151,14 +138,13 @@ function MoreTab({
         }`}
       >
         {(open || inside) && <CurrentBar />}
-        <Icon aria-hidden className="h-5 w-5 shrink-0" />
+        <MoreHorizontal aria-hidden className="h-5 w-5 shrink-0" />
         {/* The button is lit while the page is inside it, which a screen reader
             cannot see; the sr-only suffix names the page. It sits inside the
             label's own span so the name reads "More, current page: Classes". */}
         <span>
-          {label}
+          More
           {current && <span className="sr-only">, current page: {current.label}</span>}
-          {!current && inGroup && <span className="sr-only">, current page is in a group</span>}
         </span>
       </button>
       {open && (
@@ -175,7 +161,6 @@ function MoreTab({
             role="menu"
             className="absolute bottom-full right-2 z-40 mb-2 max-h-[calc(100dvh-8rem)] min-w-44 overflow-y-auto rounded-lg border border-line bg-surface py-1 shadow-lg"
           >
-            {before?.(() => setOpen(false))}
             {items.map((item) => {
               const current = isCurrent(item, pathname);
               return (
@@ -194,6 +179,118 @@ function MoreTab({
                 </Link>
               );
             })}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+/** The phone's Groups control for the tutor: a disclosure, not a menu. It holds
+    links only (every group, All groups, Subjects, Settings), so it is a button
+    that shows or hides a plain list, which a screen reader reads as links. The
+    button is lit, with a bar as well as colour, while the page is inside it. */
+function GroupsTab({ items }: { items: NavItem[] }) {
+  const [open, setOpen] = useState(false);
+  const { pathname } = useLocation();
+  const button = useRef<HTMLButtonElement>(null);
+  const panelId = useId();
+  const groups = useQuery({ queryKey: ["groups"], queryFn: listGroups });
+
+  const allGroups = pathname.replace(/\/+$/, "") === "/tutor/classes";
+  const item = items.find((i) => isCurrent(i, pathname));
+  const group = groups.data?.find(
+    (g) => pathname === `/tutor/groups/${g.id}` || pathname.startsWith(`/tutor/groups/${g.id}/`),
+  );
+  const inGroup = pathname.startsWith("/tutor/groups/");
+  const pageName = allGroups
+    ? "All groups"
+    : (item?.label ?? group?.name ?? (inGroup ? "a group" : null));
+
+  // Escape closes the panel and hands focus back to the button.
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setOpen(false);
+      button.current?.focus();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [open]);
+
+  const close = () => setOpen(false);
+  const row = (on: boolean) =>
+    `flex min-h-11 items-center gap-2.5 border-l-2 px-3 text-sm transition ${
+      on
+        ? "border-brand-600 bg-surface-pressed font-semibold text-ink-900"
+        : "border-transparent text-ink-700 hover:bg-surface-muted"
+    }`;
+
+  return (
+    <div className="relative flex flex-1">
+      <button
+        ref={button}
+        type="button"
+        aria-expanded={open}
+        aria-controls={panelId}
+        onClick={() => setOpen((v) => !v)}
+        className={`relative flex min-h-[44px] flex-1 flex-col items-center justify-center gap-0.5 px-1 py-1.5 text-[11px] transition ${
+          pageName ? "font-semibold text-brand-600" : "font-medium text-ink-500 hover:text-ink-900"
+        }`}
+      >
+        {pageName && <CurrentBar />}
+        <Users aria-hidden className="h-5 w-5 shrink-0" />
+        <span>
+          Groups
+          {pageName && <span className="sr-only">, current page: {pageName}</span>}
+        </span>
+      </button>
+      {open && (
+        <>
+          {/* Click-away layer so a tap outside closes the panel. */}
+          <button
+            type="button"
+            aria-hidden
+            tabIndex={-1}
+            onClick={close}
+            className="fixed inset-0 z-30 cursor-default"
+          />
+          <div
+            id={panelId}
+            className="absolute bottom-full right-2 z-40 mb-2 max-h-[calc(100dvh-8rem)] min-w-52 overflow-y-auto rounded-lg border border-line bg-surface py-1 shadow-lg"
+          >
+            <ul>
+              <li>
+                <Link
+                  to="/tutor/classes"
+                  aria-current={allGroups ? "page" : undefined}
+                  onClick={close}
+                  className={row(allGroups)}
+                >
+                  All groups
+                </Link>
+              </li>
+            </ul>
+            <GroupLinks phone onNavigate={close} />
+            <ul className="mt-1 border-t border-line pt-1">
+              {items.map((i) => {
+                const on = isCurrent(i, pathname);
+                return (
+                  <li key={i.to}>
+                    <Link
+                      to={i.to}
+                      aria-current={on ? "page" : undefined}
+                      onClick={close}
+                      className={row(on)}
+                    >
+                      <i.icon aria-hidden className="h-[18px] w-[18px] shrink-0" />
+                      {i.label}
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
           </div>
         </>
       )}
@@ -354,13 +451,7 @@ export default function AppShell({
             <BottomTab key={item.to} item={item} />
           ))}
           {showGroups ? (
-            <MoreTab
-              items={overflowItems}
-              label="Groups"
-              icon={Users}
-              insidePrefix="/tutor/groups"
-              before={(close) => <GroupLinks menu onNavigate={close} />}
-            />
+            <GroupsTab items={overflowItems} />
           ) : (
             overflowItems.length > 0 && <MoreTab items={overflowItems} />
           )}

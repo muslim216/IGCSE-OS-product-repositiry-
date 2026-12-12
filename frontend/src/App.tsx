@@ -98,7 +98,8 @@ const STUDENT_NAV: NavItem[] = [
 // menu before it is gone from the menu but not from the app: every route still
 // answers, and each old destination is reached from the page it belongs to
 // (Review from Today, Mocks / Past papers / Booklets from Library, Readiness and
-// Reports from a group's Analytics tab, Homework and Classes from a group).
+// the class report from links on a group's Analytics tab, Homework from a group,
+// Classes from the Groups "All" link).
 // Old URLs still land (setup pages redirect into Subject setup, and Settings
 // forwards its moved section hashes there), so no bookmark 404s (edge case 20).
 // `also` keeps a nested page's parent lit: Students claims its own prefix
@@ -134,6 +135,8 @@ const TUTOR_NAV: NavItem[] = [
     label: "Settings",
     icon: SettingsIcon,
     slot: "bottom",
+    // The integrations callback lives under /tutor/settings/..., so Settings stays
+    // lit there too.
     also: ["/tutor/settings"],
   },
 ];
