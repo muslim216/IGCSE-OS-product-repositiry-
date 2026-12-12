@@ -23,8 +23,8 @@
   /* Text, strongest first */
   --color-ink-900: #18181b; /* headings, primary text */
   --color-ink-700: #3f4148; /* body copy */
-  /* Labels, captions, nav, and every piece of muted copy. Measures about 6.5 / 6.5 /
-     6.0 / 5.6 against canvas, surface and surface-muted, so it clears 4.5:1
+  /* Labels, captions, nav, and every piece of muted copy. Measures 6.49 / 6.49 /
+     6.01 against canvas, surface and surface-muted, so it clears 4.5:1
      everywhere (the test holds the exact figures).
 
      There was once a fourth step here, --color-ink-400, and it is gone
@@ -55,7 +55,7 @@
      not just on the raw surfaces but over their own -100 tint composited on
      those surfaces — a status badge renders `text-*-700` on `bg-*-100`, so the
      tint is the real background, and contrast.test.ts checks that composite. */
-  --color-ok-700: #16794a;
+  --color-ok-700: #146c42;
   --color-ok-100: rgba(22, 121, 74, 0.08);
   --color-warn-700: #9a5500;
   --color-warn-100: rgba(194, 120, 3, 0.12);
@@ -75,8 +75,8 @@
   --color-line: #e7e7ea;
   --color-line-strong: #d6d6db;
   /* The boundary of an interactive control, which WCAG 1.4.11 requires to
-     reach 3:1. The lightest neutral grey that still passes against canvas,
-     surface and surface-muted. A field whose edge is invisible is a field a
+     reach 3:1. A neutral grey that passes against canvas, surface and
+     surface-muted (3.35 / 3.35 / 3.11), kept as light as that allows. A field whose edge is invisible is a field a
      low-vision user cannot find. */
   --color-line-control: #8a8c94;
 
@@ -478,8 +478,12 @@ textarea::placeholder {
 h1,
 h2 {
   font-family: var(--font-display);
-  font-weight: 600;
   color: var(--color-ink-900);
+}
+/* :where() keeps the specificity at zero, so a utility such as font-bold or
+   font-medium on a heading still wins over this default. */
+:where(h1, h2) {
+  font-weight: 600;
   letter-spacing: -0.02em;
 }
 h3 {
@@ -1104,7 +1108,7 @@ details > summary {
   --color-brand-500: #7c3aed;
   --color-brand-100: rgba(79, 70, 200, 0.16);
   --color-brand-50: #eeedfb;
-  --color-ok-700: #16794a;
+  --color-ok-700: #146c42;
   --color-warn-700: #8f5a00;
   --color-warn-100: rgba(194, 120, 3, 0.12);
   --color-risk-600: #c0362c;
@@ -1114,7 +1118,7 @@ details > summary {
   background: var(--color-canvas);
   color: var(--color-ink-700);
 }
-/* The global `h1, h2` display-serif rule is unlayered and beats utilities, so
+/* The global `h1, h2` display-font rule is unlayered and beats utilities, so
    the public pages' headings are set here: Inter, tight. */
 .lp h1,
 .lp h2,

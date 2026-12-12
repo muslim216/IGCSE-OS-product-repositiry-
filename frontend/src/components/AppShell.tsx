@@ -59,6 +59,17 @@ function SidebarLink({ item }: { item: NavItem }) {
   );
 }
 
+/** The non-colour cue for the current tab: a short bar on its top edge, taken
+    out of flow so nothing shifts. Weight changes too, so colour is never alone. */
+function CurrentBar() {
+  return (
+    <span
+      aria-hidden
+      className="absolute left-1/2 top-0 h-0.5 w-6 -translate-x-1/2 rounded-full bg-brand-600"
+    />
+  );
+}
+
 /** A single destination in the fixed bottom bar: icon over label, ≥44px tall,
     the touch-target floor WCAG 2.5.5 sets. */
 function BottomTab({ item, onNavigate }: { item: NavItem; onNavigate?: () => void }) {
@@ -69,10 +80,11 @@ function BottomTab({ item, onNavigate }: { item: NavItem; onNavigate?: () => voi
       to={item.to}
       aria-current={current ? "page" : undefined}
       onClick={onNavigate}
-      className={`flex min-h-[44px] flex-1 flex-col items-center justify-center gap-0.5 px-1 py-1.5 text-[11px] font-medium avora-press transition ${
-        current ? "text-brand-600" : "text-ink-500 hover:text-ink-900"
+      className={`relative flex min-h-[44px] flex-1 flex-col items-center justify-center gap-0.5 px-1 py-1.5 text-[11px] avora-press transition ${
+        current ? "font-semibold text-brand-600" : "font-medium text-ink-500 hover:text-ink-900"
       }`}
     >
+      {current && <CurrentBar />}
       <item.icon aria-hidden className="h-5 w-5 shrink-0" />
       <span className="truncate">{item.label}</span>
     </Link>
@@ -112,10 +124,13 @@ function MoreTab({ items }: { items: NavItem[] }) {
         aria-expanded={open}
         aria-haspopup="menu"
         onClick={() => setOpen((v) => !v)}
-        className={`flex min-h-[44px] flex-1 flex-col items-center justify-center gap-0.5 px-1 py-1.5 text-[11px] font-medium transition ${
-          open || inside ? "text-brand-600" : "text-ink-500 hover:text-ink-900"
+        className={`relative flex min-h-[44px] flex-1 flex-col items-center justify-center gap-0.5 px-1 py-1.5 text-[11px] transition ${
+          open || inside
+            ? "font-semibold text-brand-600"
+            : "font-medium text-ink-500 hover:text-ink-900"
         }`}
       >
+        {(open || inside) && <CurrentBar />}
         <MoreHorizontal aria-hidden className="h-5 w-5 shrink-0" />
         {/* The button is lit while the page is inside it, which a screen reader
             cannot see; the sr-only suffix names the page. It sits inside the
