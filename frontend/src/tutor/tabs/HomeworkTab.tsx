@@ -63,7 +63,7 @@ export default function HomeworkTab() {
         id="past-papers"
         aria-label="Past papers"
         tabIndex={-1}
-        className="scroll-mt-24 rounded-sm focus:outline focus:outline-2 focus:outline-offset-4 focus:outline-brand-600"
+        className="scroll-mt-24 rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-600"
       >
         <PastPapersPage subjectId={group.subject.id} />
       </section>

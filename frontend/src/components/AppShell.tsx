@@ -202,45 +202,43 @@ function AccountMenu({
         )}
       </button>
       {open && (
-        <>
-          <div
-            ref={menu}
-            id={menuId}
-            role="menu"
-            tabIndex={-1}
-            aria-label="Account"
-            onKeyDown={onMenuKey}
-            className={`absolute z-40 min-w-48 rounded-lg border border-line bg-surface py-1 shadow-lg ${
-              placement === "above" ? "bottom-full left-0 mb-2" : "right-0 top-full mt-2"
-            }`}
+        <div
+          ref={menu}
+          id={menuId}
+          role="menu"
+          tabIndex={-1}
+          aria-label="Account"
+          onKeyDown={onMenuKey}
+          className={`absolute z-40 min-w-48 rounded-lg border border-line bg-surface py-1 shadow-lg ${
+            placement === "above" ? "bottom-full left-0 mb-2" : "right-0 top-full mt-2"
+          }`}
+        >
+          {items.map((item) => {
+            const current = currentOf(item, pathname);
+            return (
+              <Link
+                key={item.to}
+                to={item.to}
+                role="menuitem"
+                aria-current={current}
+                onClick={() => setOpen(false)}
+                className={`${itemClass} ${current ? "font-medium text-brand-600" : "text-ink-700"}`}
+              >
+                <item.icon aria-hidden className="h-[18px] w-[18px] shrink-0" />
+                {item.label}
+              </Link>
+            );
+          })}
+          <button
+            type="button"
+            role="menuitem"
+            onClick={signOut}
+            className={`${itemClass} text-ink-700`}
           >
-            {items.map((item) => {
-              const current = currentOf(item, pathname);
-              return (
-                <Link
-                  key={item.to}
-                  to={item.to}
-                  role="menuitem"
-                  aria-current={current}
-                  onClick={() => setOpen(false)}
-                  className={`${itemClass} ${current ? "font-medium text-brand-600" : "text-ink-700"}`}
-                >
-                  <item.icon aria-hidden className="h-[18px] w-[18px] shrink-0" />
-                  {item.label}
-                </Link>
-              );
-            })}
-            <button
-              type="button"
-              role="menuitem"
-              onClick={signOut}
-              className={`${itemClass} text-ink-700`}
-            >
-              <LogOut aria-hidden className="h-[18px] w-[18px] shrink-0" />
-              Sign out
-            </button>
-          </div>
-        </>
+            <LogOut aria-hidden className="h-[18px] w-[18px] shrink-0" />
+            Sign out
+          </button>
+        </div>
       )}
     </div>
   );
@@ -279,34 +277,32 @@ function MoreTab({ items }: Readonly<{ items: NavItem[] }>) {
           {current && <span className="sr-only">, current page: {current.label}</span>}
         </span>
       </button>
+      {/* A plain disclosure of links: Tab walks them, so it claims no menu
+          behaviour it does not have. */}
       {open && (
-        <>
-          {/* A plain disclosure of links: Tab walks them, so it claims no menu
-              behaviour it does not have. */}
-          <fieldset
-            id={sheet}
-            aria-label="More"
-            className="absolute bottom-full right-2 z-40 mb-2 max-h-[calc(100dvh-8rem)] min-w-44 overflow-y-auto rounded-lg border border-line bg-surface py-1 shadow-lg"
-          >
-            {items.map((item) => {
-              const current = currentOf(item, pathname);
-              return (
-                <Link
-                  key={item.to}
-                  to={item.to}
-                  aria-current={current}
-                  onClick={() => setOpen(false)}
-                  className={`flex min-h-[44px] items-center gap-2.5 px-3 py-2.5 text-sm -outline-offset-2 transition ${
-                    current ? "font-medium text-brand-600" : "text-ink-700 hover:bg-surface-muted"
-                  }`}
-                >
-                  <item.icon aria-hidden className="h-[18px] w-[18px] shrink-0" />
-                  {item.label}
-                </Link>
-              );
-            })}
-          </fieldset>
-        </>
+        <fieldset
+          id={sheet}
+          aria-label="More"
+          className="absolute bottom-full right-2 z-40 mb-2 max-h-[calc(100dvh-8rem)] min-w-44 overflow-y-auto rounded-lg border border-line bg-surface py-1 shadow-lg"
+        >
+          {items.map((item) => {
+            const current = currentOf(item, pathname);
+            return (
+              <Link
+                key={item.to}
+                to={item.to}
+                aria-current={current}
+                onClick={() => setOpen(false)}
+                className={`flex min-h-[44px] items-center gap-2.5 px-3 py-2.5 text-sm -outline-offset-2 transition ${
+                  current ? "font-medium text-brand-600" : "text-ink-700 hover:bg-surface-muted"
+                }`}
+              >
+                <item.icon aria-hidden className="h-[18px] w-[18px] shrink-0" />
+                {item.label}
+              </Link>
+            );
+          })}
+        </fieldset>
       )}
     </div>
   );

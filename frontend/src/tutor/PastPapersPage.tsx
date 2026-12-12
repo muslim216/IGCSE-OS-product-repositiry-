@@ -268,7 +268,9 @@ export default function PastPapersPage({
   // tutor working in one subject is not asked to say it twice. Derived rather
   // than copied into state, and only until the tutor touches the form's own
   // select: after that its value wins, an empty choice included.
-  const formSubjectId = inClass ? String(classSubject) : subjectTouched ? subjectId : picked;
+  let formSubjectId = picked;
+  if (inClass) formSubjectId = String(classSubject);
+  else if (subjectTouched) formSubjectId = subjectId;
 
   const [duration, setDuration] = useState("");
   const [paper, setPaper] = useState<File | null>(null);

@@ -86,7 +86,6 @@ function stub(
         orgCalls += 1;
         if (more.orgStatus || (more.orgFailAfter !== undefined && orgCalls > more.orgFailAfter))
           return new Response("{}", { status: more.orgStatus ?? 500 });
-        if (more.orgStatus) return new Response("{}", { status: more.orgStatus });
         return json({ id: 1, name: "Org", timezone: more.timezone ?? "UTC" });
       }
       if (url.includes("/assignments/group/") && more.assignments) {
