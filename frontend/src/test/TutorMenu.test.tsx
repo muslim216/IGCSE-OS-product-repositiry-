@@ -48,6 +48,9 @@ function stub(
     assignments?: unknown[];
     timezone?: string;
     orgPending?: boolean;
+    orgStatus?: number;
+    groupsStatus?: number;
+    assignmentsGate?: Promise<void>;
   } = {},
 ) {
   calls = [];
@@ -74,11 +77,17 @@ function stub(
       if (url.endsWith("/api/v1/subjects") && more.subjects) return json(more.subjects);
       if (url.endsWith("/api/v1/me/organization") && more.orgPending)
         return new Promise<Response>(() => {});
-      if (url.endsWith("/api/v1/me/organization") && more.timezone)
-        return json({ id: 1, name: "Org", timezone: more.timezone });
-      if (url.includes("/assignments/group/") && more.assignments) return json(more.assignments);
+      if (url.endsWith("/api/v1/me/organization")) {
+        if (more.orgStatus) return new Response("{}", { status: more.orgStatus });
+        return json({ id: 1, name: "Org", timezone: more.timezone ?? "UTC" });
+      }
+      if (url.includes("/assignments/group/") && more.assignments) {
+        await more.assignmentsGate;
+        return json(more.assignments);
+      }
       if (/\/api\/v1\/groups\/\d+$/.test(url)) return json(CLASS(Number(url.split("/").pop())));
       if (url.endsWith("/api/v1/groups")) {
+        if (more.groupsStatus) return new Response("{}", { status: more.groupsStatus });
         return json(Array.from({ length: classes }, (_, i) => CLASS(i + 5)));
       }
       return json([]);
@@ -692,4 +701,51 @@ test("a press outside closes the account menu, and opening one of the two closes
   fireEvent.click(account);
   await screen.findByRole("menu");
   expect(screen.queryByRole("group", { name: "More" })).not.toBeInTheDocument();
+});
+
+const FORCES = {
+  id: 1,
+  group_id: 5,
+  title: "Forces sheet",
+  status: "published",
+  due_at: "2026-11-20T12:00:00Z",
+  question_count: 3,
+  total_marks: 10,
+  submission_count: 2,
+};
+
+test("a failed organization request still shows due dates, in UTC", async () => {
+  stub("tutor", 1, { orgStatus: 500, assignments: [FORCES] });
+  renderApp("/tutor/groups/5/homework");
+  expect(await screen.findByText(/^Due .*\b20\b/)).toBeInTheDocument();
+});
+
+test("the #past-papers jump waits for the homework list, then focuses the heading", async () => {
+  const scroll = vi.fn();
+  Element.prototype.scrollIntoView = scroll;
+  let release: () => void = () => {};
+  const gate = new Promise<void>((resolve) => (release = resolve));
+  stub("tutor", 1, { assignments: [FORCES], assignmentsGate: gate });
+  renderApp("/tutor/groups/5/homework#past-papers");
+  const heading = await screen.findByRole("heading", { level: 2, name: "Past papers" });
+  expect(scroll).not.toHaveBeenCalled();
+  release();
+  await screen.findByText("Forces sheet");
+  await waitFor(() => expect(heading).toHaveFocus());
+  expect(scroll).toHaveBeenCalledTimes(1);
+  expect(screen.getByRole("region", { name: "Past papers" })).toBeInTheDocument();
+});
+
+test("a tutor with no classes lands on the class list without the 'moved' tip", async () => {
+  stub("tutor", 0);
+  renderApp("/tutor/past-papers");
+  await waitFor(() => expect(where()).toBe("/tutor/classes"));
+  await screen.findByRole("heading", { level: 1 });
+  expect(screen.queryByText(/now live inside each class/)).not.toBeInTheDocument();
+});
+
+test("when the class list request fails, the old address still lands on the class list", async () => {
+  stub("tutor", 2, { groupsStatus: 500 });
+  renderApp("/tutor/past-papers");
+  await waitFor(() => expect(where()).toBe("/tutor/classes"));
 });

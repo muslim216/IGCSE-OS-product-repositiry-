@@ -293,10 +293,7 @@ test("in a queue the page says which item this is", async () => {
   stubSubmission([mark({ question_id: 1, final_marks: 8 })], [1, 2, 3]);
   renderPage("/tutor/submissions/1?queue=review");
   expect(await screen.findByText("Reviewing 1 of 3")).toBeInTheDocument();
-  expect(screen.getByRole("link", { name: "Review queue" })).toHaveAttribute(
-    "href",
-    "/tutor/review",
-  );
+  expect(screen.getByRole("link", { name: "Mark" })).toHaveAttribute("href", "/tutor/review");
 });
 
 test("the queue controls are absent when the tutor did not arrive from the queue", async () => {

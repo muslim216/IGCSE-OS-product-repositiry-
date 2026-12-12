@@ -6,7 +6,7 @@ import { StatusBadge, type ReadinessStatus } from "./ui";
 /**
  * Readiness, written one way everywhere: "Grade 6 · On track · 64%".
  *
- * The class header, the class Analytics tab, the Readiness page and the
+ * The class header, the class Progress tab and the
  * student page each used to print a different subset of these three values, so
  * the same learner read differently depending on which screen the tutor was on
  * (coherence C.6).

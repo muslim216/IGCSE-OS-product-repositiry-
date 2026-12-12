@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronRight, Plus } from "lucide-react";
@@ -33,15 +33,40 @@ function StatusBadge({ status, submissionCount }: { status: string; submissionCo
     so the tutor looks for them where the class is. The section id is the
     target of the old Past papers links (`#past-papers`). */
 export default function HomeworkTab() {
-  const { group } = useGroupContext();
+  const { group, groupId } = useGroupContext();
   const { hash } = useLocation();
+  // Same key as HomeworkList's own query, so this is a cache hit. The jump waits
+  // for it: on mount the list is still a skeleton, and the section moves down
+  // the page when the rows arrive.
+  const assignments = useQuery({
+    queryKey: ["assignments", groupId],
+    queryFn: () => listGroupAssignments(groupId),
+  });
+  const settled = !assignments.isLoading;
+  const section = useRef<HTMLElement>(null);
+  const jumpedFor = useRef<string | null>(null);
   useEffect(() => {
-    if (hash === "#past-papers") document.getElementById("past-papers")?.scrollIntoView?.();
-  }, [hash]);
+    if (hash !== "#past-papers" || !settled || jumpedFor.current === hash) return;
+    jumpedFor.current = hash;
+    section.current?.scrollIntoView?.();
+    // The heading belongs to PastPapersPage; it is made focusable and named
+    // here so the section can be labelled by it rather than by a copy of its text.
+    const heading = section.current?.querySelector<HTMLElement>("h2");
+    heading?.setAttribute("tabindex", "-1");
+    heading?.focus();
+  }, [hash, settled]);
+  useEffect(() => {
+    section.current?.querySelector("h2")?.setAttribute("id", "past-papers-heading");
+  }, []);
   return (
     <div className="space-y-10">
       <HomeworkList />
-      <section id="past-papers" aria-label="Past papers" className="scroll-mt-24">
+      <section
+        ref={section}
+        id="past-papers"
+        aria-labelledby="past-papers-heading"
+        className="scroll-mt-24"
+      >
         <PastPapersPage subjectId={group.subject.id} />
       </section>
     </div>
@@ -66,7 +91,11 @@ function HomeworkList() {
     queryFn: myOrganization,
     enabled: !myZone,
   });
-  const timeZone = myZone || (org.isSuccess ? org.data.timezone || "UTC" : null);
+  // A failed organization request reads as UTC, the server's own fallback,
+  // so the dates do not stay blank for good.
+  let timeZone: string | null = myZone || null;
+  if (!timeZone && org.isSuccess) timeZone = org.data.timezone || "UTC";
+  if (!timeZone && org.isError) timeZone = "UTC";
   const assignments = useQuery({
     queryKey: ["assignments", groupId],
     queryFn: () => listGroupAssignments(groupId),

@@ -381,7 +381,7 @@ export default function SubmissionReviewPage() {
       <NotFoundState
         title="We couldn't find that submission"
         body="It may have been removed, or the link may be wrong."
-        back={{ to: "/tutor/review", label: "Review queue" }}
+        back={{ to: "/tutor/review", label: "Mark" }}
       />
     );
   }
@@ -404,7 +404,7 @@ export default function SubmissionReviewPage() {
      `assignment_id ? … : past-papers` test sent every mock to the past-papers
      library (API-20, one layer up). */
   const back = inQueue
-    ? { to: "/tutor/review", label: "Review queue" }
+    ? { to: "/tutor/review", label: "Mark" }
     : s.assignment_id
       ? { to: `/tutor/assignments/${s.assignment_id}`, label: s.assignment_title }
       : s.mock_id

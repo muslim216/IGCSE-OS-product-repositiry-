@@ -45,7 +45,7 @@ export function MovedToClass({
   ) : (
     <Navigate
       to={{ pathname: "/tutor/classes", search: location.search, hash: location.hash }}
-      state={{ tip, tipId }}
+      state={groups.data?.length === 0 ? undefined : { tip, tipId }}
       replace
     />
   );

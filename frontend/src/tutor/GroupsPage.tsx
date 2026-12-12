@@ -86,15 +86,19 @@ export default function GroupsPage() {
   const { toast, showToast } = useToast();
   const location = useLocation();
   const navigate = useNavigate();
-  const notice = (location.state as { notice?: string } | null)?.notice;
+  const navState = location.state as { notice?: unknown; tip?: unknown; tipId?: unknown } | null;
+  const notice = typeof navState?.notice === "string" ? navState.notice : undefined;
   // The one-line tip an old menu link arrives with ("Past papers now live inside
   // each class, under Work."). It is kept in state from the first render, and
   // it also stays in this history entry, so a refresh shows it again until it
   // is dismissed. Each tip is remembered on its own, so dismissing one does not
   // hide a different one. Storage can be blocked, and the tip is not worth a crash.
   const [moved] = useState(() => {
-    const state = location.state as { tip?: string; tipId?: string } | null;
-    return state?.tip ? { tip: state.tip, id: state.tipId ?? state.tip } : null;
+    if (typeof navState?.tip !== "string" || !navState.tip) return null;
+    return {
+      tip: navState.tip,
+      id: typeof navState.tipId === "string" ? navState.tipId : navState.tip,
+    };
   });
   const [tipGone, setTipGone] = useState(() => {
     if (!moved) return false;

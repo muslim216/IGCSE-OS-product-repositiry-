@@ -334,11 +334,11 @@ export default function OnboardingFlow({
       </p>
       <PageHeader
         title={overDashboard ? "Finish setting up" : "Set up your first class"}
-        documentTitle="Overview"
+        documentTitle="Today"
         description={
           overDashboard
             ? "Steps marked Required come first, in order. Steps marked Can wait or Optional are not needed to start. Your overview is below and keeps working while you finish. This guide closes when you accept a teaching plan."
-            : "Steps marked Required come first, in order. Steps marked Can wait or Optional are not needed to start; they stay on your setup list on Overview. When you accept the teaching plan, this page becomes your Overview."
+            : "Steps marked Required come first, in order. Steps marked Can wait or Optional are not needed to start; they stay on your setup list on Today. When you accept the teaching plan, this page becomes your Today page."
         }
       />
       {dismissals && (

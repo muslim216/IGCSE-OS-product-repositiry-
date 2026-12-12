@@ -218,7 +218,7 @@ function renderBody(ctx: Readonly<BodyContext>) {
       <>
         {flow}
         <ErrorState
-          title="Overview couldn't be loaded"
+          title="Today couldn't be loaded"
           error={today.error}
           onRetry={() => {
             void today.refetch();
@@ -338,7 +338,7 @@ function DashboardMain({
         <PageHeader
           eyebrow={dayZone ? todayLabel(dayZone) : undefined}
           title={line1}
-          documentTitle="Overview"
+          documentTitle="Today"
           description={line2 ?? undefined}
           actions={
             <>
