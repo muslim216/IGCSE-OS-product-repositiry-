@@ -49,23 +49,17 @@ export default function HomeworkTab() {
     if (hash !== "#past-papers" || !settled || jumpedFor.current === hash) return;
     jumpedFor.current = hash;
     section.current?.scrollIntoView?.();
-    // The heading belongs to PastPapersPage; it is made focusable and named
-    // here so the section can be labelled by it rather than by a copy of its text.
-    const heading = section.current?.querySelector<HTMLElement>("h2");
-    heading?.setAttribute("tabindex", "-1");
-    heading?.focus();
+    section.current?.focus();
   }, [hash, settled]);
-  useEffect(() => {
-    section.current?.querySelector("h2")?.setAttribute("id", "past-papers-heading");
-  }, []);
   return (
     <div className="space-y-10">
       <HomeworkList />
       <section
         ref={section}
         id="past-papers"
-        aria-labelledby="past-papers-heading"
-        className="scroll-mt-24"
+        aria-label="Past papers"
+        tabIndex={-1}
+        className="scroll-mt-24 outline-none"
       >
         <PastPapersPage subjectId={group.subject.id} />
       </section>

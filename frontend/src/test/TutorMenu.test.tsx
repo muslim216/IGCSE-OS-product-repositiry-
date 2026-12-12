@@ -720,20 +720,19 @@ test("a failed organization request still shows due dates, in UTC", async () => 
   expect(await screen.findByText(/^Due .*\b20\b/)).toBeInTheDocument();
 });
 
-test("the #past-papers jump waits for the homework list, then focuses the heading", async () => {
+test("the #past-papers jump waits for the homework list, then focuses the section", async () => {
   const scroll = vi.fn();
   Element.prototype.scrollIntoView = scroll;
   let release: () => void = () => {};
   const gate = new Promise<void>((resolve) => (release = resolve));
   stub("tutor", 1, { assignments: [FORCES], assignmentsGate: gate });
   renderApp("/tutor/groups/5/homework#past-papers");
-  const heading = await screen.findByRole("heading", { level: 2, name: "Past papers" });
+  const section = await screen.findByRole("region", { name: "Past papers" });
   expect(scroll).not.toHaveBeenCalled();
   release();
   await screen.findByText("Forces sheet");
-  await waitFor(() => expect(heading).toHaveFocus());
+  await waitFor(() => expect(section).toHaveFocus());
   expect(scroll).toHaveBeenCalledTimes(1);
-  expect(screen.getByRole("region", { name: "Past papers" })).toBeInTheDocument();
 });
 
 test("a tutor with no classes lands on the class list without the 'moved' tip", async () => {
