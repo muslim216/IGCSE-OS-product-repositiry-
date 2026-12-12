@@ -20,7 +20,7 @@ export interface NavItem {
   /** "bottom" items sit apart from the main workflow nav. */
   slot?: "main" | "bottom";
   /** Extra path prefixes that count as being "in" this destination, so a page
-      one level below it (an assignment under Homework) keeps it lit. */
+      one level below it (an assignment under Classes) keeps it lit. */
   also?: string[];
 }
 
@@ -50,7 +50,7 @@ function Brand() {
   return <AvoraLockup className="px-1" />;
 }
 
-function SidebarLink({ item }: { item: NavItem }) {
+function SidebarLink({ item }: Readonly<{ item: NavItem }>) {
   const { pathname } = useLocation();
   const current = currentOf(item, pathname);
   return (
@@ -71,7 +71,7 @@ function SidebarLink({ item }: { item: NavItem }) {
 
 /** A single destination in the fixed bottom bar: icon over label, ≥44px tall,
     the touch-target floor WCAG 2.5.5 sets. */
-function BottomTab({ item }: { item: NavItem }) {
+function BottomTab({ item }: Readonly<{ item: NavItem }>) {
   const { pathname } = useLocation();
   const current = currentOf(item, pathname);
   return (
@@ -88,6 +88,46 @@ function BottomTab({ item }: { item: NavItem }) {
   );
 }
 
+/** Open state for a control that opens a floating panel from the shell. It
+    closes when the page changes (a bottom-tab tap or the browser's Back must
+    not leave it open, and must not bring it back on return), on Escape (focus
+    back on the button), and when a press or focus lands outside `wrapper`. That
+    last rule is also what makes opening one panel close the other. A backdrop
+    cannot do this job: the sticky sidebar makes its own stacking context, so a
+    fixed layer inside it loses to positioned elements in the page. */
+function usePopover(pathname: string) {
+  const [open, setOpen] = useState(false);
+  const [openedOn, setOpenedOn] = useState(pathname);
+  if (openedOn !== pathname) {
+    setOpenedOn(pathname);
+    setOpen(false);
+  }
+  const wrapper = useRef<HTMLDivElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const outside = (e: Event) => {
+      if (!wrapper.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setOpen(false);
+      button.current?.focus();
+    };
+    document.addEventListener("mousedown", outside);
+    document.addEventListener("focusin", outside);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", outside);
+      document.removeEventListener("focusin", outside);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  return { open, setOpen, wrapper, button };
+}
+
 /** The tutor's name menu: a real menu button. It opens on click, Enter or
     Space, puts focus on the first entry, moves with the arrow keys, Home and
     End, and closes on Escape (focus back on the button) or Tab. Sign out is the
@@ -99,37 +139,21 @@ function AccountMenu({
   placement,
   compact,
   title,
-}: {
+}: Readonly<{
   items: NavItem[];
   placement: "above" | "below";
   compact?: boolean;
   /** The reader's role, printed under their name. */
   title: string;
-}) {
+}>) {
   const { user, signOut } = useAuth();
   const { pathname } = useLocation();
-  // The page it was opened on, rather than a plain flag: a bottom-tab tap or
-  // the browser's Back changes the page without touching the menu, and a menu
-  // still open over the new page is wrong. Open only while still on that page.
-  const [openAt, setOpenAt] = useState<string | null>(null);
-  const open = openAt === pathname;
-  const setOpen = (value: boolean | ((v: boolean) => boolean)) =>
-    setOpenAt((at) =>
-      (typeof value === "function" ? value(at === pathname) : value) ? pathname : null,
-    );
-  const button = useRef<HTMLButtonElement>(null);
+  const { open, setOpen, wrapper, button } = usePopover(pathname);
+  const menuId = useId();
   const menu = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (!open) return;
-    menu.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      setOpenAt(null);
-      button.current?.focus();
-    };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
+    if (open) menu.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
   }, [open]);
 
   function onMenuKey(e: ReactKeyboardEvent<HTMLElement>) {
@@ -154,12 +178,13 @@ function AccountMenu({
   const itemClass =
     "flex min-h-[44px] w-full items-center gap-2.5 px-3 py-2.5 text-left text-sm transition hover:bg-surface-muted";
   return (
-    <div className={`relative ${compact ? "" : "min-w-0 flex-1"}`}>
+    <div ref={wrapper} className={`relative ${compact ? "" : "min-w-0 flex-1"}`}>
       <button
         ref={button}
         type="button"
         aria-expanded={open}
         aria-haspopup="menu"
+        aria-controls={open ? menuId : undefined}
         aria-label={compact ? `Your account: ${user?.name ?? ""}` : undefined}
         onClick={() => setOpen((v) => !v)}
         className={
@@ -178,19 +203,11 @@ function AccountMenu({
       </button>
       {open && (
         <>
-          <button
-            type="button"
-            aria-hidden
-            tabIndex={-1}
-            onClick={() => {
-              setOpen(false);
-              button.current?.focus();
-            }}
-            className="fixed inset-0 z-30 cursor-default"
-          />
           <div
             ref={menu}
+            id={menuId}
             role="menu"
+            tabIndex={-1}
             aria-label="Account"
             onKeyDown={onMenuKey}
             className={`absolute z-40 min-w-48 rounded-lg border border-line bg-surface py-1 shadow-lg ${
@@ -234,36 +251,15 @@ function AccountMenu({
     phone (the slot split is preserved: "bottom"-slot items live here, never as a
     primary tab). The button is lit while the current page is one of them, so a
     reader on Settings can tell where they are. */
-function MoreTab({ items }: { items: NavItem[] }) {
+function MoreTab({ items }: Readonly<{ items: NavItem[] }>) {
   const { pathname } = useLocation();
-  // Open only on the page it was opened on (see AccountMenu), so a tab tap or
-  // Back closes it.
-  const [openAt, setOpenAt] = useState<string | null>(null);
-  const open = openAt === pathname;
-  const setOpen = (value: boolean | ((v: boolean) => boolean)) =>
-    setOpenAt((at) =>
-      (typeof value === "function" ? value(at === pathname) : value) ? pathname : null,
-    );
+  const { open, setOpen, wrapper, button } = usePopover(pathname);
   const sheet = useId();
   const current = items.find((item) => currentOf(item, pathname));
   const inside = current !== undefined;
-  const button = useRef<HTMLButtonElement>(null);
-
-  // Escape closes the sheet and hands focus back to the control that opened it,
-  // so a keyboard reader is not left on an element that just disappeared.
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      setOpenAt(null);
-      button.current?.focus();
-    };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [open]);
 
   return (
-    <div className="relative flex flex-1">
+    <div ref={wrapper} className="relative flex flex-1">
       <button
         ref={button}
         type="button"
@@ -285,19 +281,10 @@ function MoreTab({ items }: { items: NavItem[] }) {
       </button>
       {open && (
         <>
-          {/* Click-away layer so a tap outside closes the sheet. */}
-          <button
-            type="button"
-            aria-hidden
-            tabIndex={-1}
-            onClick={() => setOpen(false)}
-            className="fixed inset-0 z-30 cursor-default"
-          />
           {/* A plain disclosure of links: Tab walks them, so it claims no menu
               behaviour it does not have. */}
-          <div
+          <fieldset
             id={sheet}
-            role="group"
             aria-label="More"
             className="absolute bottom-full right-2 z-40 mb-2 max-h-[calc(100dvh-8rem)] min-w-44 overflow-y-auto rounded-lg border border-line bg-surface py-1 shadow-lg"
           >
@@ -318,7 +305,7 @@ function MoreTab({ items }: { items: NavItem[] }) {
                 </Link>
               );
             })}
-          </div>
+          </fieldset>
         </>
       )}
     </div>
@@ -331,7 +318,7 @@ export default function AppShell({
   accountPath,
   accountMenu,
   barSize = DEFAULT_BAR_SIZE,
-}: {
+}: Readonly<{
   title: string;
   nav?: NavItem[];
   /** Where the avatar leads: the reader's own settings. */
@@ -342,7 +329,7 @@ export default function AppShell({
   /** How many controls the phone bar holds, More included, before it folds
       the rest into More. */
   barSize?: number;
-}) {
+}>) {
   const { user, signOut } = useAuth();
   const { pathname, key: navigation } = useLocation();
   const mainNav = nav.filter((item) => item.slot !== "bottom");

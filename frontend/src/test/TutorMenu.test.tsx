@@ -547,7 +547,7 @@ test("the account menu and the More sheet close when the page changes", async ()
   await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
 });
 
-test("Tab in the account menu puts focus on its button first, and the backdrop returns it there", async () => {
+test("Tab in the account menu puts focus on its button first, and a press outside closes it", async () => {
   stub("tutor", 1);
   renderApp("/tutor");
   const button = (await screen.findAllByRole("button", { name: /Demo User/ }))[0];
@@ -559,9 +559,7 @@ test("Tab in the account menu puts focus on its button first, and the backdrop r
 
   fireEvent.click(button);
   await screen.findByRole("menu");
-  const backdrop = document.querySelector<HTMLElement>("button.fixed.inset-0");
-  fireEvent.click(backdrop as HTMLElement);
-  expect(button).toHaveFocus();
+  fireEvent.mouseDown(document.body);
   await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
 });
 
@@ -644,4 +642,54 @@ test("a due date is read in the organization's zone, near midnight", async () =>
   });
   renderApp("/tutor/groups/5/homework");
   await waitFor(() => expect(screen.getByText(new RegExp(`^Due ${inDubai}`))).toBeInTheDocument());
+});
+
+test("returning to the page a menu was opened on does not open it again", async () => {
+  stub("tutor", 1);
+  renderApp("/tutor");
+  const bar = await screen.findByRole("navigation", { name: "Tutor tabs" });
+
+  fireEvent.click((await screen.findAllByRole("button", { name: /Demo User/ }))[0]);
+  await screen.findByRole("menu");
+  fireEvent.click(within(bar).getByRole("link", { name: "Mark" }));
+  await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
+  fireEvent.click(within(bar).getByRole("link", { name: "Today" }));
+  await waitFor(() => expect(where()).toBe("/tutor"));
+  expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+  expect(document.activeElement?.getAttribute("role")).not.toBe("menuitem");
+
+  fireEvent.click(within(bar).getByRole("button", { name: /More/ }));
+  await screen.findByRole("group", { name: "More" });
+  fireEvent.click(within(bar).getByRole("link", { name: "Mark" }));
+  await waitFor(() =>
+    expect(screen.queryByRole("group", { name: "More" })).not.toBeInTheDocument(),
+  );
+  fireEvent.click(within(bar).getByRole("link", { name: "Today" }));
+  await waitFor(() => expect(where()).toBe("/tutor"));
+  expect(screen.queryByRole("group", { name: "More" })).not.toBeInTheDocument();
+});
+
+test("a press outside closes the account menu, and opening one of the two closes the other", async () => {
+  stub("tutor", 1);
+  renderApp("/tutor");
+  const bar = await screen.findByRole("navigation", { name: "Tutor tabs" });
+  const account = (await screen.findAllByRole("button", { name: /Demo User/ }))[0];
+  const more = within(bar).getByRole("button", { name: /More/ });
+
+  fireEvent.click(account);
+  await screen.findByRole("menu");
+  fireEvent.mouseDown(document.body);
+  await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
+
+  fireEvent.click(account);
+  await screen.findByRole("menu");
+  fireEvent.mouseDown(more);
+  fireEvent.click(more);
+  await screen.findByRole("group", { name: "More" });
+  expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+
+  fireEvent.mouseDown(account);
+  fireEvent.click(account);
+  await screen.findByRole("menu");
+  expect(screen.queryByRole("group", { name: "More" })).not.toBeInTheDocument();
 });
