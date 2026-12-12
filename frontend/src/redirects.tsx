@@ -7,7 +7,7 @@ import { PageSkeleton } from "./components/page";
 /** A redirect that keeps the `?query` and the `#hash` of the link it replaces.
     A hash never reaches the server, so dropping it here would lose it for good.
     A fixed `hash` is the section to open when the old link named none. */
-export function Keep({ to, hash }: { to: string; hash?: string }) {
+export function Keep({ to, hash }: Readonly<{ to: string; hash?: string }>) {
   const location = useLocation();
   return (
     <Navigate to={{ pathname: to, search: location.search, hash: location.hash || hash }} replace />
@@ -22,13 +22,13 @@ export function MovedToClass({
   hash,
   tip,
   tipId,
-}: {
+}: Readonly<{
   tab: "homework" | "analytics";
   hash: string;
   tip: string;
   /** Names the tip so dismissing it is remembered for it alone. */
   tipId: string;
-}) {
+}>) {
   const location = useLocation();
   const groups = useQuery({ queryKey: ["groups"], queryFn: listGroups });
   if (groups.isPending) return <PageSkeleton rows={3} label="Finding your class" />;

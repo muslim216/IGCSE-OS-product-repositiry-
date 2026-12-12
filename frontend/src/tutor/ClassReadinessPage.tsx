@@ -22,7 +22,7 @@ import ReadinessTable, { type ReadinessFilter } from "../components/ReadinessTab
  * A subject with no boundaries therefore has no band: its learners stay in the
  * table with their score, uncoloured, and the table says why (PROD-2).
  */
-export default function ClassReadinessPage({ groupId }: { groupId: number }) {
+export default function ClassReadinessPage({ groupId }: Readonly<{ groupId: number }>) {
   // Same key as the class layout's own query, so this is a cache hit.
   const group = useQuery({ queryKey: ["group", groupId], queryFn: () => getGroup(groupId) });
   const [filter, setFilter] = useState<ReadinessFilter>("all");

@@ -616,7 +616,7 @@ test("Progress keeps the search when switching sections, and announces the one s
   fireEvent.click(within(switcher).getByRole("link", { name: "Reports" }));
   await waitFor(() => expect(where()).toBe("/tutor/groups/5/analytics?x=1#reports"));
   const status = screen.getByText("Showing Reports");
-  expect(status).toHaveAttribute("role", "status");
+  expect(status.tagName).toBe("OUTPUT");
   expect(status.className).toContain("sr-only");
 });
 

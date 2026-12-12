@@ -354,7 +354,7 @@ function AttendanceSection({ attendance }: { attendance: AttendanceReport }) {
  * attendance. Everything arrives assembled from one endpoint, so the page
  * computes nothing: a figure it cannot show is absent, never 0 (PROD-2).
  */
-export default function ClassReportPage({ groupId }: { groupId: number }) {
+export default function ClassReportPage({ groupId }: Readonly<{ groupId: number }>) {
   // Always inside a class's Progress tab, so the page header is a section
   // heading (EmbeddedPageContext) with no back link of its own.
   const report = useQuery({

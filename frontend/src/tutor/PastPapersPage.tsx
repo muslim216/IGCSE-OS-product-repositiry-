@@ -129,11 +129,110 @@ function PaperQuestions({ paperId, name }: { paperId: number; name: string }) {
   );
 }
 
+function PaperItem({
+  p,
+  retrying,
+  retryError,
+  onRetry,
+  onReplace,
+  onRemove,
+}: Readonly<{
+  p: PaperRow;
+  retrying: boolean;
+  retryError: string | null;
+  onRetry: () => void;
+  onReplace: () => void;
+  onRemove: () => void;
+}>) {
+  return (
+    <li
+      id={`paper-${p.id}`}
+      tabIndex={-1}
+      className="scroll-mt-24 rounded-sm py-3 focus:outline focus:outline-2 focus:outline-offset-4 focus:outline-brand-600"
+    >
+      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+        <div className="min-w-0">
+          <p className="font-medium text-ink-900">{p.display_title}</p>
+          {/* The file names an unread paper (`nameOf`). */}
+          {p.title === null && p.paper_name && (
+            <p className="text-xs text-ink-500">{p.paper_name}</p>
+          )}
+          <p className={p.extraction_error ? "text-risk-600" : "text-ink-500"} aria-live="polite">
+            {statusLine(p)}
+            {p.duration_minutes && !p.extraction_error
+              ? ` · ${formatDuration(p.duration_minutes)} allowed`
+              : ""}
+          </p>
+          {p.extraction_error && (
+            <>
+              <p className="text-ink-500">
+                Students still see this one. Anything they send for it is marked once it's read.
+              </p>
+              <details className="mt-1 text-xs text-ink-500">
+                <summary className="cursor-pointer">What went wrong</summary>
+                <p className="mt-1">{p.extraction_error}</p>
+              </details>
+              {retryError && (
+                <p role="alert" className="mt-1 text-risk-600">
+                  {retryError}
+                </p>
+              )}
+            </>
+          )}
+          {p.question_count > 0 && <PaperQuestions paperId={p.id} name={p.display_title} />}
+        </div>
+        <div className="flex flex-wrap items-center gap-4 text-sm">
+          {p.extraction_error && (
+            <>
+              {/* Which paper rides along for screen readers, after
+                    the visible words so the spoken name still starts
+                    with what is on the button (WCAG 2.5.3). */}
+              <Button variant="secondary" size="sm" loading={retrying} onClick={onRetry}>
+                Try again
+                <span className="sr-only"> to read {nameOf(p)}</span>
+              </Button>
+              <Button
+                variant="secondary"
+                size="sm"
+                // One fix at a time: once Try again is under way
+                // the paper is being read, and a replacement
+                // would be refused.
+                disabled={retrying}
+                onClick={onReplace}
+              >
+                Upload a clearer copy
+                <span className="sr-only"> of {nameOf(p)}</span>
+              </Button>
+            </>
+          )}
+          <AuthFileLink path={pastPaperPaperPath(p.id)} label="Paper" />
+          {/* A paper may have no scheme now that one is optional, and
+                that endpoint 404s. `mark_scheme_name` is the only signal
+                of whether a file exists, and it is tutor-only. */}
+          {p.mark_scheme_name ? (
+            <AuthFileLink path={pastPaperMarkSchemePath(p.id)} label="Mark scheme" />
+          ) : (
+            <span className="text-ink-500">No mark scheme</span>
+          )}
+          {/* A flag, not a deletion — the row carries attempts, marks
+                and the evidence those produced (`PROD-5`), so the copy
+                says what actually happens rather than "delete". */}
+          <Button variant="ghost" size="sm" aria-label={`Remove ${nameOf(p)}`} onClick={onRemove}>
+            Remove
+          </Button>
+        </div>
+      </div>
+    </li>
+  );
+}
+
 /** `subjectId` puts the page inside a class (its Work tab): only that subject's
  *  papers are asked for, the upload goes into it, and the page header and
  *  subject picker give way to the class's own. The filter is the API's own
  *  `subject_id`, which sits inside the organization scope the API enforces. */
-export default function PastPapersPage({ subjectId: classSubject }: { subjectId?: number }) {
+export default function PastPapersPage({
+  subjectId: classSubject,
+}: Readonly<{ subjectId?: number }>) {
   const queryClient = useQueryClient();
   const { hash } = useLocation();
   const inClass = classSubject !== undefined;
@@ -273,6 +372,7 @@ export default function PastPapersPage({ subjectId: classSubject }: { subjectId?
   // uploads and still gets marked — it just auto-finalizes nothing, which the
   // copy below the file inputs says in the tutor's own terms.
   const ready = formSubjectId && paper;
+  const settled = !papers.isLoading && !papers.isError;
 
   function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -408,16 +508,15 @@ export default function PastPapersPage({ subjectId: classSubject }: { subjectId?
         <SectionCard>
           <SectionHeader title="Your papers" level={section} />
           <div className="mt-3">
-            {papers.isLoading ? (
-              <SectionSkeleton rows={3} label="Loading your papers" />
-            ) : papers.isError ? (
-              <ErrorState error={papers.error} onRetry={() => papers.refetch()} />
-            ) : rows.length === 0 ? (
+            {papers.isLoading && <SectionSkeleton rows={3} label="Loading your papers" />}
+            {papers.isError && <ErrorState error={papers.error} onRetry={() => papers.refetch()} />}
+            {settled && rows.length === 0 && (
               <EmptyState
                 title="No past papers yet."
                 hint="Add one above and it's ready for your students as soon as the questions are read."
               />
-            ) : (
+            )}
+            {settled && rows.length > 0 && (
               <div className="space-y-5">
                 {filter.showPicker && !inClass && (
                   <SubjectPicker
@@ -434,111 +533,26 @@ export default function PastPapersPage({ subjectId: classSubject }: { subjectId?
                   const list = (
                     <ul className="divide-y divide-line text-sm">
                       {g.items.map((p) => (
-                        <li
+                        <PaperItem
                           key={p.id}
-                          id={`paper-${p.id}`}
-                          tabIndex={-1}
-                          className="scroll-mt-24 rounded-sm py-3 focus:outline focus:outline-2 focus:outline-offset-4 focus:outline-brand-600"
-                        >
-                          <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
-                            <div className="min-w-0">
-                              <p className="font-medium text-ink-900">{p.display_title}</p>
-                              {/* The file names an unread paper (`nameOf`). */}
-                              {p.title === null && p.paper_name && (
-                                <p className="text-xs text-ink-500">{p.paper_name}</p>
-                              )}
-                              <p
-                                className={p.extraction_error ? "text-risk-600" : "text-ink-500"}
-                                aria-live="polite"
-                              >
-                                {statusLine(p)}
-                                {p.duration_minutes && !p.extraction_error
-                                  ? ` · ${formatDuration(p.duration_minutes)} allowed`
-                                  : ""}
-                              </p>
-                              {p.extraction_error && (
-                                <>
-                                  <p className="text-ink-500">
-                                    Students still see this one. Anything they send for it is marked
-                                    once it's read.
-                                  </p>
-                                  <details className="mt-1 text-xs text-ink-500">
-                                    <summary className="cursor-pointer">What went wrong</summary>
-                                    <p className="mt-1">{p.extraction_error}</p>
-                                  </details>
-                                  {retry.isError && retry.variables === p.id && (
-                                    <p role="alert" className="mt-1 text-risk-600">
-                                      {friendlyError(retry.error, "That didn't start. Try again.")}
-                                    </p>
-                                  )}
-                                </>
-                              )}
-                              {p.question_count > 0 && (
-                                <PaperQuestions paperId={p.id} name={p.display_title} />
-                              )}
-                            </div>
-                            <div className="flex flex-wrap items-center gap-4 text-sm">
-                              {p.extraction_error && (
-                                <>
-                                  {/* Which paper rides along for screen readers, after
-                                        the visible words so the spoken name still starts
-                                        with what is on the button (WCAG 2.5.3). */}
-                                  <Button
-                                    variant="secondary"
-                                    size="sm"
-                                    loading={retry.isPending && retry.variables === p.id}
-                                    onClick={() => retry.mutate(p.id)}
-                                  >
-                                    Try again
-                                    <span className="sr-only"> to read {nameOf(p)}</span>
-                                  </Button>
-                                  <Button
-                                    variant="secondary"
-                                    size="sm"
-                                    // One fix at a time: once Try again is under way
-                                    // the paper is being read, and a replacement
-                                    // would be refused.
-                                    disabled={retry.isPending && retry.variables === p.id}
-                                    onClick={() => {
-                                      replace.reset();
-                                      setCopy(null);
-                                      setReplacing(p);
-                                    }}
-                                  >
-                                    Upload a clearer copy
-                                    <span className="sr-only"> of {nameOf(p)}</span>
-                                  </Button>
-                                </>
-                              )}
-                              <AuthFileLink path={pastPaperPaperPath(p.id)} label="Paper" />
-                              {/* A paper may have no scheme now that one is optional, and
-                                    that endpoint 404s. `mark_scheme_name` is the only signal
-                                    of whether a file exists, and it is tutor-only. */}
-                              {p.mark_scheme_name ? (
-                                <AuthFileLink
-                                  path={pastPaperMarkSchemePath(p.id)}
-                                  label="Mark scheme"
-                                />
-                              ) : (
-                                <span className="text-ink-500">No mark scheme</span>
-                              )}
-                              {/* A flag, not a deletion — the row carries attempts, marks
-                                    and the evidence those produced (`PROD-5`), so the copy
-                                    says what actually happens rather than "delete". */}
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                aria-label={`Remove ${nameOf(p)}`}
-                                onClick={() => {
-                                  hide.reset();
-                                  setHiding(p);
-                                }}
-                              >
-                                Remove
-                              </Button>
-                            </div>
-                          </div>
-                        </li>
+                          p={p}
+                          retrying={retry.isPending && retry.variables === p.id}
+                          retryError={
+                            retry.isError && retry.variables === p.id
+                              ? friendlyError(retry.error, "That didn't start. Try again.")
+                              : null
+                          }
+                          onRetry={() => retry.mutate(p.id)}
+                          onReplace={() => {
+                            replace.reset();
+                            setCopy(null);
+                            setReplacing(p);
+                          }}
+                          onRemove={() => {
+                            hide.reset();
+                            setHiding(p);
+                          }}
+                        />
                       ))}
                     </ul>
                   );
