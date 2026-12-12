@@ -1,11 +1,12 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
-import { LogOut, MoreHorizontal, type LucideIcon } from "lucide-react";
+import { LogOut, MoreHorizontal, Users, type LucideIcon } from "lucide-react";
 import { useAuth } from "../auth/AuthContext";
 import { InitialsAvatar } from "./ui";
 import { AvoraGrain, AvoraLockup } from "./brand";
 import ActivityMenu from "./ActivityMenu";
 import { ErrorBoundary } from "./page";
+import GroupNav, { GroupLinks } from "./GroupNav";
 
 export interface NavItem {
   to: string;
@@ -40,7 +41,7 @@ function Brand() {
   return <AvoraLockup className="px-1" />;
 }
 
-function SidebarLink({ item }: { item: NavItem }) {
+function SidebarLink({ item, flat = false }: { item: NavItem; flat?: boolean }) {
   const { pathname } = useLocation();
   const current = isCurrent(item, pathname);
   return (
@@ -48,9 +49,13 @@ function SidebarLink({ item }: { item: NavItem }) {
       to={item.to}
       aria-current={current ? "page" : undefined}
       className={`avora-press flex items-center gap-2.5 rounded-md px-3 py-2 text-sm transition ${
-        current
-          ? "bg-brand-600 font-medium text-canvas"
-          : "text-ink-500 hover:bg-surface hover:text-ink-900"
+        flat
+          ? current
+            ? "bg-surface-pressed font-medium text-ink-900"
+            : "text-ink-700 hover:bg-surface-pressed/50 hover:text-ink-900"
+          : current
+            ? "bg-brand-600 font-medium text-canvas"
+            : "text-ink-500 hover:bg-surface hover:text-ink-900"
       }`}
     >
       <item.icon aria-hidden className="h-[18px] w-[18px] shrink-0" />
@@ -96,11 +101,26 @@ function BottomTab({ item, onNavigate }: { item: NavItem; onNavigate?: () => voi
     phone (the slot split is preserved: "bottom"-slot items live here, never as a
     primary tab). The button is lit while the current page is one of them, so a
     reader on Settings can tell where they are. */
-function MoreTab({ items }: { items: NavItem[] }) {
+function MoreTab({
+  items,
+  label = "More",
+  icon: Icon = MoreHorizontal,
+  before,
+  insidePrefix,
+}: {
+  items: NavItem[];
+  label?: string;
+  icon?: LucideIcon;
+  /** Extra content above the items (the tutor's groups). */
+  before?: (close: () => void) => ReactNode;
+  /** A path prefix that also counts as inside, for pages the items do not list. */
+  insidePrefix?: string;
+}) {
   const [open, setOpen] = useState(false);
   const { pathname } = useLocation();
   const current = items.find((item) => isCurrent(item, pathname));
-  const inside = current !== undefined;
+  const inGroup = insidePrefix !== undefined && pathname.startsWith(`${insidePrefix}/`);
+  const inside = current !== undefined || inGroup;
   const button = useRef<HTMLButtonElement>(null);
 
   // Escape closes the sheet and hands focus back to the control that opened it,
@@ -131,13 +151,14 @@ function MoreTab({ items }: { items: NavItem[] }) {
         }`}
       >
         {(open || inside) && <CurrentBar />}
-        <MoreHorizontal aria-hidden className="h-5 w-5 shrink-0" />
+        <Icon aria-hidden className="h-5 w-5 shrink-0" />
         {/* The button is lit while the page is inside it, which a screen reader
             cannot see; the sr-only suffix names the page. It sits inside the
             label's own span so the name reads "More, current page: Classes". */}
         <span>
-          More
+          {label}
           {current && <span className="sr-only">, current page: {current.label}</span>}
+          {!current && inGroup && <span className="sr-only">, current page is in a group</span>}
         </span>
       </button>
       {open && (
@@ -154,6 +175,7 @@ function MoreTab({ items }: { items: NavItem[] }) {
             role="menu"
             className="absolute bottom-full right-2 z-40 mb-2 max-h-[calc(100dvh-8rem)] min-w-44 overflow-y-auto rounded-lg border border-line bg-surface py-1 shadow-lg"
           >
+            {before?.(() => setOpen(false))}
             {items.map((item) => {
               const current = isCurrent(item, pathname);
               return (
@@ -183,9 +205,14 @@ export default function AppShell({
   title,
   nav = [],
   accountPath,
+  showGroups = false,
 }: {
   title: string;
   nav?: NavItem[];
+  /** The tutor's menu: the groups sit under the main links, and on a phone the
+      bar is the main links plus a Groups menu holding the groups and the
+      "bottom"-slot items. */
+  showGroups?: boolean;
   /** Where the avatar leads: the reader's own settings. */
   accountPath: string;
 }) {
@@ -198,7 +225,7 @@ export default function AppShell({
   // "bottom"-slot items trail after; when it does not, the bar keeps MAX_TABS-1
   // primary tabs and folds the remainder — including every "bottom"-slot item —
   // into More, so a phone never loses a destination and the slot split holds.
-  const fits = mainNav.length + bottomNav.length <= MAX_TABS;
+  const fits = !showGroups && mainNav.length + bottomNav.length <= MAX_TABS;
   const tabItems = fits ? [...mainNav, ...bottomNav] : mainNav.slice(0, MAX_TABS - 1);
   const overflowItems = fits ? [] : [...mainNav.slice(MAX_TABS - 1), ...bottomNav];
 
@@ -217,21 +244,28 @@ export default function AppShell({
       </a>
       <AvoraGrain />
       {/* Desktop: fixed left sidebar */}
-      <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col justify-between overflow-y-auto border-r border-line bg-canvas px-4 py-6 md:flex print:hidden">
-        <div className="flex flex-col gap-8">
+      <aside
+        className={`sticky top-0 hidden h-screen w-60 shrink-0 flex-col justify-between overflow-y-auto border-r border-line px-3 py-4 md:flex print:hidden ${
+          showGroups ? "bg-surface-muted" : "bg-canvas"
+        }`}
+      >
+        <div className={`flex flex-col ${showGroups ? "gap-4" : "gap-8"}`}>
           <Brand />
           {/* A role heading over an empty list read as a broken sidebar (the
               parent role has one screen and no nav), so it only renders with
               something under it. */}
           {mainNav.length > 0 && (
             <div className="flex flex-col gap-1">
-              <span className="px-3 text-[11px] font-semibold uppercase tracking-wider text-ink-500">
-                {title}
-              </span>
+              {!showGroups && (
+                <span className="px-3 text-[11px] font-semibold uppercase tracking-wider text-ink-500">
+                  {title}
+                </span>
+              )}
               <nav aria-label={`${title} navigation`} className="flex flex-col gap-0.5">
                 {mainNav.map((item) => (
-                  <SidebarLink key={item.to} item={item} />
+                  <SidebarLink key={item.to} item={item} flat={showGroups} />
                 ))}
+                {showGroups && <GroupNav />}
               </nav>
             </div>
           )}
@@ -239,7 +273,7 @@ export default function AppShell({
 
         <div className="flex flex-col gap-1 border-t border-line pt-4">
           {bottomNav.map((item) => (
-            <SidebarLink key={item.to} item={item} />
+            <SidebarLink key={item.to} item={item} flat={showGroups} />
           ))}
 
           {/* An "AI Guidance" link pointed at /tutor — the Overview page, then called Today, whose
@@ -319,7 +353,17 @@ export default function AppShell({
           {tabItems.map((item) => (
             <BottomTab key={item.to} item={item} />
           ))}
-          {overflowItems.length > 0 && <MoreTab items={overflowItems} />}
+          {showGroups ? (
+            <MoreTab
+              items={overflowItems}
+              label="Groups"
+              icon={Users}
+              insidePrefix="/tutor/groups"
+              before={(close) => <GroupLinks menu onNavigate={close} />}
+            />
+          ) : (
+            overflowItems.length > 0 && <MoreTab items={overflowItems} />
+          )}
         </nav>
       )}
     </div>
