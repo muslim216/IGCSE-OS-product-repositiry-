@@ -103,7 +103,7 @@ export function PageHeader({
     );
   }
   return (
-    <header className="avora-enter mb-8">
+    <header className="avora-enter mb-6">
       {back && (
         <Link
           to={back.to}
@@ -120,7 +120,7 @@ export function PageHeader({
               action that changes what the page is about. */}
           <h1
             tabIndex={-1}
-            className="text-[1.75rem] leading-tight text-ink-900 outline-none md:text-[2rem]"
+            className="text-xl font-semibold leading-tight tracking-tight text-ink-900 outline-none"
           >
             {title}
           </h1>

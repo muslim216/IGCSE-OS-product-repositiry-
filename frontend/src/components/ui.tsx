@@ -1,4 +1,14 @@
-import { memo, useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import {
+  memo,
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type ReactNode,
+} from "react";
+import { NavLink } from "react-router-dom";
 import { createPortal } from "react-dom";
 import { usePresence } from "../lib/motion";
 
@@ -56,11 +66,172 @@ export function SectionCard({
   className?: string;
 }) {
   return (
-    <section
-      className={`avora-card rounded-xl border border-line bg-surface p-5 shadow-[0_1px_2px_rgba(24,24,27,0.05)] ${className}`}
-    >
+    <section className={`avora-card rounded-[10px] border border-line bg-surface p-5 ${className}`}>
       {children}
     </section>
+  );
+}
+
+export type TabItem = {
+  id: string;
+  label: string;
+  /** Present on every item for link tabs (routes); absent for button tabs. */
+  to?: string;
+  /** A count shown beside the label, read aloud as "N to review". */
+  badge?: number;
+};
+
+const TAB_BASE =
+  "avora-press inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap border-b-2 px-1 text-sm transition";
+const tabTone = (on: boolean) =>
+  on
+    ? "border-ink-900 font-medium text-ink-900"
+    : "border-transparent text-ink-500 hover:text-ink-900";
+
+function TabBadge({ count }: { count: number }) {
+  return (
+    <span
+      title={`${count} to review`}
+      className="rounded-full bg-warn-100 px-1.5 text-xs font-semibold text-warn-700"
+    >
+      {count}
+      <span className="sr-only"> to review</span>
+    </span>
+  );
+}
+
+/**
+ * The page's section tabs. Items with `to` are links to routes (a nav landmark,
+ * `aria-current` on the open one); without it they are buttons in a tablist
+ * (`selected`/`onSelect`), where the arrow keys only move focus and Enter or
+ * Space opens the tab, because each panel loads over the network. The open tab
+ * is shown by weight and an underline as well as colour.
+ */
+export function Tabs({
+  label,
+  items,
+  selected,
+  onSelect,
+  idPrefix,
+  className = "",
+}: {
+  label: string;
+  items: TabItem[];
+  selected?: string;
+  onSelect?: (id: string) => void;
+  /** Ties each tab to its panel: `${idPrefix}-tab-${id}`, `${idPrefix}-panel-${id}`. */
+  idPrefix?: string;
+  className?: string;
+}) {
+  const refs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const bar = `flex gap-6 overflow-x-auto border-b border-line ${className}`;
+  if (items.every((t) => t.to)) {
+    return (
+      <nav aria-label={label} className={bar}>
+        {items.map((t) => (
+          <NavLink
+            key={t.id}
+            to={t.to as string}
+            className={({ isActive }) => `${TAB_BASE} -mb-px ${tabTone(isActive)}`}
+          >
+            {t.label}
+            {t.badge ? <TabBadge count={t.badge} /> : null}
+          </NavLink>
+        ))}
+      </nav>
+    );
+  }
+  function onKey(e: ReactKeyboardEvent<HTMLButtonElement>, i: number) {
+    const to = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: items.length - 1 }[e.key];
+    if (to === undefined) return;
+    e.preventDefault();
+    refs.current[items[(to + items.length) % items.length].id]?.focus();
+  }
+  return (
+    <div role="tablist" aria-label={label} className={bar}>
+      {items.map((t, i) => {
+        const on = selected === t.id;
+        return (
+          <button
+            key={t.id}
+            ref={(el) => {
+              refs.current[t.id] = el;
+            }}
+            type="button"
+            role="tab"
+            id={idPrefix ? `${idPrefix}-tab-${t.id}` : undefined}
+            aria-selected={on}
+            aria-controls={idPrefix && on ? `${idPrefix}-panel-${t.id}` : undefined}
+            tabIndex={on ? 0 : -1}
+            onClick={() => {
+              onSelect?.(t.id);
+              refs.current[t.id]?.focus();
+            }}
+            onKeyDown={(e) => onKey(e, i)}
+            className={`${TAB_BASE} -mb-px ${tabTone(on)}`}
+          >
+            {t.label}
+            {t.badge ? <TabBadge count={t.badge} /> : null}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** One figure with its label. No value renders a dash and says "No data yet":
+    a missing measurement is never shown as 0 (PROD-2). A real 0 still shows. */
+export function Kpi({
+  label,
+  value,
+  suffix,
+}: {
+  label: string;
+  value?: string | number | null;
+  suffix?: string;
+}) {
+  const missing = value === undefined || value === null || value === "";
+  return (
+    <div className="min-w-0 rounded-[10px] border border-line bg-surface px-4 py-3.5">
+      <p className="text-xs font-medium text-ink-500">{label}</p>
+      <p className="mt-0.5 text-xl font-semibold tabular-nums tracking-tight text-ink-900">
+        {missing ? (
+          <>
+            <span aria-hidden>–</span>
+            <span className="sr-only">No data yet</span>
+          </>
+        ) : (
+          value
+        )}
+        {!missing && suffix && (
+          <small className="ml-1 text-xs font-medium text-ink-500">{suffix}</small>
+        )}
+      </p>
+    </div>
+  );
+}
+
+const CHIP_TONES = {
+  neutral: "border-line bg-surface text-ink-700",
+  accent: "border-brand-100 bg-brand-100 text-brand-700",
+  ok: "border-transparent bg-ok-100 text-ok-700",
+  warn: "border-transparent bg-warn-100 text-warn-700",
+  danger: "border-transparent bg-risk-100 text-risk-600",
+} as const;
+
+export function Chip({
+  tone = "neutral",
+  children,
+}: {
+  tone?: keyof typeof CHIP_TONES;
+  children: ReactNode;
+}) {
+  return (
+    <span
+      className={`inline-flex h-[22px] items-center gap-1.5 whitespace-nowrap rounded-full border px-2 text-xs font-medium ${CHIP_TONES[tone]}`}
+    >
+      {children}
+    </span>
   );
 }
 
