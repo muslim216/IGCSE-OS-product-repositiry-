@@ -830,7 +830,7 @@ function QuestionCard({
 
   return (
     <div
-      className={`rounded-xl border bg-surface p-4 shadow-[0_1px_2px_rgba(44,26,14,0.06)] ${
+      className={`rounded-xl border bg-surface p-4 shadow-[0_1px_2px_rgba(24,24,27,0.05)] ${
         mark.remark_requested
           ? "border-brand-600"
           : mark.needs_review

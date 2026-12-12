@@ -2,97 +2,93 @@
 
 @theme {
   /* ---------------------------------------------------------------------
-     AVORA — warm parchment identity.
+     AVORA — ink and indigo.
 
-     A light, editorial theme: parchment canvas, espresso ink, a restrained
-     terracotta accent. Token *names* are semantic (canvas/surface/ink/brand/
-     line) and unchanged from the previous theme — only their values move — so
-     the retarget block below and every component keep working. Contrast is not
-     assumed: src/test/contrast.test.ts parses these hexes and recomputes every
-     WCAG ratio on each run, so a value that breaks UX-8/UX-9 fails the build.
+     A white, quiet theme: white page and cards, soft grey panels, near-black
+     ink and one accent, indigo. Token *names* are semantic (canvas/surface/
+     ink/brand/line) and unchanged from earlier themes — only their values
+     move — so the retarget block below and every component keep working.
+     Contrast is not assumed: src/test/contrast.test.ts parses these hexes and
+     recomputes every WCAG ratio on each run, so a value that breaks UX-8/UX-9
+     fails the build.
      --------------------------------------------------------------------- */
 
-  /* Ground & elevated surfaces — warm paper, subtly stepped */
-  --color-canvas: #faf7f2; /* Parchment — body, canvas */
-  --color-surface: #fdf9f4; /* Cream — cards, panels, modals (paper on paper) */
-  --color-surface-muted: #f0ebe1; /* Linen — raised rows, hovers, skeletons */
-  --color-surface-pressed: #e8e0d3; /* a flat control held down — one step past linen */
+  /* Ground & elevated surfaces — white, with grey only where a panel needs to
+     sit back (sidebar, sunk rows, hovers). */
+  --color-canvas: #ffffff; /* page */
+  --color-surface: #ffffff; /* cards, panels, modals */
+  --color-surface-muted: #f6f6f7; /* sidebar, soft panels, skeletons */
+  --color-surface-pressed: #e9e9ec; /* a flat control held down */
 
-  /* Text on parchment, strongest first — the espresso family */
-  --color-ink-900: #2c1a0e; /* Espresso — headings, primary text */
-  --color-ink-700: #4a3527; /* Bark — body copy */
-  /* Driftwood — labels, captions, nav, and every piece of muted copy. Measures
-     5.31 / 5.41 / 4.77 against canvas, surface and surface-muted, so it clears
-     4.5:1 everywhere. The identity's lighter "driftwood" (~#A89078) is a paper
-     tint that measures ~2.8 and cannot legibly carry text, so muted text uses
-     this darker member of the same family instead.
+  /* Text, strongest first */
+  --color-ink-900: #18181b; /* headings, primary text */
+  --color-ink-700: #3f4148; /* body copy */
+  /* Labels, captions, nav, and every piece of muted copy. Measures about 6.5 / 6.5 /
+     6.0 / 5.6 against canvas, surface and surface-muted, so it clears 4.5:1
+     everywhere (the test holds the exact figures).
 
      There was once a fourth step here, --color-ink-400, and it is gone
-     deliberately: on any warm-paper palette the darkest value clearing 4.5:1
-     against surface-muted is ink-500 itself, so a fourth muted step can only
-     exist by being illegible. The token is removed rather than left as a trap
-     for the next person who reaches for it. */
-  --color-ink-500: #786351;
+     deliberately: the darkest grey that is lighter than ink-500 and still
+     clears 4.5:1 on surface-muted is ink-500 itself, so a fourth muted step can
+     only exist by being illegible. The token is removed rather than left as a
+     trap for the next person who reaches for it. */
+  --color-ink-500: #5b5e66;
 
-  /* Terracotta — the brand accent, and the product's only accent.
-     brand-600 is deepened from the identity's display terracotta (#B86040) so
-     that filled-button labels and accent text clear 4.5:1 on parchment; the
-     pure #B86040 is a mid-tone that cannot carry AA text in either direction,
-     so it is reserved for large decorative brand expression (the mark, the
-     display wordmark) where WCAG sets no ratio. */
-  --color-brand-700: #96452a; /* deep terracotta — hover/pressed, strong borders */
-  --color-brand-600: #a85033; /* terracotta — primary fill and accent text */
-  --color-brand-500: #d4956a; /* sienna — soft accent, hover-lighten, decoration */
-  --color-brand-100: rgba(184, 96, 64, 0.14);
-  --color-brand-50: rgba(184, 96, 64, 0.07);
+  /* Indigo — the brand accent, and the product's only accent. brand-600 is the
+     primary fill, link colour and focus ring; it clears 4.5:1 as text on white
+     and carries white button labels. */
+  --color-brand-700: #3e37a6; /* hover/pressed, strong borders */
+  --color-brand-600: #4f46c8; /* primary fill and accent text */
+  --color-brand-500: #7a73d9; /* soft accent, hover-lighten, decoration */
+  --color-brand-100: #eeedfb; /* selected nav, chips, selection */
+  --color-brand-50: #f7f7fc; /* the faintest wash */
 
   /* Gold aliases (kept so existing class names stay valid — folded into the
-     terracotta ramp; not a separate colour). */
-  --color-gold-600: #a85033;
-  --color-gold-500: #d4956a;
-  --color-gold-100: rgba(184, 96, 64, 0.14);
+     indigo ramp; not a separate colour). */
+  --color-gold-600: #4f46c8;
+  --color-gold-500: #7a73d9;
+  --color-gold-100: #eeedfb;
 
-  /* Status colours — functional, state only, never decoration. Each hue is
-     held clearly apart from the terracotta accent (terracotta ~15°) so the
-     brand colour never reads as a warning: green 146°, amber 36°, red 3°. The
-     -700/-600 foregrounds are dark enough to clear 4.5:1 not just on the raw
-     surfaces but over their own -100 tint composited on those surfaces — a
-     status badge renders `text-*-700` on `bg-*-100`, so the tint is the real
-     background, and contrast.test.ts checks that composite. */
-  --color-ok-700: #22593a;
-  --color-ok-100: rgba(42, 107, 70, 0.14);
-  --color-warn-700: #744c0e;
-  --color-warn-100: rgba(138, 90, 22, 0.14);
-  --color-risk-600: #992d27;
-  --color-risk-100: rgba(176, 52, 46, 0.14);
+  /* Status colours — functional, state only, never decoration. Green, amber and
+     red sit clearly apart from the indigo accent so the brand colour never
+     reads as a state. The -700/-600 foregrounds are dark enough to clear 4.5:1
+     not just on the raw surfaces but over their own -100 tint composited on
+     those surfaces — a status badge renders `text-*-700` on `bg-*-100`, so the
+     tint is the real background, and contrast.test.ts checks that composite. */
+  --color-ok-700: #16794a;
+  --color-ok-100: rgba(22, 121, 74, 0.08);
+  --color-warn-700: #9a5500;
+  --color-warn-100: rgba(194, 120, 3, 0.12);
+  --color-risk-600: #b42318;
+  --color-risk-100: rgba(192, 54, 44, 0.12);
 
   /* Remark requests — a student asking their tutor to look at a mark again.
      Its own family rather than a reuse of warn, because a remark is a request,
      not a caution: it appears beside the amber "needs review" border in the
-     same card, and the two must not read as the same state. Purple (261°) also
-     keeps it clear of the terracotta accent. */
-  --color-remark-600: #5c438c;
-  --color-remark-100: rgba(107, 78, 155, 0.14);
+     same card, and the two must not read as the same state. Teal (~192°) keeps
+     it clear of indigo (~245°) and of the green, amber and red states. */
+  --color-remark-600: #0c6a85;
+  --color-remark-100: rgba(14, 116, 144, 0.08);
 
   /* Hairlines. These two are decorative — dividers, card edges, table rules —
-     where WCAG sets no ratio, and they are deliberately quiet warm neutrals. */
-  --color-line: #e2d9cc; /* warm-stone */
-  --color-line-strong: #cbbca8;
+     where WCAG sets no ratio, and they are deliberately quiet neutrals. */
+  --color-line: #e7e7ea;
+  --color-line-strong: #d6d6db;
   /* The boundary of an interactive control, which WCAG 1.4.11 requires to
-     reach 3:1. Measured 3.86 / 3.94 / 3.47 against canvas, surface and
-     surface-muted. A field whose edge is invisible is a field a low-vision
-     user cannot find. */
-  --color-line-control: #8c7a66;
+     reach 3:1. The lightest neutral grey that still passes against canvas,
+     surface and surface-muted. A field whose edge is invisible is a field a
+     low-vision user cannot find. */
+  --color-line-control: #8a8c94;
 
-  /* Typography. Self-hosted webfonts (imported in main.tsx and bundled by Vite
-     as same-origin assets, so the CSP's font-src 'self' is satisfied). Lora is
-     the editorial display voice; Inter is the functional UI voice. Each keeps a
-     system fallback stack in case a font asset fails to load. */
+  /* Typography. One self-hosted family, Inter, for everything including
+     headings (imported in main.tsx and bundled by Vite as a same-origin asset,
+     so the CSP's font-src 'self' is satisfied). --font-display stays as a
+     token so every existing `font-display` heading switches without being
+     edited. System fallback stack in case the font asset fails to load. */
   --font-sans:
     "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", roboto, helvetica, arial,
     sans-serif;
-  --font-display:
-    "Lora Variable", "Iowan Old Style", "Palatino Linotype", palatino, georgia, ui-serif, serif;
+  --font-display: var(--font-sans);
 
   /* What every `transition-colors` / `transition` utility in the app runs at.
      Set here so the ~40 existing uses pick up the Crisp colour timing without
@@ -123,8 +119,8 @@
      overshoot, a softer arrival. Reduced-motion users are unaffected. */
   --lift: -1px;
   --card-lift: -2px;
-  --btn-shadow-hover: 0 5px 12px -4px rgba(44, 26, 14, 0.3);
-  --card-shadow-hover: 0 10px 20px -12px rgba(44, 26, 14, 0.24);
+  --btn-shadow-hover: 0 5px 12px -4px rgba(24, 24, 27, 0.18);
+  --card-shadow-hover: 0 10px 20px -12px rgba(24, 24, 27, 0.14);
   --nudge: 3px;
 
   /* Press: sink fast, settle back with a small spring. */
@@ -151,7 +147,7 @@
 }
 
 /* ---------------------------------------------------------------------
-   AVORA parchment theme.
+   AVORA ink-and-indigo theme.
 
    Rather than hand-editing every page's Tailwind classes, the handful of
    colour utilities the app actually uses (white cards, slate text/borders,
@@ -185,7 +181,7 @@ body {
 /* Visible keyboard focus for every interactive element (UX-10). This is an
    outline, not a border colour, so it sidesteps the retarget cascade entirely
    (the unlayered `.border` rule would otherwise outrank a layered
-   `focus:border-*` utility and swallow it). Terracotta clears 3:1 on parchment;
+   `focus:border-*` utility and swallow it). Indigo clears 3:1 on white;
    `:focus-visible` keeps it keyboard-only, and being unlayered it wins even
    where a component set `focus:outline-none` expecting to supply its own. */
 :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
@@ -205,7 +201,7 @@ body {
   border-radius: 999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #b8a68f;
+  background: #b9bac1;
 }
 
 /* Neutral surfaces */
@@ -221,27 +217,27 @@ body {
 }
 .hover\:bg-slate-50:hover,
 .hover\:bg-slate-100:hover {
-  background-color: #eae1d4;
+  background-color: #f0f0f2;
 }
 .bg-slate-100 {
-  background-color: #eae1d4;
+  background-color: #f0f0f2;
 }
 .bg-slate-200 {
-  background-color: #e2d7c6;
+  background-color: #e9e9ec;
 }
 .hover\:bg-slate-200:hover {
-  background-color: #e2d7c6;
+  background-color: #e9e9ec;
 }
 .hover\:bg-slate-300:hover {
-  background-color: #d8ccb8;
+  background-color: #dcdce0;
 }
 
 /* Dark surfaces. A handful of secondary buttons render as bg-slate-700 with
-   text-white — a dark chip on the old navy theme. On parchment that white text
-   would vanish, so these map to a dark fill with cream text. They use bark
-   (ink-700), not espresso (ink-900), deliberately: a near-black secondary
-   button would out-shout the terracotta primary beside it, so the recessive
-   secondary stays a step lighter than the darkest ink and deepens to espresso
+   text-white — a dark chip on the old navy theme. On a white page that white text
+   would vanish, so these map to a dark fill with white text. They use body
+   ink (ink-700), not ink-900, deliberately: a near-black secondary
+   button would out-shout the indigo primary beside it, so the recessive
+   secondary stays a step lighter than the darkest ink and deepens to ink-900
    only on hover — giving the 700→900 step the accent ramp also has. */
 .bg-slate-700 {
   background-color: var(--color-ink-700);
@@ -251,7 +247,7 @@ body {
   background-color: var(--color-ink-900);
 }
 
-/* Form controls on parchment. Legacy inputs that don't carry .bg-white still
+/* Form controls on white. Legacy inputs that don't carry .bg-white still
    need a defined field, or they inherit the page and lose their edge. */
 input,
 select,
@@ -313,7 +309,7 @@ textarea::placeholder {
    is ink-500 written out, because an image in a data URI is its own document
    and cannot read var(--color-ink-500); change the two together. */
 .avora-select {
-  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2020%2020%22%20fill%3D%22%23786351%22%3E%3Cpath%20d%3D%22M5.3%207.3a1%201%200%200%201%201.4%200L10%2010.6l3.3-3.3a1%201%200%201%201%201.4%201.4l-4%204a1%201%200%200%201-1.4%200l-4-4a1%201%200%200%201%200-1.4z%22%2F%3E%3C%2Fsvg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2020%2020%22%20fill%3D%22%235b5e66%22%3E%3Cpath%20d%3D%22M5.3%207.3a1%201%200%200%201%201.4%200L10%2010.6l3.3-3.3a1%201%200%201%201%201.4%201.4l-4%204a1%201%200%200%201-1.4%200l-4-4a1%201%200%200%201%200-1.4z%22%2F%3E%3C%2Fsvg%3E");
   background-position: right 0.6rem center;
   background-repeat: no-repeat;
   background-size: 1.1rem;
@@ -345,7 +341,7 @@ textarea::placeholder {
   color: var(--color-ink-500);
 }
 
-/* Primary accent: terracotta. Filled terracotta carries parchment text — the
+/* Primary accent: indigo. Filled indigo carries white text — the
    unlayered `color` here beats a co-located .text-white on the same button. */
 .bg-blue-600,
 .bg-blue-500,
@@ -382,7 +378,7 @@ textarea::placeholder {
 }
 
 /* Status colours resolve to the ok/warn/risk tokens, kept a separate system
-   from the terracotta brand ramp above: a state must never be mistaken for
+   from the indigo brand ramp above: a state must never be mistaken for
    decoration, so green/amber/red stay hue-distinct from the accent and carry
    their meaning on their own. */
 .bg-green-100,
@@ -418,10 +414,10 @@ textarea::placeholder {
   color: var(--color-canvas);
 }
 .hover\:bg-red-700:hover {
-  background-color: #97281f;
+  background-color: #8f1d14;
 }
 .border-red-200 {
-  border-color: rgba(176, 52, 46, 0.35);
+  border-color: rgba(180, 35, 24, 0.35);
 }
 .bg-amber-100,
 .bg-amber-50 {
@@ -434,13 +430,13 @@ textarea::placeholder {
 }
 .border-amber-200,
 .border-amber-300 {
-  border-color: rgba(138, 90, 22, 0.35);
+  border-color: rgba(154, 85, 0, 0.35);
 }
 .bg-amber-500 {
   background-color: var(--color-warn-700);
 }
 
-/* Remark requests get their own purple family rather than reusing warn: a
+/* Remark requests get their own teal family rather than reusing warn: a
    remark is a student's request to re-check a mark, not a caution, and it can
    sit beside the amber "needs review" border in the same card — the two must
    not read as the same state. Purple had no token before and rendered a raw
@@ -456,7 +452,7 @@ textarea::placeholder {
 }
 .border-purple-200,
 .border-purple-300 {
-  border-color: rgba(107, 78, 155, 0.35);
+  border-color: rgba(14, 116, 144, 0.35);
 }
 
 /* Orange folds into warn rather than becoming a second caution family. Its one
@@ -471,19 +467,20 @@ textarea::placeholder {
   color: var(--color-warn-700);
 }
 
-/* Cards: depth comes from the surface lift and a whisper of warm shadow, not a
+/* Cards: depth comes from the surface lift and a whisper of neutral shadow, not a
    glow. The identity is intentionally flat and editorial (no heavy elevation). */
 .rounded-lg.border.bg-white {
-  box-shadow: 0 1px 2px rgba(44, 26, 14, 0.06);
+  box-shadow: 0 1px 2px rgba(24, 24, 27, 0.05);
 }
 
-/* Editorial display type for the top of the hierarchy; h3 and below stay sans
-   so dense UI keeps its clarity. */
+/* Headings are Inter too (--font-display resolves to it): semibold, slightly
+   tightened at the top of the hierarchy. */
 h1,
 h2 {
   font-family: var(--font-display);
+  font-weight: 600;
   color: var(--color-ink-900);
-  letter-spacing: -0.01em;
+  letter-spacing: -0.02em;
 }
 h3 {
   color: var(--color-ink-900);
@@ -521,20 +518,19 @@ h3 {
   color: var(--color-ink-500);
 }
 
-/* Dark espresso interlude — a contrast-rhythm device, not a theme. Carries the
-   subtle dot-grid from the identity. Text on espresso must be cream/parchment/
-   sienna/warm-stone (all clear AA); muted copy here uses warm-stone, not
-   driftwood, which does not clear AA on espresso. */
+/* Dark ink interlude — a contrast-rhythm device, not a theme. Carries the
+   subtle dot-grid from the identity. Text on the ink band must be white or the
+   lighter surface greys (all clear AA). */
 .avora-espresso {
   background-color: var(--color-ink-900);
-  background-image: radial-gradient(rgba(253, 249, 244, 0.05) 1px, transparent 1px);
+  background-image: radial-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1px);
   background-size: 24px 24px;
   color: var(--color-surface);
 }
-/* On espresso, headings must flip to cream. The global `h1, h2 { color:
+/* On the ink band, headings must flip to white. The global `h1, h2 { color:
    ink-900 }` rule is unlayered and so beats a utility text-colour class, which
-   would leave a heading espresso-on-espresso and invisible; this descendant
-   rule is more specific and unlayered too, so any heading inside an espresso
+   would leave a heading ink-on-ink and invisible; this descendant
+   rule is more specific and unlayered too, so any heading inside an ink
    section is legible without per-site overrides. */
 .avora-espresso h1,
 .avora-espresso h2,
@@ -628,7 +624,7 @@ h3 {
 
 /* List rows. Two signatures, both written out by pages: an item of a
    `divide-y` list, and an item carrying its own top hairline. A row warms to
-   linen under the pointer. Rows of a flat list have no side padding, so the
+   the muted surface under the pointer. Rows of a flat list have no side padding, so the
    fill would stop hard against the text; there it bleeds 12px either side as
    a shadow, which costs no layout. A list that is itself a card, or is pulled
    out to a card's edges with a negative margin, already has the padding — and
@@ -667,7 +663,7 @@ h3 {
 }
 
 /* Text fields. The focus indicator here is the component's own (UX-10 allows
-   one): the 1px edge plus a 1px ring make the same 2px terracotta line the
+   one): the 1px edge plus a 1px ring make the same 2px indigo line the
    global outline draws, with a soft halo outside it, and unlike an outline it
    can ease in. The outline is kept but transparent — forced-colours mode drops
    box-shadow and paints a transparent outline in the system colour, so the
@@ -686,7 +682,7 @@ h3 {
 }
 
 /* Loading placeholders shimmer rather than pulse: a pulse reads as the page
-   breathing, a shimmer as work passing through. Still linen underneath, so
+   breathing, a shimmer as work passing through. Still the muted surface underneath, so
    with the animation off it is the same flat block as before. */
 .avora-skeleton {
   background-color: var(--color-surface-muted);
@@ -963,7 +959,7 @@ details > summary {
     background-image: linear-gradient(
       90deg,
       var(--color-surface-muted) 30%,
-      #f8f3eb 50%,
+      #fafafb 50%,
       var(--color-surface-muted) 70%
     );
     background-size: 300% 100%;
