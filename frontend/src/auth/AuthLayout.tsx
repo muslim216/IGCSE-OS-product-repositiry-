@@ -6,7 +6,7 @@ import { useDocumentTitle } from "../components/page";
 
 /**
  * The frame for every sign-in and sign-up screen. On wide screens a quiet
- * espresso panel beside the form says what avora stands for; on a phone the
+ * dark ink panel beside the form says what avora stands for; on a phone the
  * form is the whole page. One layout, so signing in, creating an account and
  * accepting an invite all feel like the same product.
  */

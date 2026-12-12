@@ -160,8 +160,35 @@ describe("every palette family the app uses is retargeted", () => {
   });
 });
 
+describe("indigo, and text on filled controls", () => {
+  test.each([
+    ["brand-600", "brand-100"],
+    ["brand-600", "brand-50"],
+    ["brand-600", "surface-muted"],
+    ["brand-700", "brand-100"],
+    ["ink-500", "surface-pressed"],
+    // The active tab's review badge is opaque surface, not its translucent tint.
+    ["warn-700", "surface"],
+  ])("%s on %s", (fg, bg) => {
+    expect(ratio(token(fg), token(bg))).toBeGreaterThanOrEqual(4.5);
+  });
+
+  test.each(["brand-600", "brand-700", "risk-600", "ok-700", "warn-700"])(
+    "white text on a %s fill",
+    (fill) => {
+      expect(ratio("#ffffff", token(fill))).toBeGreaterThanOrEqual(4.5);
+    },
+  );
+});
+
 describe("filled controls", () => {
   test("canvas text on the brand fill stays readable", () => {
     expect(ratio(token("brand-600"), token("canvas"))).toBeGreaterThanOrEqual(4.5);
+  });
+});
+
+describe("heading defaults", () => {
+  test("the h1/h2 weight default is in @layer base, so utilities can override it", () => {
+    expect(css).toMatch(/@layer base\s*\{\s*h1,\s*h2\s*\{[^}]*font-weight:\s*600/);
   });
 });

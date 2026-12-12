@@ -57,7 +57,7 @@ export function SectionCard({
 }) {
   return (
     <section
-      className={`avora-card rounded-xl border border-line bg-surface p-5 shadow-[0_1px_2px_rgba(44,26,14,0.06)] ${className}`}
+      className={`avora-card rounded-xl border border-line bg-surface p-5 shadow-[0_1px_2px_rgba(24,24,27,0.05)] ${className}`}
     >
       {children}
     </section>

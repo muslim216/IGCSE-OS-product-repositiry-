@@ -31,16 +31,24 @@ function Tab({ to, label, badge }: { to: string; label: string; badge?: number }
         }`
       }
     >
-      {label}
-      {badge ? (
-        <span
-          title={`${badge} to review`}
-          className="rounded-full bg-warn-100 px-1.5 text-xs font-semibold text-warn-700"
-        >
-          {badge}
-          <span className="sr-only"> to review</span>
-        </span>
-      ) : null}
+      {({ isActive }) => (
+        <>
+          {label}
+          {badge ? (
+            // The tint is translucent, so on the solid indigo slider of the
+            // active tab it would sit on indigo; the active badge is opaque.
+            <span
+              title={`${badge} to review`}
+              className={`rounded-full px-1.5 text-xs font-semibold text-warn-700 ${
+                isActive ? "bg-surface" : "bg-warn-100"
+              }`}
+            >
+              {badge}
+              <span className="sr-only"> to review</span>
+            </span>
+          ) : null}
+        </>
+      )}
     </NavLink>
   );
 }
