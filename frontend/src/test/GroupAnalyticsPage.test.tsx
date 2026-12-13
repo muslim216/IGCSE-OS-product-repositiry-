@@ -200,3 +200,22 @@ test("the page links to the class report and to readiness across classes", async
     "/tutor/readiness",
   );
 });
+
+test("the report links are there while the page loads and when it fails", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(() => new Promise<Response>(() => {})),
+  );
+  const loading = renderPage();
+  expect(screen.getByRole("link", { name: "Class report" })).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Readiness across classes" })).toBeInTheDocument();
+  loading.unmount();
+
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => new Response("{}", { status: 500 })),
+  );
+  renderPage();
+  expect(await screen.findByText("Class analytics didn't load")).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Class report" })).toBeInTheDocument();
+});

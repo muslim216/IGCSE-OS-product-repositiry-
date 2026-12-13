@@ -124,6 +124,9 @@ export function Tabs({
   className?: string;
 }) {
   const refs = useRef<Record<string, HTMLButtonElement | null>>({});
+  // No negative margin on the tabs: inside an overflow container it made the bar
+  // scroll by 1px and clipped the underline. Each tab's own 2px underline sits
+  // directly on the bar's rule instead.
   const bar = `flex gap-6 overflow-x-auto border-b border-line ${className}`;
   if (items.every((t) => t.to)) {
     return (
@@ -132,7 +135,7 @@ export function Tabs({
           <NavLink
             key={t.id}
             to={t.to as string}
-            className={({ isActive }) => `${TAB_BASE} -mb-px ${tabTone(isActive)}`}
+            className={({ isActive }) => `${TAB_BASE} ${tabTone(isActive)}`}
           >
             {t.label}
             {t.badge ? <TabBadge count={t.badge} /> : null}
@@ -168,7 +171,7 @@ export function Tabs({
               refs.current[t.id]?.focus();
             }}
             onKeyDown={(e) => onKey(e, i)}
-            className={`${TAB_BASE} -mb-px ${tabTone(on)}`}
+            className={`${TAB_BASE} ${tabTone(on)}`}
           >
             {t.label}
             {t.badge ? <TabBadge count={t.badge} /> : null}

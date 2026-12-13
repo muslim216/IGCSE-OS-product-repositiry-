@@ -45,14 +45,37 @@ export default function GroupAnalyticsPage() {
     .filter((l) => l.score !== null)
     .sort((x, y) => (x.score as number) - (y.score as number));
 
-  if (analytics.isLoading) return <SectionSkeleton rows={5} label="Loading analytics" />;
+  // The only way in from a group to the class report and to readiness across
+  // classes, now that neither has a menu entry. Always shown, so a slow or failed
+  // load does not take the way in with it.
+  const reportLinks = (
+    <nav aria-label="Reports" className="flex flex-wrap gap-2">
+      <Link to={`/tutor/reports/${id}`} className={buttonClasses("secondary", "sm")}>
+        Class report
+      </Link>
+      <Link to="/tutor/readiness" className={buttonClasses("secondary", "sm")}>
+        Readiness across classes
+      </Link>
+    </nav>
+  );
+  if (analytics.isLoading) {
+    return (
+      <div className="space-y-6">
+        {reportLinks}
+        <SectionSkeleton rows={5} label="Loading analytics" />
+      </div>
+    );
+  }
   if (analytics.isError || !analytics.data) {
     return (
-      <ErrorState
-        title="Class analytics didn't load"
-        error={analytics.error}
-        onRetry={() => analytics.refetch()}
-      />
+      <div className="space-y-6">
+        {reportLinks}
+        <ErrorState
+          title="Class analytics didn't load"
+          error={analytics.error}
+          onRetry={() => analytics.refetch()}
+        />
+      </div>
     );
   }
   const a = analytics.data;
@@ -64,16 +87,7 @@ export default function GroupAnalyticsPage() {
   // Rendered as a tab inside GroupLayout, which already shows the class header.
   return (
     <div className="space-y-6">
-      {/* The only way in from a group to the class report and to readiness across
-          classes, now that neither has a menu entry. */}
-      <nav aria-label="Reports" className="flex flex-wrap gap-2">
-        <Link to={`/tutor/reports/${id}`} className={buttonClasses("secondary", "sm")}>
-          Class report
-        </Link>
-        <Link to="/tutor/readiness" className={buttonClasses("secondary", "sm")}>
-          Readiness across classes
-        </Link>
-      </nav>
+      {reportLinks}
       <SectionCard>
         <CardTitle
           title="How often you agreed with the AI"

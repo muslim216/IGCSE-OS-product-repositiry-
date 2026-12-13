@@ -63,3 +63,14 @@ test("button tabs expose tab semantics and move focus with the arrow keys", () =
   fireEvent.click(b);
   expect(onSelect).toHaveBeenCalledWith("b");
 });
+
+test("tabs never use a negative margin, which clipped the underline in the scrolling bar", () => {
+  render(
+    <MemoryRouter>
+      <Tabs label="S" items={[{ id: "a", label: "A", to: "/a" }]} />
+      <Tabs label="B" selected="a" items={[{ id: "a", label: "A" }]} />
+    </MemoryRouter>,
+  );
+  for (const el of [screen.getByRole("link"), screen.getByRole("tab")])
+    expect(el.className).not.toContain("-mb-px");
+});

@@ -66,7 +66,7 @@ export function GroupLinks({
   }
   if (groups.isError) {
     return (
-      <div className={`py-1 text-sm text-ink-700 ${pad}`}>
+      <div role="alert" className={`py-1 text-sm text-ink-700 ${pad}`}>
         <p>Couldn't load your groups</p>
         <button
           type="button"
