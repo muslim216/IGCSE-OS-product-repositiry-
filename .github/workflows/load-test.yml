@@ -4,11 +4,13 @@
 # changes the load test itself, so a broken script is caught. Nothing here touches the
 # live app. It builds a fresh copy on GitHub's machine (Postgres 16, the real
 # migrations, the demo data plus 45 pretend students), starts the API pinned to
-# one CPU core so it is closer to the single small Render instance, and runs
-# backend/scripts/load_test.py against it. The result table is on the run's
+# one CPU core and runs backend/scripts/load_test.py on the other, so the two
+# do not compete. The result table is on the run's
 # summary page and kept as a download for 30 days.
 #
-# What it cannot tell us, said plainly: no AI runs (there is no key, so marking
+# What it cannot tell us, said plainly: the numbers are optimistic. One full
+# core is about twice what Render's starter plan gives (0.5 CPU), and the data
+# is small (one class, a few weeks of demo work). No AI runs (there is no key, so marking
 # jobs stop at "AI is not configured" and cost nothing), the database sits on
 # the same machine rather than across Render's network, and the photo goes to
 # local disk, not Render's disk.
@@ -103,14 +105,20 @@ jobs:
           MINUTES: ${{ inputs.minutes || '3' }}
         run: |
           set -euo pipefail
-          python scripts/load_test.py http://localhost:8000 \
+          taskset -c 1 python scripts/load_test.py http://localhost:8000 \
             --users "$USERS" --minutes "$MINUTES" --out /tmp/load-report.md
-          cat /tmp/load-report.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Publish the report
+        if: always()
+        run: |
+          cat /tmp/load-report.md >> "$GITHUB_STEP_SUMMARY" 2>/dev/null \
+            || echo "The load test did not finish; see its step log." >> "$GITHUB_STEP_SUMMARY"
           {
             echo ""
             echo "**Server-side errors in the API log** (marking stops at a missing AI key by design):"
             echo '```'
-            grep -E "unhandled error| ERROR " /tmp/api.log | grep -v "AI is not configured" | cut -c1-200 | sort | uniq -c | head -20 || echo "none"
+            found="$(grep -E "unhandled error| ERROR " /tmp/api.log | grep -v "AI is not configured" | cut -c1-200 | sort | uniq -c | head -20 || true)"
+            echo "${found:-none}"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 

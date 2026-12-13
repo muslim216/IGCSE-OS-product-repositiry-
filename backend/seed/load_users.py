@@ -16,6 +16,7 @@ import sys
 from datetime import datetime, timezone
 
 from sqlalchemy import select
+from sqlalchemy.engine import make_url
 
 from app.config import get_settings
 from app.db import async_session
@@ -31,16 +32,21 @@ from app.models import (
 )
 from app.security import hash_password
 from app.services.work import create_work
+from seed.demo import PASSWORD
 
-PASSWORD = "demo1234"
 DEFAULT_STUDENTS = 45
 
 
 def _refuse_production() -> None:
-    # The live API runs on Render with RENDER set; a load-test seed there would
-    # put pretend students into a real tutor's class.
-    if get_settings().render:
+    # A load-test seed against the live database would put pretend students
+    # into a real tutor's class. The live API runs on Render with RENDER set,
+    # and its database is never on this machine; refuse either way.
+    settings = get_settings()
+    if settings.render:
         sys.exit("refusing to add load-test students on a Render deployment")
+    url = make_url(settings.database_url)
+    if url.get_backend_name() != "sqlite" and url.host not in ("localhost", "127.0.0.1"):
+        sys.exit(f"refusing: the database at {url.host} is not on this machine")
 
 
 async def main(count: int) -> None:
@@ -50,7 +56,10 @@ async def main(count: int) -> None:
         if tutor is None:
             sys.exit("run `python -m seed.demo` first")
         group = await session.scalar(
-            select(Group).where(Group.tutor_id == tutor.id).order_by(Group.id).limit(1)
+            select(Group)
+            .where(Group.tutor_id == tutor.id, Group.deleted_at.is_(None))
+            .order_by(Group.id)
+            .limit(1)
         )
         if group is None:
             sys.exit("the demo tutor has no class")
