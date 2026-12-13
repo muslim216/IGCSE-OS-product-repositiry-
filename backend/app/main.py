@@ -12,7 +12,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 
 from app import config as app_config
-from app import log_context
+from app import error_counter, log_context
 from app.api import (
     ai_usage,
     analytics,
@@ -317,6 +317,10 @@ def _age_seconds(value: datetime | None) -> float | None:
     return (datetime.now(timezone.utc) - value).total_seconds()
 
 
+#: The health endpoints, which `_request_context` leaves out of the error count.
+HEALTH_PATH_PREFIX = "/api/v1/health"
+
+
 async def _request_context(request, call_next):
     """Tag every log line of a request with its id, and return the id, so a
     problem someone reports can be found in the log (OPS-06). Always made
@@ -335,9 +339,23 @@ async def _request_context(request, call_next):
         response = await call_next(request)
     except Exception:
         log.exception("unhandled error in %s %s", request.method, request.url.path)
+        if not request.url.path.startswith(HEALTH_PATH_PREFIX):
+            error_counter.record_server_error()
         raise
     finally:
         log_context.reset(token)
+    # Counted for the uptime monitor (T-071). 503 is left out: the app answers
+    # it on purpose for a feature that is not set up (Classroom without keys,
+    # for one), and an alert for that would teach everyone to ignore alerts.
+    # The one 503 that does mean users were turned away, a full connection
+    # pool, is counted in `_busy`. The health checks are left out too, or the
+    # report about errors would feed itself.
+    if (
+        response.status_code >= 500
+        and response.status_code != status.HTTP_503_SERVICE_UNAVAILABLE
+        and not request.url.path.startswith(HEALTH_PATH_PREFIX)
+    ):
+        error_counter.record_server_error()
     response.headers["X-Request-ID"] = rid
     return response
 
@@ -352,6 +370,8 @@ def _busy(request: Request, exc: Exception) -> JSONResponse:
     again and the logs show load, not a bug (`CAP-16`)."""
     # The pool's counts, so a leak (full while traffic is light) can be told
     # from load; the request id is already on the line.
+    # Counted, unlike other 503s: someone was turned away (T-071).
+    error_counter.record_server_error()
     log.warning(
         "turned away %s %s: no database connection free (pool %s): %s",
         request.method,
@@ -535,6 +555,12 @@ def create_app() -> FastAPI:
             "ai": ai,
             "ai_pricing": ai_pricing,
             "auth": auth,
+            # Reported, not judged: one broken page is not an outage, and a 503
+            # here would hide it behind "the app is down". The monitor alerts on
+            # it separately (T-071). A count only, so nothing personal leaves.
+            "errors": {
+                "server_errors_last_15_min": error_counter.server_errors_recently(),
+            },
         }
 
     for router in (
