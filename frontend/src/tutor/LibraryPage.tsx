@@ -12,6 +12,7 @@ import {
 } from "../api/resources";
 import { listChapters } from "../api/syllabus";
 import { AuthFileLink } from "../components/AuthFile";
+import { buttonClasses } from "../components/controls";
 import { ErrorState, PageHeader, SectionSkeleton } from "../components/page";
 import { EmptyState, SectionCard, SectionHeader } from "../components/ui";
 
@@ -343,6 +344,17 @@ export default function LibraryPage() {
         title="Library"
         description="Your teaching material in one place: the classifieds homework is built from, and the files and recordings you have shared with classes."
       />
+      <nav aria-label="More material" className="-mt-4 mb-6 flex flex-wrap gap-2">
+        {[
+          ["Past papers", "/tutor/past-papers"],
+          ["Booklets", "/tutor/booklets"],
+          ["Mocks", "/tutor/mocks"],
+        ].map(([label, to]) => (
+          <Link key={to} to={to} className={buttonClasses("secondary", "sm")}>
+            {label}
+          </Link>
+        ))}
+      </nav>
       <p className="mb-6 text-sm text-ink-500">
         Looking for syllabuses? They now live in{" "}
         <Link to="/tutor/subject-setup#syllabus" className={linkClass}>

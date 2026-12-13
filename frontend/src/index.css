@@ -697,19 +697,6 @@ h3 {
   background-color: var(--color-surface-muted);
 }
 
-/* The class tabs' sliding fill (GroupLayout). Sized and placed from the active
-   tab's measured box; `data-ready` holds the transition back until it has been
-   placed once, so it does not fly in from the corner on first paint. */
-.avora-tab-indicator {
-  position: absolute;
-  left: 0;
-  top: 0;
-  z-index: 0;
-  border-radius: 999px;
-  background-color: var(--color-brand-600);
-  pointer-events: none;
-}
-
 /* A panel that folds open and shut (Reveal in components/ui.tsx). The row
    track does the height; the middle element only exists to be clipped. */
 .avora-reveal {
@@ -955,13 +942,6 @@ details > summary {
     details[open]::details-content {
       height: auto;
     }
-  }
-
-  .avora-tab-indicator[data-ready] {
-    transition:
-      transform var(--dur-move) var(--ease-move),
-      width var(--dur-move) var(--ease-move),
-      height var(--dur-move) var(--ease-std);
   }
 
   .avora-skeleton {
