@@ -15,6 +15,14 @@ OVERRIDE="${OVERRIDE:-}"
 
 now="$(date -u '+%d %b %H:%M UTC')"
 
+# Opens an issue with its label, or without it if that fails (the label may
+# not exist if creating it failed): a lost alert is worse than an unlabelled one.
+raise_issue() {
+  local label="$1" title="$2" body="$3"
+  gh issue create --label "$label" --title "$title" --body "$body" >/dev/null \
+    || gh issue create --title "$title" --body "$body" >/dev/null
+}
+
 open_issue() {
   local label="$1"
   # A failed lookup reads as "none open": a duplicate alert beats a lost one.
@@ -44,13 +52,13 @@ else
       title="Avora is up but not working properly"
       what="The app answers, but its readiness check says part of it is failing."
     fi
-    gh issue create --label avora-down --title "$title" --body "@${OWNER} ${what}
+    raise_issue avora-down "$title" "@${OWNER} ${what}
 
 - **When:** ${now}
 - **What failed:** \`${DETAIL}\`
 - **Check:** ${RUN_URL}
 
-What to do: open Render (service igcse-os-api) and look at Events and Logs. If a deploy just failed, roll back to the last good one. This issue closes by itself when the app is back." >/dev/null
+What to do: open Render (service igcse-os-api) and look at Events and Logs. If a deploy just failed, roll back to the last good one. This issue closes by itself when the app is back."
     echo "raised avora-down: ${DETAIL}"
   fi
 fi
@@ -61,15 +69,15 @@ fi
 errs="$(open_issue avora-errors)"
 if [[ "$ERRORS" =~ ^[0-9]+$ ]]; then
   if [[ "$ERRORS" -gt 0 ]] && [[ -z "$errs" ]]; then
-    gh issue create --label avora-errors \
-      --title "Avora served ${ERRORS} server error(s) in the last 15 minutes" \
-      --body "@${OWNER} The app is up, but something failed for someone.
+    raise_issue avora-errors \
+      "Avora served ${ERRORS} server error(s) in the last 15 minutes" \
+      "@${OWNER} The app is up, but something failed for someone.
 
 - **When:** ${now}
 - **Errors in the last 15 minutes:** ${ERRORS}
 - **Check:** ${RUN_URL}
 
-What to do: in Render's logs for igcse-os-api, search for \`unhandled error\` around this time. Each line names the page and has a request id. This issue closes by itself after 15 minutes with no errors." >/dev/null
+What to do: in Render's logs for igcse-os-api, search for \`unhandled error\` around this time. Each line names the page and has a request id. This issue closes by itself after 15 minutes with no errors."
     echo "raised avora-errors: ${ERRORS}"
   elif [[ "$ERRORS" -eq 0 ]] && [[ -n "$errs" ]] && [[ -z "$OVERRIDE" ]]; then
     gh issue comment "$errs" --body "No server errors for 15 minutes, as of ${now}."

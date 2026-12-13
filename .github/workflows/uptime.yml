@@ -59,6 +59,9 @@ jobs:
 
       - name: Check the live app
         id: probe
+        # Under the job's limit, so a check that hangs fails only this step and
+        # the alert step below still runs and reports the app as down.
+        timeout-minutes: 7
         env:
           UPTIME_URL: ${{ inputs.url || vars.UPTIME_URL || 'https://igcse-os-product-repositiry.vercel.app' }}
         run: python3 .github/scripts/uptime_check.py
