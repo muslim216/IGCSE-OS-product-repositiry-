@@ -255,7 +255,8 @@ test("the current group row and the All link carry a marker beyond colour", asyn
   const nav = await sidebar();
   const all = await nav.findByRole("link", { name: "All groups" });
   expect(all).toHaveAttribute("aria-current", "page");
-  const row = nav.getByRole("link", { name: "Year 10 Chemistry" });
+  // The All link is static; the group row waits for the groups query.
+  const row = await nav.findByRole("link", { name: "Year 10 Chemistry" });
   expect(row.className).toContain("border-transparent");
 });
 
