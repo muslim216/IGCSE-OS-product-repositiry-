@@ -1,3 +1,4 @@
+import { onAllGroups } from "../lib/paths";
 import { Link, useLocation } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { listGroups } from "../api/groups";
@@ -13,10 +14,10 @@ import { Skeleton } from "./page";
 export function GroupLinks({
   phone = false,
   onNavigate,
-}: {
+}: Readonly<{
   phone?: boolean;
   onNavigate?: () => void;
-}) {
+}>) {
   const { pathname } = useLocation();
   const groups = useQuery({ queryKey: ["groups"], queryFn: listGroups });
   const pad = phone ? "px-3" : "px-2";
@@ -56,12 +57,12 @@ export function GroupLinks({
   }
   if (groups.isLoading) {
     return (
-      <div role="status" className={`space-y-2 py-2 ${pad}`}>
+      <output className={`block space-y-2 py-2 ${pad}`}>
         <span className="sr-only">Loading your groups</span>
         <Skeleton className="h-4 w-full" />
         <Skeleton className="h-4 w-4/5" />
         <Skeleton className="h-4 w-3/5" />
-      </div>
+      </output>
     );
   }
   if (groups.isError) {
@@ -95,7 +96,7 @@ export function GroupLinks({
 /** The sidebar's "Groups" section: a heading with a small link to all of them. */
 export default function GroupNav() {
   const { pathname } = useLocation();
-  const all = pathname.replace(/\/+$/, "") === "/tutor/classes";
+  const all = onAllGroups(pathname);
   return (
     <div className="mt-4 flex flex-col gap-px">
       <div className="flex items-center justify-between px-2 pb-1 text-xs font-medium text-ink-500">

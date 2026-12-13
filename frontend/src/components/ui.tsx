@@ -88,7 +88,7 @@ const tabTone = (on: boolean) =>
     ? "border-ink-900 font-medium text-ink-900"
     : "border-transparent text-ink-500 hover:text-ink-900";
 
-function TabBadge({ count }: { count: number }) {
+function TabBadge({ count }: Readonly<{ count: number }>) {
   return (
     <span
       title={`${count} to review`}
@@ -114,7 +114,7 @@ export function Tabs({
   onSelect,
   idPrefix,
   className = "",
-}: {
+}: Readonly<{
   label: string;
   items: TabItem[];
   selected?: string;
@@ -122,7 +122,7 @@ export function Tabs({
   /** Ties each tab to its panel: `${idPrefix}-tab-${id}`, `${idPrefix}-panel-${id}`. */
   idPrefix?: string;
   className?: string;
-}) {
+}>) {
   const refs = useRef<Record<string, HTMLButtonElement | null>>({});
   // No negative margin on the tabs: inside an overflow container it made the bar
   // scroll by 1px and clipped the underline. Each tab's own 2px underline sits
@@ -188,11 +188,11 @@ export function Kpi({
   label,
   value,
   suffix,
-}: {
+}: Readonly<{
   label: string;
   value?: string | number | null;
   suffix?: string;
-}) {
+}>) {
   const missing = value === undefined || value === null || value === "" || Number.isNaN(value);
   return (
     <div className="min-w-0 rounded-[10px] border border-line bg-surface px-4 py-3.5">

@@ -1,3 +1,5 @@
+import { onAllGroups } from "../lib/paths";
+import type { RefObject } from "react";
 import { useEffect, useId, useRef, useState } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { LogOut, MoreHorizontal, Users, type LucideIcon } from "lucide-react";
@@ -39,26 +41,49 @@ function isCurrent(item: NavItem, pathname: string): boolean {
     ≥44px targets. */
 const MAX_TABS = 4;
 
+/** Escape closes an open sheet or panel and hands focus back to the control
+    that opened it, so a keyboard reader is not left on an element that just
+    disappeared. */
+function useEscapeToClose(
+  open: boolean,
+  setOpen: (v: boolean) => void,
+  button: RefObject<HTMLButtonElement | null>,
+) {
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setOpen(false);
+      button.current?.focus();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [open, setOpen, button]);
+}
+
 function Brand() {
   return <AvoraLockup className="px-1" />;
 }
 
-function SidebarLink({ item, flat = false }: { item: NavItem; flat?: boolean }) {
+function sidebarTone(flat: boolean, current: boolean) {
+  if (flat) {
+    return current
+      ? "border-l-2 border-brand-600 bg-surface-pressed font-semibold text-ink-900"
+      : "border-l-2 border-transparent text-ink-700 hover:bg-surface-pressed/50 hover:text-ink-900";
+  }
+  return current
+    ? "bg-brand-600 font-medium text-canvas"
+    : "text-ink-500 hover:bg-surface hover:text-ink-900";
+}
+
+function SidebarLink({ item, flat = false }: Readonly<{ item: NavItem; flat?: boolean }>) {
   const { pathname } = useLocation();
   const current = isCurrent(item, pathname);
   return (
     <Link
       to={item.to}
       aria-current={current ? "page" : undefined}
-      className={`avora-press flex items-center gap-2.5 rounded-md px-3 py-2 text-sm transition ${
-        flat
-          ? current
-            ? "border-l-2 border-brand-600 bg-surface-pressed font-semibold text-ink-900"
-            : "border-l-2 border-transparent text-ink-700 hover:bg-surface-pressed/50 hover:text-ink-900"
-          : current
-            ? "bg-brand-600 font-medium text-canvas"
-            : "text-ink-500 hover:bg-surface hover:text-ink-900"
-      }`}
+      className={`avora-press flex items-center gap-2.5 rounded-md px-3 py-2 text-sm transition ${sidebarTone(flat, current)}`}
     >
       <item.icon aria-hidden className="h-[18px] w-[18px] shrink-0" />
       {item.label}
@@ -110,18 +135,7 @@ function MoreTab({ items }: { items: NavItem[] }) {
   const inside = current !== undefined;
   const button = useRef<HTMLButtonElement>(null);
 
-  // Escape closes the sheet and hands focus back to the control that opened it,
-  // so a keyboard reader is not left on an element that just disappeared.
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      setOpen(false);
-      button.current?.focus();
-    };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [open]);
+  useEscapeToClose(open, setOpen, button);
 
   return (
     <div className="relative flex flex-1">
@@ -190,34 +204,24 @@ function MoreTab({ items }: { items: NavItem[] }) {
     links only (every group, All groups, Subjects, Settings), so it is a button
     that shows or hides a plain list, which a screen reader reads as links. The
     button is lit, with a bar as well as colour, while the page is inside it. */
-function GroupsTab({ items }: { items: NavItem[] }) {
+function GroupsTab({ items }: Readonly<{ items: NavItem[] }>) {
   const [open, setOpen] = useState(false);
   const { pathname } = useLocation();
   const button = useRef<HTMLButtonElement>(null);
   const panelId = useId();
   const groups = useQuery({ queryKey: ["groups"], queryFn: listGroups });
 
-  const allGroups = pathname.replace(/\/+$/, "") === "/tutor/classes";
+  const allGroups = onAllGroups(pathname);
   const item = items.find((i) => isCurrent(i, pathname));
   const group = groups.data?.find(
     (g) => pathname === `/tutor/groups/${g.id}` || pathname.startsWith(`/tutor/groups/${g.id}/`),
   );
   const inGroup = pathname.startsWith("/tutor/groups/");
-  const pageName = allGroups
-    ? "All groups"
-    : (item?.label ?? group?.name ?? (inGroup ? "a group" : null));
+  let pageName: string | null = item?.label ?? group?.name ?? null;
+  if (allGroups) pageName = "All groups";
+  else if (pageName === null && inGroup) pageName = "a group";
 
-  // Escape closes the panel and hands focus back to the button.
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      setOpen(false);
-      button.current?.focus();
-    };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [open]);
+  useEscapeToClose(open, setOpen, button);
 
   const close = () => setOpen(false);
   const row = (on: boolean) =>
