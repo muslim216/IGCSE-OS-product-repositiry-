@@ -1,0 +1,125 @@
+# T-072: fifty pretend users against a throwaway copy of Avora.
+#
+# Run by hand (Actions > Load test > Run workflow), and on a pull request that
+# changes the load test itself, so a broken script is caught. Nothing here touches the
+# live app. It builds a fresh copy on GitHub's machine (Postgres 16, the real
+# migrations, the demo data plus 45 pretend students), starts the API pinned to
+# one CPU core so it is closer to the single small Render instance, and runs
+# backend/scripts/load_test.py against it. The result table is on the run's
+# summary page and kept as a download for 30 days.
+#
+# What it cannot tell us, said plainly: no AI runs (there is no key, so marking
+# jobs stop at "AI is not configured" and cost nothing), the database sits on
+# the same machine rather than across Render's network, and the photo goes to
+# local disk, not Render's disk.
+
+name: Load test
+
+on:
+  pull_request:
+    paths:
+      - backend/scripts/load_test.py
+      - backend/seed/load_users.py
+      - .github/workflows/load-test.yml
+  workflow_dispatch:
+    inputs:
+      users:
+        description: "How many pretend users"
+        default: "50"
+      minutes:
+        description: "How long, in minutes"
+        default: "3"
+
+permissions:
+  contents: read
+
+jobs:
+  load:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: backend
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: igcse
+          POSTGRES_PASSWORD: igcse
+          POSTGRES_DB: igcse_load
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U igcse"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql+asyncpg://igcse:igcse@localhost:5432/igcse_load
+      UPLOAD_DIR: /tmp/avora-uploads
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: |
+            backend/pyproject.toml
+            backend/requirements*.lock
+
+      - name: Install (hashed locks, then the app itself)
+        run: |
+          pip install --require-hashes --only-binary :all: -r requirements-dev.lock -r requirements-build.lock
+          pip install --no-deps --no-build-isolation --only-binary :all: -e .
+
+      - name: Build the throwaway copy
+        run: |
+          set -euo pipefail
+          # A fresh secret per run, never a real one.
+          JWT_SECRET="$(openssl rand -hex 32)"
+          export JWT_SECRET
+          echo "JWT_SECRET=$JWT_SECRET" >> "$GITHUB_ENV"
+          mkdir -p "$UPLOAD_DIR"
+          alembic upgrade head
+          python -m seed.demo
+          python -m seed.load_users
+
+      - name: Start the API on one CPU core
+        run: |
+          set -euo pipefail
+          taskset -c 0 python -m uvicorn app.main:app --port 8000 > /tmp/api.log 2>&1 &
+          for _ in $(seq 60); do
+            curl -sf http://localhost:8000/api/v1/health >/dev/null && exit 0
+            sleep 1
+          done
+          echo "::error::the API did not start"; cat /tmp/api.log; exit 1
+
+      - name: Run the load test
+        env:
+          USERS: ${{ inputs.users || '50' }}
+          MINUTES: ${{ inputs.minutes || '3' }}
+        run: |
+          set -euo pipefail
+          python scripts/load_test.py http://localhost:8000 \
+            --users "$USERS" --minutes "$MINUTES" --out /tmp/load-report.md
+          cat /tmp/load-report.md >> "$GITHUB_STEP_SUMMARY"
+          {
+            echo ""
+            echo "**Server-side errors in the API log** (marking stops at a missing AI key by design):"
+            echo '```'
+            grep -E "unhandled error| ERROR " /tmp/api.log | grep -v "AI is not configured" | cut -c1-200 | sort | uniq -c | head -20 || echo "none"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep the report and the API log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: load-test-report
+          path: |
+            /tmp/load-report.md
+            /tmp/api.log
+          retention-days: 30
