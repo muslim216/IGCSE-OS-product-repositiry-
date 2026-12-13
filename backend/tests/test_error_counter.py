@@ -34,6 +34,14 @@ def _app_with_failing_routes() -> FastAPI:
     async def five_hundred():
         return JSONResponse({"detail": "broken"}, status_code=500)
 
+    @app.get("/not-set-up")
+    async def not_set_up():
+        return JSONResponse({"detail": "Classroom is not set up"}, status_code=503)
+
+    @app.get("/api/v1/health/boom")
+    async def health_boom():
+        raise RuntimeError("a bug in a health check")
+
     @app.get("/fine")
     async def fine():
         return {"ok": True}
@@ -61,6 +69,38 @@ async def test_an_unhandled_error_is_counted():
 async def test_a_returned_server_error_is_counted():
     app = _app_with_failing_routes()
     assert (await _get(app, "/five-hundred")).status_code == 500
+    assert error_counter.server_errors_recently() == 1
+
+
+async def test_a_feature_that_is_not_set_up_is_not_counted():
+    """A deliberate 503 is not a crash; alerting on it would be noise."""
+    app = _app_with_failing_routes()
+    assert (await _get(app, "/not-set-up")).status_code == 503
+    assert error_counter.server_errors_recently() == 0
+
+
+async def test_a_crash_in_a_health_check_is_left_to_the_outage_check():
+    app = _app_with_failing_routes()
+    with pytest.raises(RuntimeError):
+        await _get(app, "/api/v1/health/boom")
+    assert error_counter.server_errors_recently() == 0
+
+
+async def test_a_full_connection_pool_is_counted():
+    """Users were turned away, so this 503 is one we want to hear about."""
+    from sqlalchemy.exc import TimeoutError as PoolTimeoutError
+
+    from app.main import _busy
+
+    app = FastAPI()
+    app.middleware("http")(_request_context)
+    app.add_exception_handler(PoolTimeoutError, _busy)
+
+    @app.get("/busy")
+    async def busy():
+        raise PoolTimeoutError("pool exhausted")
+
+    assert (await _get(app, "/busy")).status_code == 503
     assert error_counter.server_errors_recently() == 1
 
 

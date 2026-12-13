@@ -22,7 +22,10 @@
 # To test the alert without touching the live app: Actions > Uptime check >
 # Run workflow, with an address that does not answer (for example
 # https://example.invalid). An "Avora is down" issue opens; the next scheduled
-# run against the live app closes it.
+# run against the live app closes it. A manual run never closes an issue.
+#
+# Set aside (T-071 review): nothing yet tells us if this workflow itself stops
+# running. That needs an outside heartbeat service and an account for it.
 
 name: Uptime check
 
@@ -61,6 +64,8 @@ jobs:
         run: python3 .github/scripts/uptime_check.py
 
       - name: Raise or clear the alert
+        # Even when the check step failed: a crashed check is reported as down.
+        if: always()
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -68,5 +73,6 @@ jobs:
           ERRORS: ${{ steps.probe.outputs.errors }}
           DETAIL: ${{ steps.probe.outputs.detail }}
           OWNER: ${{ github.repository_owner }}
+          OVERRIDE: ${{ inputs.url }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: bash .github/scripts/uptime_alert.sh
