@@ -12,7 +12,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 
 from app import config as app_config
-from app import log_context
+from app import error_counter, log_context
 from app.api import (
     ai_usage,
     analytics,
@@ -317,6 +317,10 @@ def _age_seconds(value: datetime | None) -> float | None:
     return (datetime.now(timezone.utc) - value).total_seconds()
 
 
+#: The health endpoints, which `_request_context` leaves out of the error count.
+HEALTH_PATH_PREFIX = "/api/v1/health"
+
+
 async def _request_context(request, call_next):
     """Tag every log line of a request with its id, and return the id, so a
     problem someone reports can be found in the log (OPS-06). Always made
@@ -335,9 +339,15 @@ async def _request_context(request, call_next):
         response = await call_next(request)
     except Exception:
         log.exception("unhandled error in %s %s", request.method, request.url.path)
+        error_counter.record_server_error()
         raise
     finally:
         log_context.reset(token)
+    # Counted for the uptime monitor (T-071). The health checks are left out:
+    # /health/ready answers 503 by design when something is wrong, and counting
+    # that would make the report about errors feed itself.
+    if response.status_code >= 500 and not request.url.path.startswith(HEALTH_PATH_PREFIX):
+        error_counter.record_server_error()
     response.headers["X-Request-ID"] = rid
     return response
 
@@ -535,6 +545,12 @@ def create_app() -> FastAPI:
             "ai": ai,
             "ai_pricing": ai_pricing,
             "auth": auth,
+            # Reported, not judged: one broken page is not an outage, and a 503
+            # here would hide it behind "the app is down". The monitor alerts on
+            # it separately (T-071). A count only, so nothing personal leaves.
+            "errors": {
+                "server_errors_last_15_min": error_counter.server_errors_recently(),
+            },
         }
 
     for router in (
