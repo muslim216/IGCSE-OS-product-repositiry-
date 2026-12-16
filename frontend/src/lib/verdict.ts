@@ -66,7 +66,8 @@ export function verdictLine1(view: TodayView): string {
 export function verdictLine2(view: TodayView, lessons: number | null): string | null {
   const clauses: string[] = [];
   if (lessons === 1) clauses.push("One lesson today");
-  else if (lessons > 1) clauses.push(`${capitalize(countWord(lessons))} lessons today`);
+  else if (lessons !== null && lessons > 1)
+    clauses.push(`${capitalize(countWord(lessons))} lessons today`);
 
   const review = view.review_count;
   if (review === 1) clauses.push("one piece to mark");
