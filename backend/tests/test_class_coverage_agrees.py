@@ -128,7 +128,8 @@ async def test_the_demo_class_tells_one_story(client):
         )
 
     # The lesson record and the report agree, and the demo has taught something.
-    assert recorded and recorded <= report
+    assert recorded
+    assert recorded <= report
     # The Syllabus tab shows the same topics as taught.
     assert await _syllabus_tab_taught(client, headers, group_id) == report
 
@@ -144,13 +145,15 @@ async def test_the_demo_class_tells_one_story(client):
 
     # The plan does not re-teach a chapter the record says is taught...
     planned = await plan_chapters()
-    assert planned and not planned & fully_taught
+    assert planned
+    assert not planned & fully_taught
     # ...and a syllabus edit's reflow does not put it back.
     async with async_session() as s:
         plan = await s.scalar(select(TeachingPlan).where(TeachingPlan.group_id == group_id))
         outcome = await reflow_plan_slots(s, plan.id)
         await s.commit()
-    assert outcome is not None and outcome["status"] == "reflowed"
+    assert outcome is not None
+    assert outcome["status"] == "reflowed"
     assert not (await plan_chapters()) & fully_taught
 
 
@@ -188,6 +191,7 @@ async def test_a_reflow_with_every_chapter_taught_changes_nothing(client):
     async with async_session() as s:
         outcome = await reflow_plan_slots(s, plan_id)
         await s.commit()
-    assert outcome is not None and outcome["status"] == "failed"
+    assert outcome is not None
+    assert outcome["status"] == "failed"
     assert outcome["failure"]["code"] == "all_taught"
     assert await slot_rows() == before
