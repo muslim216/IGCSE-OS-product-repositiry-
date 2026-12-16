@@ -114,7 +114,7 @@ class TeachingPlan(TimestampMixin, Base):
     #    "guidance_note": str | None,
     #    "defaulted_chapters": int, "clamped_chapters": int,
     #    "chapters": [{"chapter_id", "weight", "reason"}],  # reason cut to ~300 chars
-    #    "failure": {"code": "not_enough_lessons" | "no_chapters",
+    #    "failure": {"code": "not_enough_lessons" | "no_chapters" | "all_taught",
     #                "message": str, "lessons": int | None,
     #                "chapters": int | None} | None}
     draft_result: Mapped[dict | None] = mapped_column(JSON, nullable=True)

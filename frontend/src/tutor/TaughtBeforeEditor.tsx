@@ -170,7 +170,12 @@ function TopicList({
               />
               <span className="shrink-0 font-mono text-xs text-ink-500">{topic.code}</span>
               {topic.title}
-              {fromLesson && <span className="text-xs text-ink-500">Taught in a lesson</span>}
+              {fromLesson && (
+                <span className="text-xs text-ink-500">
+                  {/* A pause between the title and the reason, for a screen reader. */}
+                  <span className="sr-only">, </span>Taught in a lesson
+                </span>
+              )}
             </label>
             {children.length > 0 && (
               <div className="ml-4">

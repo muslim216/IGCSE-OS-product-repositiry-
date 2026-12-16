@@ -93,7 +93,7 @@ test("topics taught in a recorded lesson show as taught and locked (T-084)", asy
   expect(
     await screen.findByText("1 topic already taught in recorded lessons. Not answered yet."),
   ).toBeInTheDocument();
-  const speed = box("1.1 Speed Taught in a lesson");
+  const speed = box("1.1 Speed , Taught in a lesson");
   expect(speed.checked).toBe(true);
   expect(speed.disabled).toBe(true);
   expect(screen.getByText("1 of 5 taught")).toBeInTheDocument();

@@ -13,7 +13,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 
 from app.db import async_session
-from app.models import Chapter, Group, Lesson, LessonTopic, PlanSlot, TeachingPlan, User
+from app.models import Chapter, Group, Lesson, LessonTopic, PlanSlot, TeachingPlan, Topic, User
 from app.security import create_access_token
 from app.services.class_report import build_class_report
 from app.services.plan_drafting import _covered_topic_ids
@@ -152,3 +152,42 @@ async def test_the_demo_class_tells_one_story(client):
         await s.commit()
     assert outcome is not None and outcome["status"] == "reflowed"
     assert not (await plan_chapters()) & fully_taught
+
+
+@pytest.mark.usefixtures("no_ai_key")
+async def test_a_reflow_with_every_chapter_taught_changes_nothing(client):
+    """Every topic taught: the reflow records `all_taught` and leaves the slots be,
+    as a draft does, rather than replanning chapters the class has finished."""
+    await demo.main()
+    async with async_session() as s:
+        tutor = await s.scalar(select(User).where(User.email == "demo-tutor@example.com"))
+        group = await s.scalar(select(Group).where(Group.tutor_id == tutor.id).order_by(Group.id))
+        headers = {"Authorization": f"Bearer {create_access_token(tutor.id, tutor.token_version)}"}
+        group_id = group.id
+        all_topics = list(
+            await s.scalars(select(Topic.id).where(Topic.subject_id == group.subject_id))
+        )
+        plan = await s.scalar(select(TeachingPlan).where(TeachingPlan.group_id == group_id))
+        plan_id = plan.id
+
+    async def slot_rows() -> list[tuple]:
+        async with async_session() as s:
+            return list(
+                (
+                    await s.execute(
+                        select(PlanSlot.id, PlanSlot.chapter_id, PlanSlot.scheduled_date)
+                        .where(PlanSlot.plan_id == plan_id)
+                        .order_by(PlanSlot.id)
+                    )
+                ).all()
+            )
+
+    before = await slot_rows()
+    resp = await client.put(_url(group_id), json={"topic_ids": all_topics}, headers=headers)
+    assert resp.status_code == 200, resp.text
+    async with async_session() as s:
+        outcome = await reflow_plan_slots(s, plan_id)
+        await s.commit()
+    assert outcome is not None and outcome["status"] == "failed"
+    assert outcome["failure"]["code"] == "all_taught"
+    assert await slot_rows() == before
