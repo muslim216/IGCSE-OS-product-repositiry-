@@ -37,6 +37,12 @@ class HasFinalMarks(Protocol):
     @property
     def final_marks(self) -> int | None: ...
 
+    @property
+    def auto_finalized(self) -> bool: ...
+
+    @property
+    def needs_review(self) -> bool: ...
+
 
 def attempt_is_locked(submission: Submission, marks: Iterable[HasFinalMarks] | None = None) -> bool:
     """Whether a student may no longer replace this attempt.
@@ -55,7 +61,11 @@ def attempt_is_locked(submission: Submission, marks: Iterable[HasFinalMarks] | N
         # half-decided auto-marked one waits there too; replacing either would
         # delete marks that already count, and the tutor's mistake revisions
         # with them (`PROD-5`, `PROD-7`). One final mark settles the attempt.
-        or any(mark.final_marks is not None for mark in held)
+        # Except an AI mark still waiting for the tutor's sign-off (T-095,
+        # auto-finalize off): it is a pre-filled draft that has not counted,
+        # so the student may still replace their pages while it says "being
+        # marked".
+        or any(mark.final_marks is not None and not _unsigned_ai_draft(mark) for mark in held)
     )
 
 
@@ -147,3 +157,10 @@ async def open_attempt(
     submission.submitted_at = datetime.now(timezone.utc)
     await session.flush()
     return submission, False
+
+
+def _unsigned_ai_draft(mark: HasFinalMarks) -> bool:
+    """A confident AI mark pre-filled as final but still waiting for the
+    tutor's sign-off (`marking_auto_finalize` off). With the switch on such a
+    mark has already counted, so `needs_review` is false and this is false."""
+    return bool(mark.auto_finalized and mark.needs_review)

@@ -4,6 +4,7 @@ a student can contest any mark that counted."""
 
 import pytest
 from sqlalchemy import select
+from sqlalchemy.orm import selectinload
 
 from app.db import async_session
 from app.models import (
@@ -12,12 +13,15 @@ from app.models import (
     Job,
     JobStatus,
     MarkOverrideAudit,
+    Notification,
+    NotificationKind,
     QuestionMark,
     RemarkRequest,
     RemarkRequestStatus,
     Submission,
     SubmissionStatus,
 )
+from app.services.attempts import attempt_is_locked
 from app.workers.jobs import process_one_job
 from tests.conftest import PNG_BYTES, fake_extraction
 
@@ -847,3 +851,119 @@ async def test_the_marking_call_holds_no_database_transaction(
     monkeypatch.setattr(marking, "structured_complete", model)
     await _submit(client, assignment_all_scheme, student)
     assert held["open_during_call"] is False
+
+
+# --- T-095: the beta default, where a tutor signs off every AI mark ---------
+
+
+def test_marks_wait_for_a_tutor_unless_auto_finalize_is_switched_on():
+    """The default is what the live service runs with, since it does not read
+    render.yaml's settings. Off means no AI mark reaches a student unchecked."""
+    from app.config import Settings
+
+    assert Settings.model_fields["marking_auto_finalize"].default is False
+
+
+async def test_with_auto_finalize_off_a_confident_mark_waits_for_the_tutor(
+    client,
+    tutor,
+    student,
+    assignment_all_scheme,
+    monkeypatch,
+    fake_ai,  # noqa: F811
+):
+    from app.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "marking_auto_finalize", False)
+    monkeypatch.setattr("app.services.marking.structured_complete", fake_ai(_confident_result()))
+    await _submit(client, assignment_all_scheme, student)
+
+    subs = await client.get(
+        f"/api/v1/assignments/{assignment_all_scheme}/submissions", headers=tutor["headers"]
+    )
+    sid = subs.json()[0]["id"]
+    assert subs.json()[0]["status"] == "needs_review"
+
+    # The student sees nothing yet: no marks, no total.
+    view = await client.get(
+        f"/api/v1/assignments/{assignment_all_scheme}/my-submission",
+        headers=student["headers"],
+    )
+    assert view.json()["status"] == "being_marked"
+    assert view.json().get("total") is None
+    assert not view.json().get("marks")
+
+    # It is in the tutor's queue, with the AI's marks already filled in.
+    queue = await client.get("/api/v1/submissions/review-queue", headers=tutor["headers"])
+    assert [s["submission_id"] for s in queue.json()] == [sid]
+    marks = (await client.get(f"/api/v1/submissions/{sid}", headers=tutor["headers"])).json()[
+        "marks"
+    ]
+    assert sorted(m["final_marks"] for m in marks) == [2, 3]
+    assert all(m["needs_review"] for m in marks)
+
+    # Nothing has reached readiness, and nobody was told it is marked.
+    async with async_session() as session:
+        assert (await session.scalars(select(Evidence))).all() == []
+        told = await session.scalars(
+            select(Notification).where(Notification.kind == NotificationKind.marked_work_ready)
+        )
+        assert told.all() == []
+
+    # The student may still replace their pages: nothing on them has counted.
+    async with async_session() as session:
+        submission = await session.scalar(
+            select(Submission).where(Submission.id == sid).options(selectinload(Submission.marks))
+        )
+        assert attempt_is_locked(submission) is False
+
+    # And cannot spend their one remark request on a mark they cannot see.
+    question_id = marks[0]["question_id"]
+    remark = await client.post(
+        f"/api/v1/submissions/{sid}/questions/{question_id}/remark-request",
+        json={"reason": "checking"},
+        headers=student["headers"],
+    )
+    assert remark.status_code == 409
+
+
+async def test_with_auto_finalize_off_one_finalize_accepts_the_ai_marks(
+    client,
+    tutor,
+    student,
+    assignment_all_scheme,
+    monkeypatch,
+    fake_ai,  # noqa: F811
+):
+    from app.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "marking_auto_finalize", False)
+    monkeypatch.setattr("app.services.marking.structured_complete", fake_ai(_confident_result()))
+    await _submit(client, assignment_all_scheme, student)
+    sid = (
+        await client.get(
+            f"/api/v1/assignments/{assignment_all_scheme}/submissions",
+            headers=tutor["headers"],
+        )
+    ).json()[0]["id"]
+
+    # The tutor agrees with every mark: one press, no edits.
+    final = await client.post(f"/api/v1/submissions/{sid}/finalize", headers=tutor["headers"])
+    assert final.status_code == 200, final.text
+    assert final.json()["status"] == "finalized"
+
+    view = await client.get(
+        f"/api/v1/assignments/{assignment_all_scheme}/my-submission",
+        headers=student["headers"],
+    )
+    assert view.json()["status"] == "marked"
+    assert view.json()["total"] == 5
+    async with async_session() as session:
+        assert (await session.scalars(select(Evidence))).all() != []
+        # Signed off by the tutor, so no longer counted as standing unchecked.
+        rows = (
+            await session.scalars(select(QuestionMark).where(QuestionMark.submission_id == sid))
+        ).all()
+        assert rows and not any(r.auto_finalized or r.needs_review for r in rows)
+    queue = await client.get("/api/v1/submissions/review-queue", headers=tutor["headers"])
+    assert queue.json() == []

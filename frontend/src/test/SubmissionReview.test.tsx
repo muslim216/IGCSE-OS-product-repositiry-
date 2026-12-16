@@ -435,7 +435,7 @@ test("a photographed submission shows no typed-answer panel at all", async () =>
   stubSubmission([mark({ question_id: 1, needs_review: true })]);
   renderPage();
 
-  await screen.findByText(/marks need your decision/);
+  await screen.findByText(/marks are waiting for you/);
   expect(screen.queryByText("What the student typed")).toBeNull();
 });
 
@@ -789,4 +789,16 @@ test("revising a second tag does not revert the first", async () => {
 
   await waitFor(() => expect(screen.getAllByLabelText("Severity")[0]).toHaveValue("3"));
   expect(screen.getAllByLabelText("Severity")[1]).toHaveValue("2");
+});
+
+test("an AI mark still waiting for the tutor's sign-off is not shown as counted", async () => {
+  /* T-095: with auto-finalize off for the beta, a confident AI mark is
+     pre-filled but needs the tutor's Finalize before it reaches the student. */
+  stubSubmission([
+    mark({ question_id: 1, final_marks: 2, auto_finalized: true, needs_review: true }),
+  ]);
+  renderPage();
+
+  await screen.findByText("Needs your review");
+  expect(screen.queryByText("Counted")).toBeNull();
 });

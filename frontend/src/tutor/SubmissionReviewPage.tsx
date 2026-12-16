@@ -623,7 +623,7 @@ export default function SubmissionReviewPage() {
           </h2>
           <p className="text-sm text-ink-500">
             {reviewCount > 0
-              ? `${reviewCount} of ${s.marks.length} marks need your decision`
+              ? `${reviewCount} of ${s.marks.length} marks are waiting for you`
               : "Every mark was made confidently — nothing needs your decision"}
           </p>
           {s.marks.map((m) => (
@@ -846,7 +846,9 @@ function QuestionCard({
           </span>
         </span>
         <div className="flex shrink-0 gap-1">
-          {mark.auto_finalized && (
+          {/* An AI mark still waiting for the tutor's sign-off has not counted
+              yet, even though it is pre-filled (marking_auto_finalize off). */}
+          {mark.auto_finalized && !mark.needs_review && (
             <span className="rounded-full bg-ok-100 px-2 py-0.5 text-xs text-ok-700">Counted</span>
           )}
           <span className={`rounded-full px-2 py-0.5 text-xs ${CONFIDENCE_STYLE[confidence]}`}>

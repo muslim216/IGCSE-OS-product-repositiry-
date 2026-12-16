@@ -27,6 +27,11 @@ os.environ["DB_NULL_POOL"] = str(
 os.environ["JWT_SECRET"] = "test-secret-key-0123456789-abcdefghijklmnop"
 os.environ["UPLOAD_DIR"] = tempfile.mkdtemp(prefix="igcse-test-uploads-")
 os.environ["REFRESH_COOKIE_SECURE"] = "false"
+# The suite was written against AI-11's auto-finalize path, which stays built
+# and must keep working for the day it is switched back on. The beta default
+# (off: a tutor signs off every mark) is covered in test_auto_marking.py by
+# turning the switch off there.
+os.environ["MARKING_AUTO_FINALIZE"] = "true"
 # A shell on Render has RENDER=true, which makes a weak sign-in secret stop
 # startup; the suite builds settings with short test secrets of its own.
 os.environ.pop("RENDER", None)

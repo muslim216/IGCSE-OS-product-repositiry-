@@ -26,6 +26,7 @@ from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.config import get_settings
 from app.db import release_connection
 from app.models import (
     AiFeature,
@@ -648,6 +649,7 @@ async def _run_marking(session: AsyncSession, submission: Submission) -> None:
 
     flagged = submission.typed_flag_reason is not None
     drafts_by_number = {d.number.lstrip("Qq"): d for d in result.questions}
+    auto_finalize = get_settings().marking_auto_finalize
     for q in questions:
         draft = drafts_by_number.get(q.number) or drafts_by_number.get(q.number.lstrip("Qq"))
         mark = existing_marks.get(q.id)
@@ -698,11 +700,16 @@ async def _run_marking(session: AsyncSession, submission: Submission) -> None:
         # text. AV-91 is untouched: a typed answer that the scan passes
         # auto-finalizes exactly as a photographed one does.
         if not flagged and scheme_backed(q) and confident and mark.ai_marks is not None:
-            # Scheme-backed and confident: the mark counts now.
+            # Scheme-backed and confident: the mark is pre-filled as final.
+            # Whether it counts now or waits for the tutor's sign-off is the
+            # `marking_auto_finalize` switch. With it off, the tutor sees the
+            # mark already filled in and one "Finalize" accepts it; nothing
+            # reaches the student or readiness before that, because only a
+            # settled submission does (`_settle_submission`).
             mark.final_marks = mark.ai_marks
             mark.final_feedback = mark.ai_feedback
             mark.auto_finalized = True
-            mark.needs_review = False
+            mark.needs_review = not auto_finalize
         else:
             # No official scheme, low confidence, nothing to mark, or the typed
             # answer addressed the marker: the AI's number is a suggestion for
