@@ -913,9 +913,7 @@ async def test_with_auto_finalize_off_a_confident_mark_waits_for_the_tutor(
     # The student may still replace their pages: nothing on them has counted.
     async with async_session() as session:
         submission = await session.scalar(
-            select(Submission)
-            .where(Submission.id == sid)
-            .options(selectinload(Submission.marks))
+            select(Submission).where(Submission.id == sid).options(selectinload(Submission.marks))
         )
         assert attempt_is_locked(submission) is False
 
