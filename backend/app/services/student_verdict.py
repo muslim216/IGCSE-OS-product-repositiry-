@@ -20,7 +20,7 @@ from dataclasses import dataclass
 from typing import cast
 
 from app.schemas.readiness import VerdictStatus
-from app.services.grades import grade_band
+from app.services.grades import ON_TRACK_MAX_INDEX, grade_band
 
 #: The status when there is nothing to base a verdict on (PROD-2). The other
 #: three are `grade_band`'s own values, so the app has one status vocabulary.
@@ -72,7 +72,15 @@ def student_verdict(
         )
     reasons = list(weak_topics[:MAX_REASON_TOPICS])
     # A statement of what the data shows, never an instruction (AV-42).
-    next_step = (
-        f"Weakest right now: {_join(reasons)}." if reasons else "No single topic stands out."
-    )
+    if reasons:
+        next_step = f"Weakest right now: {_join(reasons)}."
+    else:
+        # With no weak topic the reason is the grade itself. "No single topic
+        # stands out" alone left a parent with a worry and no why (T-085).
+        lowest_on_track = boundaries[ON_TRACK_MAX_INDEX]["grade"]
+        next_step = (
+            f"Predicted grade {predicted_grade}, below the grade {lowest_on_track} "
+            "needed to be on track. No single topic is the cause: it is the overall "
+            "level of the work."
+        )
     return Verdict(status=cast(VerdictStatus, band), reason_topics=reasons, next_step=next_step)

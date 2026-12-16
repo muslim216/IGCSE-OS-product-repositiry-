@@ -25,7 +25,7 @@ def predict_grade(score_pct: float, grade_boundaries: list[dict]) -> str:
 # cut-offs are indices, so a scale shorter than five grades simply never reaches
 # the lower bands (a three-grade list is all "on track") rather than raising.
 # The three return values match the frontend ReadinessStatus union.
-_ON_TRACK_MAX_INDEX = 2  # indices 0-2 — e.g. 9 8 7, or A* A B
+ON_TRACK_MAX_INDEX = 2  # indices 0-2 — e.g. 9 8 7, or A* A B
 _NEEDS_ATTENTION_MAX_INDEX = 4  # indices 3-4 — e.g. 6 5, or C D
 
 
@@ -50,7 +50,7 @@ def grade_band(grade: str | None, grade_boundaries: list[dict]) -> ReadinessBand
     )
     if index is None:
         return None
-    if index <= _ON_TRACK_MAX_INDEX:
+    if index <= ON_TRACK_MAX_INDEX:
         return "on_track"
     if index <= _NEEDS_ATTENTION_MAX_INDEX:
         return "needs_attention"
