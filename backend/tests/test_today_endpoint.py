@@ -227,14 +227,14 @@ async def test_query_count_does_not_grow_with_group_count(client, tutor, subject
     stop()
     baseline = len(queries)
     # today_lessons (2: org fetch, schedule join) + tutor_groups (1) +
-    # latest_learner_snapshots (1, shared) + groups.summaries (4: members,
-    # published, awaiting, schedule slots — covered folds into the shared
-    # snapshots read) + org_boundaries (1) + pending_review_count (1) + chapter_prompts (1, task 6.7) + behind_classes (1, task 6.6:
-    # one aggregate query over every class) = 12,
+    # latest_learner_snapshots (1, shared) + groups.summaries (5: members,
+    # published, awaiting, schedule slots, class zones (T-083) — covered folds
+    # into the shared snapshots read) + org_boundaries (1) + pending_review_count (1) + chapter_prompts (1, task 6.7) + behind_classes (1, task 6.6:
+    # one aggregate query over every class) = 13,
     # plus request-scoped auth/session bookkeeping. Pinned by measurement so a
     # reviewer changing this number has to explain why, not just relax it.
-    assert baseline == 14, (
-        f"baseline query count is {baseline}, expected 14 — if this grew, check "
+    assert baseline == 15, (
+        f"baseline query count is {baseline}, expected 15 — if this grew, check "
         "whether latest_learner_snapshots() is now running twice for one request, or chapter_prompts() has started querying per class"
     )
 
