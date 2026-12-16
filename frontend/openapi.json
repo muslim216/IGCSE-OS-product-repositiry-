@@ -22959,6 +22959,14 @@
             },
             "type": "array",
             "title": "Topic Ids"
+          },
+          "taught_in_lessons": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Taught In Lessons",
+            "default": []
           }
         },
         "type": "object",
