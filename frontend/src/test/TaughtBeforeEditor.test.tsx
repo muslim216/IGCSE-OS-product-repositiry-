@@ -14,7 +14,12 @@ const TOPICS = [
   { id: 5, chapter_id: 11, code: "2.1", title: "Sound", parent_id: 4, weight: 1 },
 ];
 
-let answer: { answered: boolean; answered_at: string | null; topic_ids: number[] };
+let answer: {
+  answered: boolean;
+  answered_at: string | null;
+  topic_ids: number[];
+  taught_in_lessons?: number[];
+};
 let topics: unknown[];
 let puts: unknown[];
 const CHAPTERS = [
@@ -43,7 +48,12 @@ beforeEach(() => {
           puts.push(JSON.parse(String(init.body)));
           if (failPut) return new Response("{}", { status: 500 });
           const ids = (JSON.parse(String(init.body)) as { topic_ids: number[] }).topic_ids;
-          answer = { answered: true, answered_at: "2026-10-05T10:00:00Z", topic_ids: ids };
+          answer = {
+            ...answer,
+            answered: true,
+            answered_at: "2026-10-05T10:00:00Z",
+            topic_ids: ids,
+          };
         }
         return json(answer);
       }
@@ -74,7 +84,26 @@ const box = (name: string) => screen.getByRole("checkbox", { name }) as HTMLInpu
 test("says it is not answered yet, and that the answer is the tutor's own", async () => {
   renderEditor();
   expect(await screen.findByText("Not answered yet.")).toBeInTheDocument();
-  expect(screen.getByText(/declaring this yourself/)).toBeInTheDocument();
+  expect(screen.getByText(/Tick anything else the class covered before Avora/)).toBeInTheDocument();
+});
+
+test("topics taught in a recorded lesson show as taught and locked (T-084)", async () => {
+  answer = { ...answer, taught_in_lessons: [2] };
+  renderEditor();
+  expect(
+    await screen.findByText("1 topic already taught in recorded lessons. Not answered yet."),
+  ).toBeInTheDocument();
+  const speed = box("1.1 Speed , Taught in a lesson");
+  expect(speed.checked).toBe(true);
+  expect(speed.disabled).toBe(true);
+  expect(screen.getByText("1 of 5 taught")).toBeInTheDocument();
+
+  // The chapter box ticks only what the lessons have not already taught, and a
+  // lesson's topic is never sent as one of the tutor's own ticks.
+  fireEvent.click(screen.getByRole("checkbox", { name: /All topics in 1 Forces/ }));
+  expect(screen.getByText("3 of 5 taught")).toBeInTheDocument();
+  fireEvent.click(buttons("Save")[0]);
+  await waitFor(() => expect(puts).toEqual([{ topic_ids: [1, 3] }]));
 });
 
 test("ticking a chapter ticks its topics, and a partial one shows as mixed", async () => {
@@ -233,9 +262,9 @@ test("Starting fresh on a saved list asks first, and saves only on confirm", asy
 test("the action row above the list saves the same ticks", async () => {
   renderEditor();
   await screen.findByText("Not answered yet.");
-  expect(screen.getByText("0 of 5 ticked")).toBeInTheDocument();
+  expect(screen.getByText("0 of 5 taught")).toBeInTheDocument();
   fireEvent.click(box("2.1 Sound"));
-  expect(screen.getByText("1 of 5 ticked")).toBeInTheDocument();
+  expect(screen.getByText("1 of 5 taught")).toBeInTheDocument();
   fireEvent.click(buttons("Save")[0]);
   await waitFor(() => expect(puts).toEqual([{ topic_ids: [5] }]));
 });

@@ -44,7 +44,12 @@ def _url(group) -> str:
 async def test_get_before_any_answer_is_not_answered(client, tutor, group):
     resp = await client.get(_url(group), headers=tutor["headers"])
     assert resp.status_code == 200
-    assert resp.json() == {"answered": False, "answered_at": None, "topic_ids": []}
+    assert resp.json() == {
+        "answered": False,
+        "answered_at": None,
+        "topic_ids": [],
+        "taught_in_lessons": [],
+    }
 
 
 async def test_put_replaces_and_is_idempotent_and_get_reflects_it(client, tutor, group, subject):

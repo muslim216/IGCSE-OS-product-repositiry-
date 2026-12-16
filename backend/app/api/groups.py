@@ -90,8 +90,12 @@ async def get_taught_before(group_id: int, db: DbSession, user: TutorUser) -> Ta
     """Where the class was up to before Avora (task 9.1b)."""
     group = await _owned_group(db, user, group_id)
     result = await taught_before.get_taught_before(db, group)
+    coverage = await taught_before.class_coverage(db, group)
     return TaughtBeforeOut(
-        answered=result.answered, answered_at=result.answered_at, topic_ids=result.topic_ids
+        answered=result.answered,
+        answered_at=result.answered_at,
+        topic_ids=result.topic_ids,
+        taught_in_lessons=sorted(coverage.from_lessons),
     )
 
 
@@ -108,8 +112,12 @@ async def set_taught_before(
         )
     except PlanInputError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(exc)) from exc
+    coverage = await taught_before.class_coverage(db, group)
     return TaughtBeforeOut(
-        answered=result.answered, answered_at=result.answered_at, topic_ids=result.topic_ids
+        answered=result.answered,
+        answered_at=result.answered_at,
+        topic_ids=result.topic_ids,
+        taught_in_lessons=sorted(coverage.from_lessons),
     )
 
 
