@@ -76,25 +76,28 @@ test("every verdict ends in a full stop, so it reads as a sentence not a label",
 });
 
 test("a zero clause is omitted, never rendered as 0", () => {
-  expect(verdictLine2(view({ lessons: [lesson], review_count: 0 }))).toBe("One lesson today");
+  expect(verdictLine2(view({ review_count: 0 }), 1)).toBe("One lesson today");
   // With no lessons the marking clause leads the sentence, so it capitalises.
-  expect(verdictLine2(view({ lessons: [], review_count: 1 }))).toBe("One piece to mark");
-  expect(verdictLine2(view({ lessons: [lesson, { ...lesson, id: 2 }], review_count: 2 }))).toBe(
+  expect(verdictLine2(view({ review_count: 1 }), 0)).toBe("One piece to mark");
+  expect(verdictLine2(view({ review_count: 2 }), 2)).toBe(
     "Two lessons today · two pieces to mark when you have a moment",
   );
 });
 
 test("both clauses zero means the line itself is absent", () => {
-  expect(verdictLine2(view({ lessons: [], review_count: 0 }))).toBeNull();
+  expect(verdictLine2(view({ review_count: 0 }), 0)).toBeNull();
+  // T-083: the agenda's count wins over the timetable's; unknown leaves the clause out.
+  expect(verdictLine2(view({ lessons: [lesson], review_count: 0 }), 0)).toBeNull();
+  expect(verdictLine2(view({ lessons: [lesson], review_count: 0 }), null)).toBeNull();
 });
 
 test("a clear day needs classes, no lessons, no review and nothing off track", () => {
-  expect(isClearDay(view({ classes: [cls("on_track")] }))).toBe(true);
-  expect(isClearDay(view({ classes: [cls("at_risk")] }))).toBe(false);
-  expect(isClearDay(view({ classes: [cls("on_track")], review_count: 1 }))).toBe(false);
-  expect(isClearDay(view({ classes: [cls("on_track")], lessons: [lesson] }))).toBe(false);
+  expect(isClearDay(view({ classes: [cls("on_track")] }), 0)).toBe(true);
+  expect(isClearDay(view({ classes: [cls("at_risk")] }), 0)).toBe(false);
+  expect(isClearDay(view({ classes: [cls("on_track")], review_count: 1 }), 0)).toBe(false);
+  expect(isClearDay(view({ classes: [cls("on_track")] }), 1)).toBe(false);
   // No classes at all is not a "clear day" — it is a cold start.
-  expect(isClearDay(view({ class_count: 0 }))).toBe(false);
+  expect(isClearDay(view({ class_count: 0 }), 0)).toBe(false);
 });
 
 test("coverage renders as a pair, and is absent for an empty class", () => {

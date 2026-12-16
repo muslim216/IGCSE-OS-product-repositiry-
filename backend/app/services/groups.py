@@ -13,15 +13,16 @@ from app.models import (
     AssignmentStatus,
     Group,
     GroupMember,
+    Organization,
     ScheduleSlot,
     Submission,
     SubmissionStatus,
     User,
     UserRole,
 )
-from app.models.base import utcnow
 from app.schemas.groups import GroupSummary, NextLesson
 from app.services.class_readiness import LearnerSnapshot, latest_learner_snapshots
+from app.services.timezones import effective_timezone, now_in
 
 #: Submission states that are waiting on the tutor's eyes, mirroring the
 #: attention endpoint: an AI draft to confirm, an AI failure to handle, or
@@ -139,6 +140,31 @@ def review_queue_predicate(organization_id: int):
     )
 
 
+def days_until(slot: ScheduleSlot, now: datetime) -> tuple[int, time]:
+    """Sort key for a weekly slot: whole days until it next starts, then its time.
+    `now` must be in the class's own zone (`class_zones`): slots are local
+    weekdays and times, so a UTC `now` picks the wrong day near midnight (T-083)."""
+    days = (slot.weekday - now.weekday()) % 7
+    if days == 0 and slot.start_time <= now.time():
+        days = 7
+    return days, slot.start_time
+
+
+async def class_zones(session: AsyncSession, group_ids: list[int]) -> dict[int, str | None]:
+    """Each class's effective zone in one query: its tutor's override, else the
+    organization's (the rule `plan_start_times.class_zone` uses for one class).
+    Returns zone names only, and `group_ids` must already be scoped to the caller."""
+    if not group_ids:
+        return {}
+    rows = await session.execute(
+        select(Group.id, User.time_zone, Organization.timezone)
+        .join(User, User.id == Group.tutor_id)
+        .join(Organization, Organization.id == Group.organization_id)
+        .where(Group.id.in_(group_ids))
+    )
+    return {gid: effective_timezone(user_zone, org_zone) for gid, user_zone, org_zone in rows}
+
+
 def soonest_slot(slots: list[ScheduleSlot], now: datetime) -> NextLesson | None:
     """Pick the next occurrence of a weekly timetable.
 
@@ -148,15 +174,7 @@ def soonest_slot(slots: list[ScheduleSlot], now: datetime) -> NextLesson | None:
     """
     if not slots:
         return None
-    today, current = now.weekday(), now.time()
-
-    def days_away(slot: ScheduleSlot) -> tuple[int, time]:
-        days = (slot.weekday - today) % 7
-        if days == 0 and slot.start_time <= current:
-            days = 7
-        return days, slot.start_time
-
-    nxt = min(slots, key=days_away)
+    nxt = min(slots, key=lambda slot: days_until(slot, now))
     return NextLesson(
         weekday=nxt.weekday,
         start_time=nxt.start_time,
@@ -249,14 +267,14 @@ async def summaries(
     ).all():
         by_group[slot.group_id].append(slot)
 
-    now = utcnow()
+    zones = await class_zones(session, group_ids)
     return {
         gid: GroupSummary(
             member_count=members.get(gid, 0),
             students_with_evidence=covered.get(gid, 0),
             published_assignment_count=published.get(gid, 0),
             awaiting_review_count=awaiting.get(gid, 0),
-            next_lesson=soonest_slot(by_group.get(gid, []), now),
+            next_lesson=soonest_slot(by_group.get(gid, []), now_in(zones.get(gid))),
         )
         for gid in group_ids
     }
