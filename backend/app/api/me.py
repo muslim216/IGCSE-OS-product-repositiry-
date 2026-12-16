@@ -22,9 +22,10 @@ from app.schemas.orgs import OrganizationOut, OrganizationTimezoneUpdate
 from app.schemas.parent_links import LinkedParentOut
 from app.services import activity, parent_links
 from app.services.attendance import student_attendance
+from app.services.groups import class_zones, days_until
 from app.services.mistake_rollup import roll_up_mistakes
 from app.services.subjects import visible_subject_ids
-from app.services.timezones import normalize_timezone
+from app.services.timezones import normalize_timezone, now_in
 from app.services.today import today_lessons
 
 router = APIRouter(prefix="/me", tags=["me"])
@@ -66,9 +67,12 @@ async def my_lessons(db: DbSession, user: CurrentUser) -> list[UpcomingScheduleS
             .join(GroupMember, GroupMember.group_id == Group.id)
             .where(GroupMember.student_id == user.id, Group.deleted_at.is_(None))
             .options(selectinload(Group.subject))
-            .order_by(ScheduleSlot.weekday, ScheduleSlot.start_time)
         )
     ).all()
+    # Soonest first, each class on its own clock: the student's "Next" reads the
+    # first row, and weekday order showed Monday's lesson on a Wednesday (T-083).
+    zones = await class_zones(db, list({group.id for _, group in rows}))
+    rows = sorted(rows, key=lambda row: days_until(row[0], now_in(zones.get(row[1].id))))
     return [
         UpcomingScheduleSlot(
             id=slot.id,

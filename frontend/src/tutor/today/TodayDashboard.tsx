@@ -294,7 +294,11 @@ function DashboardMain({
   const { toast, showToast } = useToast();
 
   const line1 = verdictLine1(view);
-  const line2 = verdictLine2(view);
+  // Count today's lessons from the agenda once it has loaded: it follows the
+  // teaching plan (a moved or cancelled lesson), the timetable alone does not,
+  // and the line must agree with the list under it (T-083).
+  const lessonsToday = overview.data?.agenda.length;
+  const line2 = verdictLine2(view, lessonsToday);
   const attentionItems = attention.data ?? [];
   const remarks = overview.data?.remarks ?? [];
   // The aggregate's review_count and the attention list are different measures
@@ -307,7 +311,8 @@ function DashboardMain({
   // one, so the sign-off must not be printed over a Needs-you list we could not
   // load (PROD-2).
   const loaded = overview.isSuccess && attention.isSuccess;
-  const clear = loaded && isClearDay(view) && attentionItems.length === 0 && remarks.length === 0;
+  const clear =
+    loaded && isClearDay(view, lessonsToday) && attentionItems.length === 0 && remarks.length === 0;
   // Classes with lessons not recorded against their plan keep the sign-off from
   // being printed, but do not change which sections open (task 6.6).
   const showSignOff = clear && (view.behind_classes ?? []).length === 0;
