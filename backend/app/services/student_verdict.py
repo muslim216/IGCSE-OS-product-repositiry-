@@ -38,7 +38,7 @@ class Verdict:
     #: Titles of the weakest topics below the tutor's threshold, lowest first.
     #: Empty for on_track and not_enough_data.
     reason_topics: list[str]
-    #: One neutral instruction, identical for every role.
+    #: One neutral statement of what the data shows, identical for every role.
     next_step: str
 
 
@@ -79,8 +79,7 @@ def student_verdict(
         # stands out" alone left a parent with a worry and no why (T-085).
         lowest_on_track = boundaries[ON_TRACK_MAX_INDEX]["grade"]
         next_step = (
-            f"Predicted grade {predicted_grade}, below the grade {lowest_on_track} "
-            "needed to be on track. No single topic is the cause: it is the overall "
-            "level of the work."
+            f"Predicted grade {predicted_grade}, and grade {lowest_on_track} or higher "
+            "is on track. No single topic is weak, so it's the work as a whole."
         )
     return Verdict(status=cast(VerdictStatus, band), reason_topics=reasons, next_step=next_step)

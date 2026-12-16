@@ -82,6 +82,15 @@ def test_a_worry_with_no_weak_topic_still_gives_its_reason():
     assert v.status == "needs_attention"
     assert v.reason_topics == []
     assert v.next_step == (
-        "Predicted grade 6, below the grade 7 needed to be on track. "
-        "No single topic is the cause: it is the overall level of the work."
+        "Predicted grade 6, and grade 7 or higher is on track. "
+        "No single topic is weak, so it's the work as a whole."
     )
+
+
+def test_the_reason_reads_on_a_letter_scale_too():
+    letters = [
+        {"grade": g, "min_score": m} for g, m in (("A*", 90), ("A", 80), ("B", 70), ("C", 60))
+    ]
+    v = student_verdict(score=62, predicted_grade="C", boundaries=letters, weak_topics=[])
+    assert v.status == "needs_attention"
+    assert v.next_step.startswith("Predicted grade C, and grade B or higher is on track.")
