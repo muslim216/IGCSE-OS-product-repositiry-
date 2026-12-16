@@ -423,14 +423,15 @@ async def test_class_card_next_lesson_uses_the_class_clock_not_utc(
 
 
 async def test_student_lessons_list_the_next_one_first(client, tutor, group, monkeypatch):
-    """The student's home reads the first row as "Next": on a Wednesday that is
-    Thursday's lesson, not Monday's."""
+    """The student's home reads the first row as "Next". At 01:00 Wednesday in
+    Qatar that is Thursday's lesson: not Monday's (weekday order), and not
+    Tuesday 23:00's (which UTC, still on Tuesday 22:00, would put first)."""
     await _set_org_zone("Asia/Qatar")
     monkeypatch.setattr("app.api.me.now_in", _frozen_now_in)
-    for weekday in (0, 3):
+    for weekday, start in ((0, "09:00"), (1, "23:00"), (3, "09:00")):
         await client.post(
             f"/api/v1/groups/{group['id']}/lessons",
-            json={"weekday": weekday, "start_time": "09:00", "duration_min": 60},
+            json={"weekday": weekday, "start_time": start, "duration_min": 60},
             headers=tutor["headers"],
         )
     invite = await client.post(f"/api/v1/groups/{group['id']}/invites", headers=tutor["headers"])
@@ -446,4 +447,4 @@ async def test_student_lessons_list_the_next_one_first(client, tutor, group, mon
     headers = {"Authorization": f"Bearer {student.json()['tokens']['access_token']}"}
 
     lessons = (await client.get("/api/v1/me/lessons", headers=headers)).json()
-    assert [row["weekday"] for row in lessons] == [3, 0]
+    assert [row["weekday"] for row in lessons] == [3, 0, 1]

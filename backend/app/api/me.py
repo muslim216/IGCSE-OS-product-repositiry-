@@ -72,7 +72,10 @@ async def my_lessons(db: DbSession, user: CurrentUser) -> list[UpcomingScheduleS
     # Soonest first, each class on its own clock: the student's "Next" reads the
     # first row, and weekday order showed Monday's lesson on a Wednesday (T-083).
     zones = await class_zones(db, list({group.id for _, group in rows}))
-    rows = sorted(rows, key=lambda row: days_until(row[0], now_in(zones.get(row[1].id))))
+    now_by_class = {gid: now_in(zone) for gid, zone in zones.items()}
+    rows = sorted(
+        rows, key=lambda row: days_until(row[0], now_by_class.get(row[1].id) or now_in(None))
+    )
     return [
         UpcomingScheduleSlot(
             id=slot.id,

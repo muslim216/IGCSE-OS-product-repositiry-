@@ -294,10 +294,11 @@ function DashboardMain({
   const { toast, showToast } = useToast();
 
   const line1 = verdictLine1(view);
-  // Count today's lessons from the agenda once it has loaded: it follows the
-  // teaching plan (a moved or cancelled lesson), the timetable alone does not,
-  // and the line must agree with the list under it (T-083).
-  const lessonsToday = overview.data?.agenda.length;
+  // Count today's lessons from the agenda: it follows the teaching plan (a moved
+  // or cancelled lesson), the timetable alone does not, and the line must agree
+  // with the list under it (T-083). Unknown until it loads: no clause, never the
+  // timetable's count standing in for it.
+  const lessonsToday = overview.data?.agenda.length ?? null;
   const line2 = verdictLine2(view, lessonsToday);
   const attentionItems = attention.data ?? [];
   const remarks = overview.data?.remarks ?? [];

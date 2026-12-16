@@ -60,11 +60,10 @@ export function verdictLine1(view: TodayView): string {
  * Line 2: clauses joined by " · ", each omitted when its count is zero (copy
  * §4.3). A clause whose count is zero is never rendered as "0" — if every clause
  * is zero the line itself is absent and the section terminal carries the meaning.
+ * `lessons` is the agenda's count, never the timetable's, so the line agrees with
+ * the list under it (T-083); null while the agenda is unknown leaves the clause out.
  */
-export function verdictLine2(
-  view: TodayView,
-  lessons: number = view.lessons.length,
-): string | null {
+export function verdictLine2(view: TodayView, lessons: number | null): string | null {
   const clauses: string[] = [];
   if (lessons === 1) clauses.push("One lesson today");
   else if (lessons > 1) clauses.push(`${capitalize(countWord(lessons))} lessons today`);
@@ -83,7 +82,7 @@ export function verdictLine2(
 
 /** True when the whole surface is clear, so the day can end with a sentence
     rather than a screen of empty panels (copy §4.4, UX-29). */
-export function isClearDay(view: TodayView, lessons: number = view.lessons.length): boolean {
+export function isClearDay(view: TodayView, lessons: number | null): boolean {
   return (
     view.class_count > 0 &&
     lessons === 0 &&

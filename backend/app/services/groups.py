@@ -152,7 +152,8 @@ def days_until(slot: ScheduleSlot, now: datetime) -> tuple[int, time]:
 
 async def class_zones(session: AsyncSession, group_ids: list[int]) -> dict[int, str | None]:
     """Each class's effective zone in one query: its tutor's override, else the
-    organization's (the rule `plan_start_times.class_zone` uses for one class)."""
+    organization's (the rule `plan_start_times.class_zone` uses for one class).
+    Returns zone names only, and `group_ids` must already be scoped to the caller."""
     if not group_ids:
         return {}
     rows = await session.execute(
