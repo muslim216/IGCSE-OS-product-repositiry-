@@ -435,7 +435,7 @@ test("a photographed submission shows no typed-answer panel at all", async () =>
   stubSubmission([mark({ question_id: 1, needs_review: true })]);
   renderPage();
 
-  await screen.findByText(/marks need your decision/);
+  await screen.findByText(/marks are waiting for you/);
   expect(screen.queryByText("What the student typed")).toBeNull();
 });
 

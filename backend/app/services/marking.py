@@ -649,6 +649,7 @@ async def _run_marking(session: AsyncSession, submission: Submission) -> None:
 
     flagged = submission.typed_flag_reason is not None
     drafts_by_number = {d.number.lstrip("Qq"): d for d in result.questions}
+    auto_finalize = get_settings().marking_auto_finalize
     for q in questions:
         draft = drafts_by_number.get(q.number) or drafts_by_number.get(q.number.lstrip("Qq"))
         mark = existing_marks.get(q.id)
@@ -708,7 +709,7 @@ async def _run_marking(session: AsyncSession, submission: Submission) -> None:
             mark.final_marks = mark.ai_marks
             mark.final_feedback = mark.ai_feedback
             mark.auto_finalized = True
-            mark.needs_review = not get_settings().marking_auto_finalize
+            mark.needs_review = not auto_finalize
         else:
             # No official scheme, low confidence, nothing to mark, or the typed
             # answer addressed the marker: the AI's number is a suggestion for

@@ -623,7 +623,7 @@ export default function SubmissionReviewPage() {
           </h2>
           <p className="text-sm text-ink-500">
             {reviewCount > 0
-              ? `${reviewCount} of ${s.marks.length} marks need your decision`
+              ? `${reviewCount} of ${s.marks.length} marks are waiting for you`
               : "Every mark was made confidently — nothing needs your decision"}
           </p>
           {s.marks.map((m) => (

@@ -4,6 +4,7 @@ a student can contest any mark that counted."""
 
 import pytest
 from sqlalchemy import select
+from sqlalchemy.orm import selectinload
 
 from app.db import async_session
 from app.models import (
@@ -12,12 +13,15 @@ from app.models import (
     Job,
     JobStatus,
     MarkOverrideAudit,
+    Notification,
+    NotificationKind,
     QuestionMark,
     RemarkRequest,
     RemarkRequestStatus,
     Submission,
     SubmissionStatus,
 )
+from app.services.attempts import attempt_is_locked
 from app.workers.jobs import process_one_job
 from tests.conftest import PNG_BYTES, fake_extraction
 
@@ -885,8 +889,9 @@ async def test_with_auto_finalize_off_a_confident_mark_waits_for_the_tutor(
         f"/api/v1/assignments/{assignment_all_scheme}/my-submission",
         headers=student["headers"],
     )
-    assert view.json()["status"] != "marked"
+    assert view.json()["status"] == "being_marked"
     assert view.json().get("total") is None
+    assert not view.json().get("marks")
 
     # It is in the tutor's queue, with the AI's marks already filled in.
     queue = await client.get("/api/v1/submissions/review-queue", headers=tutor["headers"])
@@ -897,9 +902,31 @@ async def test_with_auto_finalize_off_a_confident_mark_waits_for_the_tutor(
     assert sorted(m["final_marks"] for m in marks) == [2, 3]
     assert all(m["needs_review"] for m in marks)
 
-    # Nothing has reached readiness.
+    # Nothing has reached readiness, and nobody was told it is marked.
     async with async_session() as session:
         assert (await session.scalars(select(Evidence))).all() == []
+        told = await session.scalars(
+            select(Notification).where(Notification.kind == NotificationKind.marked_work_ready)
+        )
+        assert told.all() == []
+
+    # The student may still replace their pages: nothing on them has counted.
+    async with async_session() as session:
+        submission = await session.scalar(
+            select(Submission)
+            .where(Submission.id == sid)
+            .options(selectinload(Submission.marks))
+        )
+        assert attempt_is_locked(submission) is False
+
+    # And cannot spend their one remark request on a mark they cannot see.
+    question_id = marks[0]["question_id"]
+    remark = await client.post(
+        f"/api/v1/submissions/{sid}/questions/{question_id}/remark-request",
+        json={"reason": "checking"},
+        headers=student["headers"],
+    )
+    assert remark.status_code == 409
 
 
 async def test_with_auto_finalize_off_one_finalize_accepts_the_ai_marks(
@@ -935,5 +962,10 @@ async def test_with_auto_finalize_off_one_finalize_accepts_the_ai_marks(
     assert view.json()["total"] == 5
     async with async_session() as session:
         assert (await session.scalars(select(Evidence))).all() != []
+        # Signed off by the tutor, so no longer counted as standing unchecked.
+        rows = (
+            await session.scalars(select(QuestionMark).where(QuestionMark.submission_id == sid))
+        ).all()
+        assert rows and not any(r.auto_finalized or r.needs_review for r in rows)
     queue = await client.get("/api/v1/submissions/review-queue", headers=tutor["headers"])
     assert queue.json() == []
