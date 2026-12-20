@@ -311,12 +311,11 @@ test("with no classes the surface offers the one useful action", async () => {
   stubFetch(EMPTY_VIEW);
   renderDashboard();
   // Reached only when the onboarding read says the tutor is out of the flow yet
-  // there is no class (or the read failed): a plain statement and one link.
-  expect(await screen.findByText("No classes yet.")).toBeInTheDocument();
-  expect(screen.getByRole("link", { name: "Open Subject setup" })).toHaveAttribute(
-    "href",
-    "/tutor/subject-setup",
-  );
+  // there is no class (or the read failed): one thing to do, and one link.
+  expect(
+    await screen.findByRole("heading", { name: "Set up your first class" }),
+  ).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Start" })).toHaveAttribute("href", "/tutor/start");
 });
 
 test("the page is dated in the organization's day, the one its lessons were chosen in", async () => {

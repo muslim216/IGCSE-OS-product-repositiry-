@@ -1,0 +1,235 @@
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import App from "../App";
+import { AuthProvider } from "../auth/AuthContext";
+
+/* The three steps every tutor starts with (T-094). The server is faked as a
+   small store, so what matters can be seen: one press makes one class, a failure
+   carries on from where it stopped, and nothing holds a tutor here. */
+
+let calls: { method: string; path: string; body: unknown }[];
+let groups: { id: number; name: string }[];
+let members: { id: number; name: string }[];
+let invites: { code: string }[];
+let hidden: string[];
+let failLessons: number;
+let failSyllabus: boolean;
+
+const OFF = { key: "account_basics", kind: "defaulted", state: "set_by_you" };
+
+function stub() {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const path = new URL(String(input), "http://localhost").pathname.replace("/api/v1", "");
+      const method = init?.method ?? "GET";
+      const body =
+        init?.body instanceof FormData
+          ? Object.fromEntries(init.body.entries())
+          : init?.body
+            ? JSON.parse(String(init.body))
+            : undefined;
+      if (method !== "GET") calls.push({ method, path, body });
+      const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status });
+      if (path === "/auth/me") return json({ id: 1, email: "t@e.com", role: "tutor", name: "T" });
+      if (path === "/onboarding")
+        return json({
+          complete: false,
+          in_flow: true,
+          account: OFF,
+          subjects: groups.length
+            ? [
+                {
+                  subject_id: 3,
+                  subject_name: "Chemistry",
+                  required: [],
+                  items: [],
+                  reviewed_count: 0,
+                  review_total: 0,
+                  classes: groups.map((g) => ({ group_id: g.id, group_name: g.name, steps: [] })),
+                },
+              ]
+            : [],
+          next_step: null,
+        });
+      if (path.startsWith("/me/dismissals")) {
+        if (method === "PUT") hidden.push(path.split("/dismissals/")[1]);
+        return method === "GET" ? json({ keys: hidden }) : new Response(null, { status: 204 });
+      }
+      if (path === "/subjects" && method === "POST") return json({ id: 3, ...body }, 201);
+      if (path === "/groups" && method === "POST") {
+        groups.push({ id: 5, name: body.name });
+        return json({ id: 5, name: body.name }, 201);
+      }
+      if (path === "/groups/5/lessons" && method === "POST") {
+        if (failLessons-- > 0) return json({ detail: "Down" }, 500);
+        return json({ id: 1 }, 201);
+      }
+      if (path === "/groups/5/invites") {
+        if (method === "POST") {
+          invites = [{ code: "ABC" }];
+          return json(invites[0], 201);
+        }
+        return json(invites);
+      }
+      if (path === "/groups/5")
+        return json({ id: 5, name: groups[0]?.name, subject: { id: 3 }, members });
+      if (path === "/syllabus-uploads" && failSyllabus) return json({ detail: "Too big" }, 413);
+      if (path === "/assignments/upload") return json({ id: 9 }, 201);
+      return json([]);
+    }),
+  );
+}
+
+function open(at = "/tutor") {
+  localStorage.setItem("avora-tokens", JSON.stringify({ access_token: "t", token_type: "bearer" }));
+  render(
+    <QueryClientProvider
+      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+    >
+      <AuthProvider>
+        <MemoryRouter initialEntries={[at]}>
+          <App />
+        </MemoryRouter>
+      </AuthProvider>
+    </QueryClientProvider>,
+  );
+}
+
+beforeEach(() => {
+  calls = [];
+  groups = [];
+  members = [];
+  invites = [];
+  hidden = [];
+  failLessons = 0;
+  failSyllabus = false;
+  stub();
+});
+afterEach(() => {
+  cleanup();
+  localStorage.clear();
+  vi.unstubAllGlobals();
+});
+
+const made = (path: string) => calls.filter((c) => c.method === "POST" && c.path === path);
+
+async function fillClass() {
+  fireEvent.change(await screen.findByLabelText("Class name"), { target: { value: "Year 10" } });
+  fireEvent.change(screen.getByLabelText("Subject"), { target: { value: "new-0620" } });
+  fireEvent.click(screen.getByRole("button", { name: "Monday" }));
+  fireEvent.click(screen.getByRole("button", { name: "Wednesday" }));
+}
+const next = () => fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+
+test("a new tutor lands on the first step and goes from nothing to a first homework", async () => {
+  open();
+  expect(await screen.findByRole("heading", { level: 1, name: "Your class" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Continue" })).toBeDisabled();
+  await fillClass();
+  next();
+
+  expect(
+    await screen.findByRole("heading", { level: 1, name: "Add your students" }),
+  ).toBeInTheDocument();
+  expect(made("/subjects")[0].body).toEqual({
+    name: "Chemistry",
+    code: "0620",
+    exam_board: "Cambridge IGCSE",
+    level: "igcse",
+    grade_scale: "A*-G",
+  });
+  expect(made("/groups/5/lessons").map((c) => (c.body as { weekday: number }).weekday)).toEqual([
+    0, 2,
+  ]);
+  // One link is made, and only because there was none.
+  expect(await screen.findByText(/\/join\/ABC$/)).toBeInTheDocument();
+  expect(made("/groups/5/invites")).toHaveLength(1);
+  expect(screen.getByText(/Nobody yet/)).toBeInTheDocument();
+  next();
+
+  expect(
+    await screen.findByRole("heading", { level: 1, name: "Set the first homework" }),
+  ).toBeInTheDocument();
+  const picker = document.querySelectorAll<HTMLInputElement>('input[type="file"]')[0];
+  fireEvent.change(picker, { target: { files: [new File(["x"], "energetics_A.pdf")] } });
+  expect(screen.getByLabelText("Title")).toHaveValue("energetics A");
+  fireEvent.click(screen.getByRole("button", { name: "Set homework" }));
+  expect(await screen.findByRole("heading", { name: "Year 10 is ready" })).toBeInTheDocument();
+  expect(made("/assignments/upload")[0].body).toMatchObject({
+    group_id: "5",
+    title: "energetics A",
+  });
+});
+
+test("after a failure part way, trying again carries on and never makes a second class", async () => {
+  failLessons = 1;
+  open("/tutor/start");
+  await fillClass();
+  next();
+  expect(await screen.findByRole("alert")).toBeInTheDocument();
+  next();
+  await screen.findByRole("heading", { level: 1, name: "Add your students" });
+  expect(made("/subjects")).toHaveLength(1);
+  expect(made("/groups")).toHaveLength(1);
+});
+
+test("a syllabus that fails to upload does not hold the tutor back, and is said", async () => {
+  failSyllabus = true;
+  open("/tutor/start");
+  await fillClass();
+  const picker = document.querySelector<HTMLInputElement>('input[type="file"]')!;
+  fireEvent.change(picker, { target: { files: [new File(["x"], "0620.pdf")] } });
+  next();
+  await screen.findByRole("heading", { level: 1, name: "Add your students" });
+  expect(screen.getByText(/the syllabus didn't upload/)).toBeInTheDocument();
+});
+
+test("a subject not on the list is typed in, and nothing is assumed about its grades", async () => {
+  open("/tutor/start");
+  await fillClass();
+  fireEvent.change(screen.getByLabelText("Subject"), { target: { value: "other" } });
+  fireEvent.change(screen.getByLabelText("Subject name"), { target: { value: "Geography" } });
+  fireEvent.change(screen.getByLabelText("Exam board"), { target: { value: "Cambridge IGCSE" } });
+  fireEvent.change(screen.getByLabelText(/^Syllabus code/), { target: { value: "0460" } });
+  expect(screen.getByRole("button", { name: "Continue" })).toBeDisabled();
+  fireEvent.change(screen.getByLabelText("Grades"), { target: { value: "9-1" } });
+  expect(screen.getByRole("button", { name: "Continue" })).toBeEnabled();
+});
+
+test("Finish later goes to Today at once and is remembered", async () => {
+  open();
+  fireEvent.click(await screen.findByRole("button", { name: "Finish later" }));
+  expect(
+    await screen.findByRole("heading", { level: 1, name: "Set up your first class" }),
+  ).toBeInTheDocument();
+  await waitFor(() => expect(hidden).toEqual(["setup_guide"]));
+  expect(screen.getByRole("link", { name: "Start" })).toHaveAttribute("href", "/tutor/start");
+});
+
+test("a refresh on step 2 stays there, with the students who have joined", async () => {
+  groups = [{ id: 5, name: "Year 10" }];
+  members = [{ id: 8, name: "Nour Hassan" }];
+  invites = [{ code: "LIVE" }];
+  open("/tutor/start?class=5&step=2");
+  expect(await screen.findByText("Nour Hassan")).toBeInTheDocument();
+  expect(await screen.findByText(/\/join\/LIVE$/)).toBeInTheDocument();
+  // Making another would switch off the link already sent to the class.
+  expect(made("/groups/5/invites")).toHaveLength(0);
+});
+
+test("the tour says it is a sample, walks every stop, and can be left at any point", async () => {
+  open("/tutor/tour");
+  expect(await screen.findByText(/This is a sample/)).toBeInTheDocument();
+  for (let i = 1; i < 9; i += 1) {
+    expect(screen.getByText(`${i} of 9`)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "End tour" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+  }
+  fireEvent.click(screen.getByRole("button", { name: "See how it fits together" }));
+  expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("How Avora fits together");
+  // Motion is off here, so every caption is simply there to read.
+  expect(screen.getByText(/Avora never sets it for you/)).toBeInTheDocument();
+});

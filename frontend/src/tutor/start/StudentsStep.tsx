@@ -32,6 +32,8 @@ export default function StudentsStep({
   const code = invites.data?.[0]?.code;
   const link = code ? `${window.location.origin}/join/${code}` : null;
   const failed = invites.error ?? make.error;
+  // A phone's own share sheet, which is where WhatsApp is.
+  const canShare = typeof navigator.share === "function";
   const [copied, setCopied] = useState<"yes" | "no" | null>(null);
 
   return (
@@ -45,6 +47,19 @@ export default function StudentsStep({
         {link ? (
           <div className="mt-2 flex items-center gap-3 rounded-lg border border-line bg-surface-muted px-3 py-2">
             <code className="min-w-0 flex-1 break-all text-sm text-ink-900">{link}</code>
+            {canShare && (
+              <Button
+                size="sm"
+                onClick={() =>
+                  // Closing the phone's own sheet rejects; that is not a failure.
+                  void navigator
+                    .share({ text: `Join ${group.name} on Avora: ${link}` })
+                    .catch(() => undefined)
+                }
+              >
+                Share
+              </Button>
+            )}
             <Button
               variant="secondary"
               size="sm"
