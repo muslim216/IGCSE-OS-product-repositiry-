@@ -239,8 +239,9 @@ async def edit_draft(
         upload.draft = tidy_for_save(body.model_dump())
     except DraftNotValid as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from None
-    if upload.status == SyllabusUploadStatus.extraction_failed:
-        upload.status = SyllabusUploadStatus.review
+    # What the tutor typed is now the draft, whatever a read still behind it
+    # brings back: `extract_syllabus` leaves one in `review` alone.
+    upload.status = SyllabusUploadStatus.review
     await db.commit()
     return await _detail(db, upload)
 
@@ -256,8 +257,9 @@ async def retry_syllabus_extraction(
     await _refuse_while_a_read_is_running(db, user.organization_id)
     # Asked again now the workspace is held: the read may have finished, or the
     # tutor corrected the draft, since the row was loaded. Starting over then
-    # would replace the draft just made.
-    await db.refresh(upload)
+    # would replace the draft just made. The row is locked as well, because an
+    # edit to the draft does not take the workspace's lock.
+    await db.refresh(upload, with_for_update=True)
     _refuse_unless_retryable(upload)
     upload.status = SyllabusUploadStatus.extracting
     upload.error = None

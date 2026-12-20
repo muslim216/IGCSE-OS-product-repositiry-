@@ -388,7 +388,7 @@ def _busy(request: Request, exc: Exception) -> JSONResponse:
     )
 
 
-async def _invalid_request(request: Request, exc: Exception) -> Response:
+def _invalid_request(request: Request, exc: Exception) -> Response:
     """A request that does not fit its schema: FastAPI's own 422 and shape, less
     the two things in it that could fail to be written (T-034).
 
