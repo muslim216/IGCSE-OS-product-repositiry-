@@ -189,6 +189,11 @@ export default function AssignmentCreatePage() {
 
   const canSubmit = reuseId !== "" || form.title.trim() !== "";
 
+  let titleHint: string | undefined;
+  if (reuseId !== "") titleHint = "Leave it empty to use that paper's title.";
+  else if (file && form.title.trim() === "")
+    titleHint = "Students see this title, so give the paper a name.";
+
   return (
     <div className="max-w-2xl">
       {/* Rendered inside the class layout, whose header already carries the
@@ -270,17 +275,7 @@ export default function AssignmentCreatePage() {
 
         {/* Always in view: students see this title, and it used to be the file's
             raw name unless the tutor opened the details to change it. */}
-        <Field
-          label="Title"
-          hint={
-            reuseId !== ""
-              ? "Leave it empty to use that paper's title."
-              : file && form.title.trim() === ""
-                ? "Students see this title, so give the paper a name."
-                : undefined
-          }
-          optional={reuseId !== ""}
-        >
+        <Field label="Title" hint={titleHint} optional={reuseId !== ""}>
           <Input
             placeholder="e.g. Atomic structure homework"
             maxLength={255}

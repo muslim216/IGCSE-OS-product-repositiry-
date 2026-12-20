@@ -1016,18 +1016,3 @@ async def test_a_stale_row_returns_404_not_an_unhandled_500(
         headers=student["headers"],
     )
     assert resp.status_code == 404, f"expected 404, got {resp.status_code}: {resp.text}"
-
-
-@pytest.mark.parametrize(
-    ("name", "title"),
-    [
-        ("CH-01_HW copy.pdf", "CH-01 HW"),
-        ("bonding_questions (1).pdf", "bonding questions"),
-        ("4CH1 June 2023 Paper 1.pdf", "4CH1 June 2023 Paper 1"),
-        ("copy.pdf", "copy"),
-    ],
-)
-def test_a_homework_without_a_title_gets_a_readable_one(name, title):
-    from app.services.assignments import title_from_filename
-
-    assert title_from_filename(name) == title

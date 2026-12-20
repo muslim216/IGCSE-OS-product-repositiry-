@@ -131,7 +131,9 @@ export default function TodayDashboard() {
   // Data first, then the error: a refetch that fails must not blank a zone
   // already known, and a first load that fails falls back to UTC, as the server
   // does, rather than leaving the page without its date.
-  const orgZone = org.data ? org.data.timezone || "UTC" : org.isError ? "UTC" : null;
+  let orgZone: string | null = null;
+  if (org.data) orgZone = org.data.timezone || "UTC";
+  else if (org.isError) orgZone = "UTC";
   const dayZone = myZone || orgZone;
 
   const body = renderBody({

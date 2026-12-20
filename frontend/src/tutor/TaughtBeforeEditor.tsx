@@ -327,13 +327,15 @@ export default function TaughtBeforeEditor({
   }
 
   const saved = answer.data;
-  const savedSummary = !saved.answered
-    ? "Not answered yet."
-    : `You answered${saved.answered_at ? ` on ${formatDate(saved.answered_at)}` : ""}: ${
-        saved.topic_ids.length === 0
-          ? "nothing taught before Avora."
-          : `${plural(saved.topic_ids.length)} ticked.`
-      }`;
+  let savedSummary = "Not answered yet.";
+  if (saved.answered) {
+    const when = saved.answered_at ? ` on ${formatDate(saved.answered_at)}` : "";
+    const what =
+      saved.topic_ids.length === 0
+        ? "nothing taught before Avora."
+        : `${plural(saved.topic_ids.length)} ticked.`;
+    savedSummary = `You answered${when}: ${what}`;
+  }
   const lessonCount = [...validIds].filter((id) => inLessons.has(id)).length;
   const lessonSummary =
     lessonCount > 0 ? `${plural(lessonCount)} already taught in recorded lessons. ` : "";
