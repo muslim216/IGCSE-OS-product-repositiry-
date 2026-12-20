@@ -208,7 +208,11 @@ export default function ClassStep({
                 aria-pressed={on}
                 aria-label={day}
                 onClick={() =>
-                  setDays(on ? days.filter((d) => d !== weekday) : [...days, weekday].sort())
+                  setDays((now) =>
+                    now.includes(weekday)
+                      ? now.filter((d) => d !== weekday)
+                      : [...now, weekday].sort((a, b) => a - b),
+                  )
                 }
                 className={`min-h-10 min-w-14 rounded-lg border px-3 text-sm font-medium transition ${
                   on

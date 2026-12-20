@@ -19,6 +19,15 @@ let failSyllabus: boolean;
 
 const OFF = { key: "account_basics", kind: "defaulted", state: "set_by_you" };
 
+const NOTHING_TODAY = {
+  classes: [],
+  lessons: [],
+  review_count: 0,
+  class_count: 0,
+  joined_student_count: 0,
+  classes_with_evidence: 0,
+};
+
 function stub() {
   vi.stubGlobal(
     "fetch",
@@ -77,6 +86,8 @@ function stub() {
       if (path === "/groups/5")
         return json({ id: 5, name: groups[0]?.name, subject: { id: 3 }, members });
       if (path === "/syllabus-uploads" && failSyllabus) return json({ detail: "Too big" }, 413);
+      if (path === "/today") return json({ ...NOTHING_TODAY, class_count: groups.length });
+      if (path === "/today/overview") return json({ detail: "Not needed here" }, 500);
       if (path === "/assignments/upload") return json({ id: 9 }, 201);
       return json([]);
     }),
@@ -158,6 +169,10 @@ test("a new tutor lands on the first step and goes from nothing to a first homew
   expect(screen.getByLabelText("Title")).toHaveValue("energetics A");
   fireEvent.click(screen.getByRole("button", { name: "Set homework" }));
   expect(await screen.findByRole("heading", { name: "Year 10 is ready" })).toBeInTheDocument();
+  // And the way out is Today, not step 1 again: "no class yet" is old news.
+  fireEvent.click(screen.getByRole("link", { name: "Go to Today" }));
+  expect(await screen.findByRole("button", { name: "Schedule a lesson" })).toBeInTheDocument();
+  expect(screen.queryByRole("heading", { name: "Your class" })).not.toBeInTheDocument();
   expect(made("/assignments/upload")[0].body).toMatchObject({
     group_id: "5",
     title: "energetics A",
@@ -205,6 +220,7 @@ test("Finish later goes to Today at once and is remembered", async () => {
   expect(
     await screen.findByRole("heading", { level: 1, name: "Set up your first class" }),
   ).toBeInTheDocument();
+  expect(document.title).toMatch(/^Today/);
   await waitFor(() => expect(hidden).toEqual(["setup_guide"]));
   expect(screen.getByRole("link", { name: "Start" })).toHaveAttribute("href", "/tutor/start");
 });

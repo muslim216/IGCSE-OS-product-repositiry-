@@ -59,7 +59,9 @@ export default function TodayDashboard() {
   // "Finish later" is remembered, and also carried by the link that came here: it
   // must hold at once, not only when the server has answered.
   const later = (state as { later?: boolean } | null)?.later === true;
-  const deciding = starting && !later && !dismissals.settled;
+  // Asked again before sending anyone to the first step: the answer already held
+  // may be from before they made the class they have just come from.
+  const deciding = starting && !later && (!dismissals.settled || onboarding.isFetching);
   const start = starting && !later && !deciding && !dismissals.isHidden(START_KEY);
 
   // Skeleton on the first answer only. A failed read is retried when the Setup

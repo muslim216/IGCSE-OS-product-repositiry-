@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check } from "lucide-react";
 import { getGroup } from "../../api/groups";
 import { Button, buttonClasses } from "../../components/controls";
-import { ErrorState, PageHeader, PageSkeleton } from "../../components/page";
+import { ErrorState, PageHeader, PageSkeleton, useDocumentTitle } from "../../components/page";
 import { SectionCard } from "../../components/ui";
 import { useDismissals } from "../../lib/dismissals";
 import { formatDate } from "../../lib/dates";
@@ -247,6 +247,7 @@ export default function StartPage() {
 
 /** Today for a tutor with no class who chose to finish later. */
 export function StartCard() {
+  useDocumentTitle("Today");
   return (
     <SectionCard className="flex flex-wrap items-center justify-between gap-4">
       <div>
