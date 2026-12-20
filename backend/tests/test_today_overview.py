@@ -45,6 +45,12 @@ async def _overview(tutor, now=NOW):
         return await build_overview(s, user, now)
 
 
+async def _made_at(group, when):
+    async with async_session() as s:
+        await s.execute(update(Group).where(Group.id == group["id"]).values(created_at=when))
+        await s.commit()
+
+
 async def _lesson(group_id, day, *, start=None, minutes=60, org_id=None):
     async with async_session() as s:
         org = org_id or await s.scalar(select(Group.organization_id).where(Group.id == group_id))
@@ -198,12 +204,21 @@ async def test_the_week_lists_each_lesson_once_wherever_it_came_from(client, tut
 
 
 async def test_the_week_of_a_class_without_a_plan_is_its_timetable(client, tutor, group):
+    await _made_at(group, LONG_AGO)
     await add_timetable(group, MON.weekday(), time(9, 0))
     await add_timetable(group, FRI.weekday(), time(9, 0))
     await _lesson(group["id"], MON, start=time(9, 0))
     rows = (await _overview(tutor)).week_lessons
     # Monday's lesson was recorded, so it is one row and not two.
     assert [(r.lesson_date, r.recorded) for r in rows] == [(MON, True), (FRI, False)]
+
+
+async def test_a_class_made_mid_week_has_no_lessons_before_it_existed(client, tutor, group):
+    await _made_at(group, NOW)  # Wednesday
+    for day in (TUE, WED, FRI):
+        await add_timetable(group, day.weekday(), time(9, 0))
+    rows = (await _overview(tutor)).week_lessons
+    assert [r.lesson_date for r in rows] == [WED, FRI]
 
 
 async def test_another_tutors_class_is_excluded_from_every_aggregate(
