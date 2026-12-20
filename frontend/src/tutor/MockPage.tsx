@@ -24,7 +24,7 @@ import {
 import { EmptyState, SectionCard, SectionHeader } from "../components/ui";
 import { friendlyError } from "../lib/errors";
 import { formatDuration } from "../lib/schedule";
-import { formatDayMonth } from "../lib/timezones";
+import { formatDate } from "../lib/dates";
 import { mockStatusLine } from "./MarkedMocks";
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
@@ -111,7 +111,7 @@ function Results({ mockId }: Readonly<{ mockId: number }>) {
                 <td className="py-2.5 pr-4 text-ink-700">
                   {r.submitted_at ? (
                     <>
-                      {formatDayMonth(new Date(r.submitted_at))}
+                      {formatDate(r.submitted_at)}
                       {r.measured_minutes != null && (
                         <span className="text-ink-500">
                           {" "}

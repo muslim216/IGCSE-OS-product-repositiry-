@@ -2,20 +2,9 @@ import { Link } from "react-router-dom";
 import type { ChapterPrompt } from "../../api/today";
 import NotNow from "../../components/NotNow";
 import { useReportHidden, type Dismissals } from "../../lib/dismissals";
+import { shortDay } from "../../lib/dates";
 
 const promptKey = (p: ChapterPrompt) => `chapter_prompt:${p.group_id}:${p.chapter_id}`;
-
-/** "Mon 12 Oct". The plan's dates are calendar dates with no zone, so they are
-    parsed as local noon-free parts rather than through `new Date(iso)`, which
-    reads a bare date as UTC midnight and can print the day before. */
-function shortDate(iso: string): string {
-  const [y, m, d] = iso.split("-").map(Number);
-  return new Date(y, m - 1, d).toLocaleDateString(undefined, {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-  });
-}
 
 /**
  * "Coming up in your plan": chapters from an accepted plan that have begun, or
@@ -54,7 +43,7 @@ export default function ChapterPrompts({
           >
             <span className="text-ink-700">
               <span className="font-medium text-ink-900">{p.group_name}</span>{" "}
-              {p.started ? "is on" : `starts ${shortDate(p.starts_on)}:`} Chapter {p.chapter_code} ·{" "}
+              {p.started ? "is on" : `starts ${shortDay(p.starts_on)}:`} Chapter {p.chapter_code} ·{" "}
               {p.chapter_title}
               <span className="text-ink-500"> — no homework for it yet</span>
             </span>

@@ -6,7 +6,7 @@ import {
   type StudentAttendance,
 } from "../api/attendance";
 import { ABSENT } from "../lib/labels";
-import { shortDay } from "../lib/planDates";
+import { shortDay } from "../lib/dates";
 import { EmptyState, SectionCard, SectionHeader } from "./ui";
 
 /**

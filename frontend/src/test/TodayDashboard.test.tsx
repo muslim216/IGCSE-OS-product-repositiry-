@@ -6,6 +6,8 @@ import App from "../App";
 import { AuthProvider } from "../auth/AuthContext";
 import type { TodayOverview, TodayView } from "../api/today";
 import { roughMarkingTime } from "../tutor/today/WeekGlance";
+import { longToday } from "../lib/dates";
+import { detectedTimezone } from "../lib/timezones";
 
 const TUTOR = {
   id: 1,
@@ -341,13 +343,7 @@ test("the page is dated in the organization's day, the one its lessons were chos
           : answer(input, init),
       ),
     );
-    const label = (timeZone?: string) =>
-      new Date().toLocaleDateString(undefined, {
-        weekday: "long",
-        day: "numeric",
-        month: "long",
-        timeZone,
-      });
+    const label = (timeZone = detectedTimezone() ?? "UTC") => longToday(timeZone);
     expect(label("Pacific/Kiritimati")).not.toBe(label());
 
     renderDashboard();

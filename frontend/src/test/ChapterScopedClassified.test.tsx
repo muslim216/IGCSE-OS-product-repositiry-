@@ -256,7 +256,7 @@ test("swapping the file does not carry the old paper's chapter and notes over", 
   expect(calls[0].body).toEqual({ chapter_id: null, notes: null });
 });
 
-test("the title is optional only when there is a paper to name the homework after", async () => {
+test("the title is optional only when a reused paper already has one", async () => {
   stub({ classifieds: [CLASSIFIED] });
   renderPage();
   await openDetails();
@@ -274,8 +274,8 @@ test("the title is optional only when there is a paper to name the homework afte
   expect(title).toHaveAccessibleName(/^Title\s*\(optional\)$/);
   expect(screen.getByText("Leave it empty to use that paper's title.")).toBeInTheDocument();
 
-  // And a new file has its name.
+  // A new file suggests one, in a box the tutor must not leave empty (T-062).
   dropFile();
-  expect(screen.getByRole("textbox", { name: /^Title/ })).not.toBeRequired();
-  expect(screen.getByText("Leave it empty to use the file name.")).toBeInTheDocument();
+  expect(screen.getByRole("textbox", { name: /^Title/ })).toBeRequired();
+  expect(screen.getByRole("textbox", { name: /^Title/ })).not.toHaveValue("");
 });

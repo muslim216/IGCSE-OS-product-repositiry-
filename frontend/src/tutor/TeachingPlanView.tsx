@@ -18,29 +18,13 @@ import { useMyTimezone } from "../auth/AuthContext";
 import { listChapters, type Chapter } from "../api/syllabus";
 import { Check, MoreHorizontal } from "lucide-react";
 import { friendlyError } from "../lib/errors";
-import { shortDay } from "../lib/planDates";
+import { formatCalendarDate, formatDate, shortDay } from "../lib/dates";
 import { dayKeyIn } from "../lib/timezones";
 import { SectionCard } from "../components/ui";
 import { Button, Input, Select } from "../components/controls";
 import { ConfirmDialog, ErrorState, SectionSkeleton } from "../components/page";
 
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const POLL_MS = 3000;
-
-/** "2027-05-10" -> "10 May 2027", from the parts: a bare date is not an instant. */
-function humanDate(iso: string): string {
-  const [y, m, d] = iso.split("-").map(Number);
-  return MONTHS[m - 1] ? `${d} ${MONTHS[m - 1]} ${y}` : iso;
-}
-
-/** An instant shown as a date in the viewer's own zone (the tutor's, here). */
-function localDate(instant: string): string {
-  return new Date(instant).toLocaleDateString(undefined, {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
-}
 
 /** "17:00:00" -> "17:00". null stays null: an unknown time is not midnight. */
 function hhmm(time: string | null | undefined): string | null {
@@ -164,7 +148,7 @@ function OutcomeBanner({ notes }: Readonly<{ notes: OutcomeNote[] }>) {
  *  is stated; a skip and a success stay quiet. */
 function ReflowNote({ reflow }: { reflow: ReflowOutcome | null | undefined }) {
   if (!reflow || !reflow.at) return null;
-  const when = localDate(reflow.at);
+  const when = formatDate(reflow.at);
   if (reflow.status === "failed") {
     return (
       <p role="alert" className="mt-3 rounded-md bg-risk-100 px-3 py-2 text-sm text-risk-600">
@@ -346,7 +330,7 @@ function SlotRow({
     );
   }
   const taught = slot.provenance === "confirmed" || slot.provenance === "completed";
-  const label = humanDate(slot.scheduled_date);
+  const label = formatCalendarDate(slot.scheduled_date);
   // Two lessons can share a date: the time, then the chapter, tell them apart.
   const at = hhmm(slot.start_time) ? ` at ${hhmm(slot.start_time)}` : "";
   const which = `${label}${at}, ${slot.chapter_code} ${slot.chapter_title}`;
@@ -567,7 +551,7 @@ function SlotList({
     weeks.map(([week, rows]) => (
       <div key={week}>
         <h5 className="text-xs font-medium uppercase tracking-wide text-ink-500">
-          Week of {humanDate(week)}
+          Week of {formatCalendarDate(week)}
         </h5>
         <ul className="mt-1 divide-y divide-line rounded-lg border border-line">
           {rows.map((slot) => (
@@ -791,9 +775,9 @@ export default function TeachingPlanView({
     <div className="mt-4">
       <h4 className="text-sm font-medium text-ink-900">Live plan</h4>
       <p className="text-sm text-ink-500">
-        Exam on {humanDate(live.exam_date)}.
-        {live.accepted_at ? ` Accepted ${localDate(live.accepted_at)}.` : ""} Edit any lesson at any
-        time; it stays accepted.
+        Exam on {formatCalendarDate(live.exam_date)}.
+        {live.accepted_at ? ` Accepted ${formatDate(live.accepted_at)}.` : ""} Edit any lesson at
+        any time; it stays accepted.
       </p>
       <ReflowNote reflow={live.outcome?.reflow} />
       {(live.slots ?? []).length === 0 ? (

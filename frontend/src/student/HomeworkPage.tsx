@@ -6,7 +6,7 @@ import { useMyTimezone } from "../auth/AuthContext";
 import { ErrorState, PageHeader, SectionSkeleton } from "../components/page";
 import { EmptyState, SectionCard } from "../components/ui";
 import { ABSENT } from "../lib/labels";
-import { formatDayMonth } from "../lib/timezones";
+import { formatDate } from "../lib/dates";
 
 const STATUS_BADGE: Record<string, { label: string; cls: string }> = {
   not_submitted: { label: "Not started", cls: "bg-surface-muted text-ink-700" },
@@ -18,7 +18,7 @@ const STATUS_BADGE: Record<string, { label: string; cls: string }> = {
 /** In the reader's own zone (AV-67), like every other date addressed to them. */
 function dueLabel(due: string | null, timeZone: string | null): string {
   if (!due) return "No due date";
-  return `Due ${formatDayMonth(new Date(due), timeZone)}`;
+  return `Due ${formatDate(due, timeZone)}`;
 }
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;

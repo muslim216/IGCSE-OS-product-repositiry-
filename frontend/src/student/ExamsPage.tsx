@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { myAssessmentScores } from "../api/readiness";
 import { ErrorState, PageHeader, SectionSkeleton } from "../components/page";
 import { EmptyState, SectionCard } from "../components/ui";
-import { formatDayMonth } from "../lib/timezones";
+import { formatCalendarDate } from "../lib/dates";
 
 /* Scores are shown in one neutral colour. They used to be coloured green /
    amber / red against a literal 70% and 50%, which UX-28 forbids: a band is a
@@ -72,9 +72,7 @@ export default function ExamsPage() {
                   <td className="px-4 py-2.5 text-ink-700">{s.subject_name}</td>
                   <td className="px-4 py-2.5 text-ink-700">{s.topic_title ?? "Whole paper"}</td>
                   <td className="whitespace-nowrap px-4 py-2.5 tabular-nums text-ink-500">
-                    {/* A calendar date, not an instant: read in UTC so a zone
-                        west of Greenwich does not show it as the day before. */}
-                    {formatDayMonth(new Date(`${s.date}T00:00:00Z`), "UTC")}
+                    {formatCalendarDate(s.date)}
                   </td>
                   <td className="whitespace-nowrap px-4 py-2.5 text-right tabular-nums text-ink-900">
                     {s.marks}/{s.max_marks} marks

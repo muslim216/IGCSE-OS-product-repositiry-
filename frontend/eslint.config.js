@@ -73,6 +73,26 @@ export default tseslint.config(
     },
   },
 
+  // One way to write a date (src/lib/dates.ts). A screen that asks the browser
+  // prints 11/13/2026 to one tutor and 13/11/2026 to another.
+  {
+    files: ["src/**/*.{ts,tsx}"],
+    ignores: ["src/lib/dates.ts", "src/lib/timezones.ts", "src/test/**"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector: "MemberExpression[property.name=/^toLocale(Date|Time)String$/]",
+          message: "Write dates with src/lib/dates.ts, so every screen shows them the same way.",
+        },
+        {
+          selector: "MemberExpression[object.name='Intl'][property.name='DateTimeFormat']",
+          message: "Write dates with src/lib/dates.ts, so every screen shows them the same way.",
+        },
+      ],
+    },
+  },
+
   // Tests read fixtures off disk (see contrast.test.ts, which parses index.css
   // rather than importing it) so they need node globals on top of browser ones.
   {

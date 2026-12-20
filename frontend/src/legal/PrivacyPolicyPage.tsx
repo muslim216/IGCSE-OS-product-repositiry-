@@ -105,7 +105,7 @@ export default function PrivacyPolicyPage() {
           </p>
         </div>
 
-        <div className="mt-12 grid gap-12 lg:grid-cols-[14rem_1fr]">
+        <div className="mt-12 grid grid-cols-[minmax(0,1fr)] gap-12 lg:grid-cols-[14rem_minmax(0,1fr)]">
           <nav aria-label="On this page" className="lg:sticky lg:top-24 lg:self-start">
             <p className="avora-label">On this page</p>
             <ol className="mt-4 space-y-2 text-sm">

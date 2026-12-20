@@ -15,6 +15,7 @@ import { AuthFileLink } from "../components/AuthFile";
 import { buttonClasses } from "../components/controls";
 import { ErrorState, PageHeader, SectionSkeleton } from "../components/page";
 import { EmptyState, SectionCard, SectionHeader } from "../components/ui";
+import { formatDate } from "../lib/dates";
 
 /**
  * Library is the tutor's teaching material, kept in one place as a record: the
@@ -36,8 +37,6 @@ import { EmptyState, SectionCard, SectionHeader } from "../components/ui";
  * and leaves the others on screen. (The shelf-of-cards components went with the
  * Papers & mocks hub, their one other user.)
  */
-const shortDate = (iso: string) => new Date(iso).toLocaleDateString();
-
 const linkClass = "font-medium text-brand-600 hover:text-brand-700";
 
 /** What a section shows while it loads, when it fails, and when it is empty —
@@ -72,7 +71,7 @@ function ClassifiedRow({ c }: { c: Classified }) {
     <li className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2.5">
       <span className="min-w-0">
         <span className="block break-words text-ink-900">{c.title}</span>
-        <span className="block text-xs text-ink-500">Added {shortDate(c.created_at)}</span>
+        <span className="block text-xs text-ink-500">Added {formatDate(c.created_at)}</span>
       </span>
       <span className="flex items-center gap-4">
         <AuthFileLink
@@ -238,7 +237,7 @@ function ResourceRow({ r }: { r: LibraryResource }) {
     <li className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2.5">
       <span className="min-w-0">
         <span className="block break-words text-ink-900">{r.title}</span>
-        <span className="block text-xs text-ink-500">Shared {shortDate(r.created_at)}</span>
+        <span className="block text-xs text-ink-500">Shared {formatDate(r.created_at)}</span>
       </span>
       {r.kind === "file" ? (
         <AuthFileLink path={resourceFilePath(r.id)} label="Open" ariaLabel={`Open ${r.title}`} />

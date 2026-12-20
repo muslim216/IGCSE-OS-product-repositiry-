@@ -194,6 +194,8 @@ test("AI weights with defaulted chapters warn and mark the rows", async () => {
 });
 
 test("a failed chapter list is reported with a retry beside the chapter select", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-12-01T09:00:00Z"));
   let chaptersCalls = 0;
   vi.stubGlobal(
     "fetch",
@@ -222,6 +224,8 @@ test("a failed chapter list is reported with a retry beside the chapter select",
 });
 
 test("Edit is disabled on proposed slots while a draft job runs", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-12-01T09:00:00Z"));
   stub(() => ({ body: wrap(plan({ drafting: true, slots: [slot], outcome: OUTCOME })) }));
   renderView();
   expect(await screen.findByRole("button", { name: "Edit, 4 Jan 2027, C1 Atoms" })).toBeDisabled();

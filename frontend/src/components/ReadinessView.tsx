@@ -44,8 +44,8 @@ export function SubjectReadinessCard({
 
   return (
     <div className="rounded-xl border border-line bg-surface p-5 shadow-[0_1px_2px_rgba(24,24,27,0.05)]">
-      <div className="flex items-start justify-between gap-4">
-        <div className="min-w-0">
+      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+        <div className="min-w-0 grow basis-52">
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="font-display text-lg text-ink-900">{subject.subject_name}</h3>
             {subject.is_updating && (
