@@ -11,6 +11,8 @@ const NO_PLAN = { draft: null, accepted: null };
 const DRAFT = {
   id: 1,
   exam_date: "2027-05-10",
+  papers: [{ name: "Paper 2", exam_date: "2027-05-10" }],
+  revision_start_date: null,
   lessons_per_week: 2,
   lesson_minutes: 90,
   past_paper_start_date: null,
@@ -66,6 +68,11 @@ function renderForm() {
 
 afterEach(() => vi.unstubAllGlobals());
 
+function fillPaper(n: number, name: string, date: string) {
+  fireEvent.change(screen.getByLabelText(`Paper ${n} name`), { target: { value: name } });
+  fireEvent.change(screen.getByLabelText(`Paper ${n} exam date`), { target: { value: date } });
+}
+
 test("pace is pre-filled from the timetable, marked, and saves through the API", async () => {
   const calls = stub({ lessons_per_week: 2, lesson_minutes: 90 });
   renderForm();
@@ -79,14 +86,15 @@ test("pace is pre-filled from the timetable, marked, and saves through the API",
   fireEvent.change(perWeek, { target: { value: "3" } });
   expect(screen.getAllByText("From your timetable")).toHaveLength(1);
 
-  fireEvent.change(screen.getByLabelText("Exam date"), { target: { value: "2027-05-10" } });
-  fireEvent.click(screen.getByRole("button", { name: "Save plan inputs" }));
+  fillPaper(1, "Paper 2", "2027-05-10");
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
   await waitFor(() => expect(calls.some((c) => c.method === "PUT")).toBe(true));
   const put = calls.find((c) => c.method === "PUT")!;
   expect(put.url).toBe("/api/v1/groups/5/plan/inputs");
   expect(put.body).toEqual({
-    exam_date: "2027-05-10",
+    papers: [{ name: "Paper 2", exam_date: "2027-05-10" }],
+    revision_start_date: null,
     lessons_per_week: 3,
     lesson_minutes: 90,
     past_paper_start_date: null,
@@ -100,21 +108,22 @@ test("without a timetable nothing is pre-filled and save stays disabled", async 
   expect(await screen.findByLabelText("Lessons per week")).toHaveValue(null);
   expect(screen.getByLabelText("Lesson length (minutes)")).toHaveValue(null);
   expect(screen.queryByText("From your timetable")).toBeNull();
-  expect(screen.getByRole("button", { name: "Save plan inputs" })).toBeDisabled();
-  expect(screen.getByText("Save the plan inputs first, then add breaks.")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+  expect(screen.getByText("Save the details above first, then add holidays.")).toBeInTheDocument();
 });
 
 test("after saving, the saved values show and the timetable marker does not return", async () => {
   stub({ lessons_per_week: 2, lesson_minutes: 90 });
   renderForm();
 
-  fireEvent.change(await screen.findByLabelText("Exam date"), { target: { value: "2027-05-10" } });
-  fireEvent.click(screen.getByRole("button", { name: "Save plan inputs" }));
+  await screen.findByLabelText("Paper 1 name");
+  fillPaper(1, "Paper 2", "2027-05-10");
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
   await waitFor(() => expect(screen.queryByText("From your timetable")).toBeNull());
-  expect(screen.getByLabelText("Exam date")).toHaveValue("2027-05-10");
+  expect(screen.getByLabelText("Paper 1 exam date")).toHaveValue("2027-05-10");
   expect(screen.getByLabelText("Lessons per week")).toHaveValue(2);
-  expect(screen.queryByText("Save the plan inputs first, then add breaks.")).toBeNull();
+  expect(screen.queryByText("Save the details above first, then add holidays.")).toBeNull();
 });
 
 const DEFAULTS = { lessons_per_week: 2, lesson_minutes: 90 };
@@ -177,14 +186,57 @@ test("Enter during a pending save sends only one PUT", async () => {
   const calls = stub(DEFAULTS, DRAFT, gate);
   renderForm();
 
-  const form = (await screen.findByLabelText("Exam date")).closest("form")!;
+  const form = (await screen.findByLabelText("Paper 1 name")).closest("form")!;
   fireEvent.submit(form);
   await waitFor(() => expect(calls.filter((c) => c.method === "PUT")).toHaveLength(1));
   fireEvent.submit(form);
   fireEvent.submit(form);
   release();
-  await waitFor(() =>
-    expect(screen.getByRole("button", { name: "Save plan inputs" })).toBeEnabled(),
-  );
+  await waitFor(() => expect(screen.getByRole("button", { name: "Save" })).toBeEnabled());
   expect(calls.filter((c) => c.method === "PUT")).toHaveLength(1);
+});
+
+test("two papers and a revision date are saved together", async () => {
+  const calls = stub(DEFAULTS);
+  renderForm();
+  await screen.findByLabelText("Paper 1 name");
+  fillPaper(1, "Paper 2", "2027-05-10");
+  fireEvent.click(screen.getByRole("button", { name: "Add a paper" }));
+  // A half-filled second paper would be refused, so it cannot be sent.
+  expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+  fillPaper(2, "Paper 4", "2027-05-18");
+  fireEvent.change(screen.getByLabelText(/^Revision starts/), { target: { value: "2027-03-15" } });
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+  await waitFor(() => expect(calls.some((c) => c.method === "PUT")).toBe(true));
+  expect(calls.find((c) => c.method === "PUT")!.body).toMatchObject({
+    papers: [
+      { name: "Paper 2", exam_date: "2027-05-10" },
+      { name: "Paper 4", exam_date: "2027-05-18" },
+    ],
+    revision_start_date: "2027-03-15",
+  });
+});
+
+test("a saved plan's papers show, one can be removed, and the last cannot", async () => {
+  stub(DEFAULTS, {
+    ...DRAFT,
+    papers: [...DRAFT.papers, { name: "Paper 4", exam_date: "2027-05-18" }],
+  });
+  renderForm();
+  expect(await screen.findByLabelText("Paper 2 name")).toHaveValue("Paper 4");
+  fireEvent.click(screen.getByRole("button", { name: "Remove Paper 2" }));
+  expect(screen.getByLabelText("Paper 1 name")).toHaveValue("Paper 4");
+  expect(screen.queryByRole("button", { name: /^Remove Paper/ })).toBeNull();
+});
+
+test("clearing the revision date is sent, not left out", async () => {
+  const calls = stub(DEFAULTS, { ...DRAFT, revision_start_date: "2027-03-15" });
+  renderForm();
+  const revision = await screen.findByLabelText(/^Revision starts/);
+  expect(revision).toHaveValue("2027-03-15");
+  fireEvent.change(revision, { target: { value: "" } });
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+  await waitFor(() => expect(calls.some((c) => c.method === "PUT")).toBe(true));
+  expect(calls.find((c) => c.method === "PUT")!.body).toHaveProperty("revision_start_date", null);
 });

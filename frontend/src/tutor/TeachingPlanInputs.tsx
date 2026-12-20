@@ -7,13 +7,16 @@ import {
   savePlanInputs,
   type PlanOverview,
 } from "../api/teachingPlan";
+import { Plus } from "lucide-react";
 import { friendlyError } from "../lib/errors";
 import { SectionCard } from "../components/ui";
 import { Button, Field, Input } from "../components/controls";
 import { ErrorState, SectionSkeleton } from "../components/page";
 
+type Paper = { name: string; exam_date: string };
 type Draft = {
-  exam_date: string;
+  papers: Paper[];
+  revision_start_date: string;
   lessons_per_week: string;
   lesson_minutes: string;
   past_paper_start_date: string;
@@ -31,6 +34,10 @@ function humanDate(iso: string): string {
 type BreakForm = { start_date: string; end_date: string; label: string };
 const EMPTY_BREAK: BreakForm = { start_date: "", end_date: "", label: "" };
 
+const NO_PAPER: Paper = { name: "", exam_date: "" };
+/** The server's own limit (`PAPERS_RANGE` in backend/app/schemas/teaching_plan.py). */
+const MAX_PAPERS = 6;
+
 const FROM_TIMETABLE = "From your timetable";
 
 /** Where a blank form starts: the saved draft, else the timetable's numbers.
@@ -39,15 +46,17 @@ function startingValues(plan: PlanOverview): Draft {
   const saved = plan.draft;
   const defaults = plan.timetable_defaults;
   return {
-    exam_date: saved?.exam_date ?? "",
+    papers: saved?.papers.map((p) => ({ name: p.name, exam_date: p.exam_date })) ?? [NO_PAPER],
+    revision_start_date: saved?.revision_start_date ?? "",
     lessons_per_week: String(saved?.lessons_per_week ?? defaults.lessons_per_week ?? ""),
     lesson_minutes: String(saved?.lesson_minutes ?? defaults.lesson_minutes ?? ""),
     past_paper_start_date: saved?.past_paper_start_date ?? "",
   };
 }
 
-/** The class's teaching-plan inputs (task 6.2): exam date, pace, past-paper
- *  start and holidays. Saved onto the class's draft plan, never a live one. */
+/** The class's teaching-plan inputs: the exam papers, when revision starts, the
+ *  pace, then holidays (T-077). Saved onto the class's draft plan, never a live
+ *  one. */
 export default function TeachingPlanInputs({ groupId }: { groupId: number }) {
   const queryClient = useQueryClient();
   const plan = useQuery({ queryKey: ["plan", groupId], queryFn: () => getPlan(groupId) });
@@ -65,7 +74,10 @@ export default function TeachingPlanInputs({ groupId }: { groupId: number }) {
   const save = useMutation({
     mutationFn: (v: Draft) =>
       savePlanInputs(groupId, {
-        exam_date: v.exam_date,
+        papers: v.papers,
+        // Sent even when empty: the server keeps what a save leaves out, so a
+        // cleared date has to be said.
+        revision_start_date: v.revision_start_date || null,
         lessons_per_week: Number(v.lessons_per_week),
         lesson_minutes: Number(v.lesson_minutes),
         past_paper_start_date: v.past_paper_start_date || null,
@@ -79,7 +91,9 @@ export default function TeachingPlanInputs({ groupId }: { groupId: number }) {
       setEdits((current) => {
         const kept: Partial<Draft> = {};
         for (const key of Object.keys(current) as (keyof Draft)[]) {
-          if (current[key] !== submitted[key]) kept[key] = current[key];
+          // Compared as text because the papers are a list, made anew on each edit.
+          if (JSON.stringify(current[key]) !== JSON.stringify(submitted[key]))
+            Object.assign(kept, { [key]: current[key] });
         }
         return kept;
       });
@@ -129,7 +143,11 @@ export default function TeachingPlanInputs({ groupId }: { groupId: number }) {
   // value theirs, so it must not be labelled as the timetable's again.
   const fromTimetable = (key: "lessons_per_week" | "lesson_minutes") =>
     !data.draft && defaults[key] != null && edits[key] === undefined ? FROM_TIMETABLE : undefined;
-  const complete = Boolean(values.exam_date && values.lessons_per_week && values.lesson_minutes);
+  const setPaper = (at: number, patch: Partial<Paper>) =>
+    set({ papers: values.papers.map((p, i) => (i === at ? { ...p, ...patch } : p)) });
+  const papersReady =
+    values.papers.length > 0 && values.papers.every((p) => p.name.trim() && p.exam_date);
+  const complete = Boolean(papersReady && values.lessons_per_week && values.lesson_minutes);
   const breaks = data.draft?.breaks ?? [];
   const breakReady = Boolean(breakForm.start_date && breakForm.end_date && breakForm.label.trim());
 
@@ -143,13 +161,11 @@ export default function TeachingPlanInputs({ groupId }: { groupId: number }) {
   return (
     <SectionCard>
       <h3 className="font-medium text-ink-900">Teaching plan</h3>
-      <p className="mt-1 text-sm text-ink-500">
-        The exam date and pace the plan is built from. Only you see these.
-      </p>
+      <p className="mt-1 text-sm text-ink-500">Only you see this.</p>
       {data.accepted && (
         <p className="mt-3 rounded-md bg-surface-muted px-3 py-2 text-sm text-ink-700">
-          A plan is already accepted for the exam on {humanDate(data.accepted.exam_date)}. Changes
-          here are saved as a new draft and do not alter it.
+          Your current plan runs to the exam on {humanDate(data.accepted.exam_date)}. Changes here
+          make a new draft, and your plan stays as it is until you accept it.
         </p>
       )}
       {error && (
@@ -158,16 +174,70 @@ export default function TeachingPlanInputs({ groupId }: { groupId: number }) {
         </p>
       )}
 
-      <p id={`plan-inputs-needed-${groupId}`} className="mt-3 text-sm text-ink-700">
-        Exam date, lessons a week and lesson length are needed to draft a plan.
-      </p>
-      <form onSubmit={onSubmit} className="mt-4">
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <Field label="Exam date">
+      <form onSubmit={onSubmit} className="mt-4 space-y-5">
+        <fieldset>
+          <legend className="text-sm font-medium text-ink-900">Exam papers</legend>
+          <div className="mt-2 space-y-3">
+            {values.papers.map((paper, i) => (
+              // By position: the name and date are what is being typed, and a
+              // paper has no id of its own.
+              <div key={i} className="flex flex-wrap items-end gap-3">
+                <Field label="Paper" className="min-w-0 grow basis-40">
+                  <Input
+                    aria-label={`Paper ${i + 1} name`}
+                    placeholder="e.g. Paper 2"
+                    maxLength={80}
+                    value={paper.name}
+                    onChange={(e) => setPaper(i, { name: e.target.value })}
+                  />
+                </Field>
+                <Field label="Exam date" className="grow basis-40">
+                  <Input
+                    aria-label={`Paper ${i + 1} exam date`}
+                    type="date"
+                    value={paper.exam_date}
+                    onChange={(e) => setPaper(i, { exam_date: e.target.value })}
+                  />
+                </Field>
+                {values.papers.length > 1 && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    aria-label={`Remove ${paper.name.trim() || `paper ${i + 1}`}`}
+                    onClick={() => set({ papers: values.papers.filter((_, at) => at !== i) })}
+                  >
+                    Remove
+                  </Button>
+                )}
+              </div>
+            ))}
+          </div>
+          {values.papers.length < MAX_PAPERS && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="mt-2"
+              onClick={() => set({ papers: [...values.papers, NO_PAPER] })}
+            >
+              <Plus aria-hidden className="h-4 w-4" />
+              Add a paper
+            </Button>
+          )}
+        </fieldset>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Revision starts" optional hint="Every chapter is taught before this day.">
             <Input
               type="date"
-              value={values.exam_date}
-              onChange={(e) => set({ exam_date: e.target.value })}
+              value={values.revision_start_date}
+              onChange={(e) => set({ revision_start_date: e.target.value })}
+            />
+          </Field>
+          <Field label="Past papers start" optional>
+            <Input
+              type="date"
+              value={values.past_paper_start_date}
+              onChange={(e) => set({ past_paper_start_date: e.target.value })}
             />
           </Field>
           <Field
@@ -200,22 +270,20 @@ export default function TeachingPlanInputs({ groupId }: { groupId: number }) {
               onChange={(e) => set({ lesson_minutes: e.target.value })}
             />
           </Field>
-          <Field label="Past papers start" optional>
-            <Input
-              type="date"
-              value={values.past_paper_start_date}
-              onChange={(e) => set({ past_paper_start_date: e.target.value })}
-            />
-          </Field>
         </div>
-        <div className="mt-4 flex justify-end">
+        <div className="flex flex-wrap items-center justify-end gap-3">
+          {!complete && (
+            <p id={`plan-inputs-needed-${groupId}`} className="text-sm text-ink-500">
+              Needs a paper with its date, lessons a week and lesson length.
+            </p>
+          )}
           <Button
             type="submit"
             disabled={!complete}
             loading={save.isPending}
-            aria-describedby={`plan-inputs-needed-${groupId}`}
+            aria-describedby={complete ? undefined : `plan-inputs-needed-${groupId}`}
           >
-            Save plan inputs
+            Save
           </Button>
         </div>
       </form>
@@ -223,7 +291,9 @@ export default function TeachingPlanInputs({ groupId }: { groupId: number }) {
       <div className="mt-6 border-t border-line pt-4">
         <h4 className="text-sm font-medium text-ink-900">Holidays and breaks</h4>
         {!data.draft ? (
-          <p className="mt-1 text-sm text-ink-500">Save the plan inputs first, then add breaks.</p>
+          <p className="mt-1 text-sm text-ink-500">
+            Save the details above first, then add holidays.
+          </p>
         ) : (
           <>
             {breaks.length === 0 ? (
