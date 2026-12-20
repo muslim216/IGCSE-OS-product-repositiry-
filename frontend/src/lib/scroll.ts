@@ -75,7 +75,7 @@ export function usePageScroll(): void {
     restoring.current = true;
     reach();
     // The reader's own scroll always wins.
-    const taken = ["wheel", "touchstart", "keydown"] as const;
+    const taken = ["wheel", "touchstart", "keydown", "pointerdown"] as const;
     for (const event of taken) window.addEventListener(event, stop, { passive: true, once: true });
     return () => {
       stop();
