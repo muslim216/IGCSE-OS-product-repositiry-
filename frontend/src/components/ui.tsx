@@ -127,7 +127,9 @@ export function Tabs({
   // No negative margin on the tabs: inside an overflow container it made the bar
   // scroll by 1px and clipped the underline. Each tab's own 2px underline sits
   // directly on the bar's rule instead.
-  const bar = `flex gap-6 overflow-x-auto border-b border-line ${className}`;
+  // On a phone the bar scrolls: the fade at its right edge is the hint that more
+  // tabs are there, and the padding keeps the last one clear of it.
+  const bar = `flex gap-6 overflow-x-auto border-b border-line max-sm:pr-8 max-sm:[mask-image:linear-gradient(to_right,black_calc(100%-2rem),transparent)] ${className}`;
   if (items.every((t) => t.to)) {
     return (
       <nav aria-label={label} className={bar}>

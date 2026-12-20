@@ -5,7 +5,7 @@ import type { ExportAsker } from "../api/dataExport";
 import { ApiError } from "../api/client";
 import { Button, Field, Input } from "./controls";
 import { friendlyError } from "../lib/errors";
-import { formatDayMonth } from "../lib/timezones";
+import { formatDate } from "../lib/dates";
 
 /** `Button` styles only `disabled`; these buttons use `aria-disabled` to keep focus. */
 const AWAITING = "aria-disabled:cursor-not-allowed aria-disabled:opacity-50";
@@ -105,7 +105,7 @@ export default function DeleteChildData({
   }
 
   if (pending.data) {
-    const date = formatDayMonth(new Date(pending.data.scheduled_for));
+    const date = formatDate(pending.data.scheduled_for);
     return (
       <div>
         <output ref={notice} tabIndex={-1} className="text-sm text-ink-700">

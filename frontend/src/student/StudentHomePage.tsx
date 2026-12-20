@@ -11,7 +11,8 @@ import WeeklySendLink from "../components/WeeklySendLink";
 import { ABSENT } from "../lib/labels";
 import { VerdictLine } from "../components/VerdictLine";
 import { greetingFor } from "../lib/readiness";
-import { calendarDaysUntil, formatDayMonth } from "../lib/timezones";
+import { formatDate } from "../lib/dates";
+import { calendarDaysUntil } from "../lib/timezones";
 import { useMyTimezone } from "../auth/AuthContext";
 import { dueVerdict, monthlyGains, recentlyMarked, subjectStrip } from "../lib/student";
 
@@ -111,7 +112,7 @@ function dueLabel(dueAt: string | null, timeZone: string | null): string {
   if (days < 0) return "Overdue";
   if (days === 0) return "Due today";
   if (days === 1) return "Due tomorrow";
-  return `Due ${formatDayMonth(new Date(dueAt), timeZone)}`;
+  return `Due ${formatDate(dueAt, timeZone)}`;
 }
 
 export default function StudentHomePage() {

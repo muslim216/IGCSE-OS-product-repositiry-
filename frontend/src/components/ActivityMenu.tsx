@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Bell, CheckCircle2, ClipboardCheck, FileText, type LucideIcon } from "lucide-react";
 import { myActivity } from "../api/activity";
 import { useMyTimezone } from "../auth/AuthContext";
-import { formatDayMonth } from "../lib/timezones";
+import { formatDate } from "../lib/dates";
 import { Button } from "./controls";
 import { SectionSkeleton } from "./page";
 
@@ -24,7 +24,7 @@ function relativeTime(iso: string, timeZone: string | null): string {
   const hours = Math.round(minutes / 60);
   if (hours < 24) return `${hours}h ago`;
   const days = Math.round(hours / 24);
-  return days < 7 ? `${days}d ago` : formatDayMonth(new Date(iso), timeZone);
+  return days < 7 ? `${days}d ago` : formatDate(iso, timeZone);
 }
 
 /**

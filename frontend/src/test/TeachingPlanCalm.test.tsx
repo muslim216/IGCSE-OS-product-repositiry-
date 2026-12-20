@@ -29,22 +29,22 @@ pinTodayToWednesday();
 test("this week and the next three are open; earlier and later weeks are folded and not rendered", async () => {
   stub({ accepted: plan(WEEKS) });
   renderView();
-  expect(await screen.findByText("Week of 11 Jan 2027")).toBeInTheDocument();
-  expect(screen.getByText("Week of 1 Feb 2027")).toBeInTheDocument();
+  expect(await screen.findByText("Week of 11 Jan")).toBeInTheDocument();
+  expect(screen.getByText("Week of 1 Feb")).toBeInTheDocument();
   expect(screen.getByText("Earlier: 2 weeks")).toBeInTheDocument();
   expect(screen.getByText("Later: 2 weeks")).toBeInTheDocument();
   // Folded rows are not in the page at all until opened.
-  expect(screen.queryByText("Week of 8 Feb 2027")).toBeNull();
-  expect(screen.queryByText("Week of 4 Jan 2027")).toBeNull();
+  expect(screen.queryByText("Week of 8 Feb")).toBeNull();
+  expect(screen.queryByText("Week of 4 Jan")).toBeNull();
   fireEvent.click(screen.getByText("Later: 2 weeks"));
-  expect(await screen.findByText("Week of 8 Feb 2027")).toBeInTheDocument();
-  expect(screen.getByText("Week of 15 Feb 2027")).toBeInTheDocument();
+  expect(await screen.findByText("Week of 8 Feb")).toBeInTheDocument();
+  expect(screen.getByText("Week of 15 Feb")).toBeInTheDocument();
 });
 
 test("a plan wholly in the future still opens on its first weeks", async () => {
   stub({ accepted: plan([slot(1, "2027-03-01"), slot(2, "2027-03-08")]) });
   renderView();
-  expect(await screen.findByText("Week of 1 Mar 2027")).toBeInTheDocument();
+  expect(await screen.findByText("Week of 1 Mar")).toBeInTheDocument();
   expect(screen.queryByText(/Earlier:/)).toBeNull();
 });
 
@@ -56,7 +56,7 @@ test("a taught lesson shows one tick with text for screen readers, an untaught o
     ]),
   });
   renderView();
-  await screen.findByText("Week of 11 Jan 2027");
+  await screen.findByText("Week of 11 Jan");
   const rows = screen.getAllByRole("listitem");
   const taught = within(rows[0]);
   expect(taught.getByText("taught")).toHaveClass("sr-only");
@@ -69,8 +69,8 @@ test("a taught lesson shows one tick with text for screen readers, an untaught o
 test("Edit and Cancel are focusable controls revealed by focus, and a labelled ... button opens them on touch", async () => {
   stub({ accepted: plan([slot(1, "2027-01-14")]) });
   renderView();
-  await screen.findByText("Week of 11 Jan 2027");
-  const edit = screen.getByRole("button", { name: "Edit, 14 Jan 2027, C1 Atoms" });
+  await screen.findByText("Week of 11 Jan");
+  const edit = screen.getByRole("button", { name: "Edit, 14 Jan, C1 Atoms" });
   const group = edit.parentElement as HTMLElement;
   // Hover or focus reveals them on a wide screen; they are never mouse-only.
   expect(group.className).toContain("group-focus-within:opacity-100");
@@ -78,7 +78,7 @@ test("Edit and Cancel are focusable controls revealed by focus, and a labelled .
   edit.focus();
   expect(edit).toHaveFocus();
   // On a phone they sit behind a labelled button.
-  const more = screen.getByRole("button", { name: "More actions, 14 Jan 2027, C1 Atoms" });
+  const more = screen.getByRole("button", { name: "More actions, 14 Jan, C1 Atoms" });
   expect(more).toHaveAttribute("aria-expanded", "false");
   expect(group.className).toContain("hidden");
   fireEvent.click(more);

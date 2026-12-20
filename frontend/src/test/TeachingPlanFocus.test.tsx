@@ -64,7 +64,7 @@ test("an error from accepting lands in an alert region that was mounted before i
     failAccept: true,
   });
   renderView();
-  await screen.findByText("Week of 11 Jan 2027");
+  await screen.findByText("Week of 11 Jan");
   const region = screen.getByRole("alert");
   expect(region.textContent).toBe("");
   fireEvent.click(screen.getByRole("button", { name: "Accept plan" }));
@@ -76,17 +76,17 @@ test("an error from accepting lands in an alert region that was mounted before i
 test("after saving a lesson to another week, focus is on that lesson's Edit button", async () => {
   stub({ slots: [slot(1, "2027-01-14"), slot(2, "2027-01-21")] });
   renderView();
-  fireEvent.click(await screen.findByRole("button", { name: /^Edit, 14 Jan 2027/ }));
+  fireEvent.click(await screen.findByRole("button", { name: /^Edit, 14 Jan/ }));
   fireEvent.change(screen.getByLabelText("Lesson date"), { target: { value: "2027-01-28" } });
   fireEvent.click(screen.getByRole("button", { name: "Save lesson" }));
-  const moved = await screen.findByRole("button", { name: /^Edit, 28 Jan 2027/ });
+  const moved = await screen.findByRole("button", { name: /^Edit, 28 Jan/ });
   await waitFor(() => expect(moved).toHaveFocus());
 });
 
 test("a lesson moved into a closed fold hands focus to that fold's summary", async () => {
   stub({ slots: [slot(1, "2027-01-14"), slot(2, "2027-01-21")] });
   renderView();
-  fireEvent.click(await screen.findByRole("button", { name: /^Edit, 14 Jan 2027/ }));
+  fireEvent.click(await screen.findByRole("button", { name: /^Edit, 14 Jan/ }));
   fireEvent.change(screen.getByLabelText("Lesson date"), { target: { value: "2027-03-04" } });
   fireEvent.click(screen.getByRole("button", { name: "Save lesson" }));
   const summary = await screen.findByText("Later: 1 week");
@@ -96,17 +96,15 @@ test("a lesson moved into a closed fold hands focus to that fold's summary", asy
 test("cancelling a lesson says so and moves focus to the next lesson's actions", async () => {
   stub({ slots: [slot(1, "2027-01-14"), slot(2, "2027-01-21")] });
   renderView();
-  fireEvent.click(await screen.findByRole("button", { name: /^Cancel lesson, 14 Jan 2027/ }));
+  fireEvent.click(await screen.findByRole("button", { name: /^Cancel lesson, 14 Jan/ }));
   const note = await screen.findByText("Lesson cancelled; later lessons moved.");
   expect(note.closest('[role="status"]')).not.toBeNull();
-  await waitFor(() =>
-    expect(screen.getByRole("button", { name: /^Edit, 21 Jan 2027/ })).toHaveFocus(),
-  );
+  await waitFor(() => expect(screen.getByRole("button", { name: /^Edit, 21 Jan/ })).toHaveFocus());
 });
 
 test("cancelling the last lesson with no shift still says it was cancelled", async () => {
   stub({ slots: [slot(1, "2027-01-14")], shifted: false });
   renderView();
-  fireEvent.click(await screen.findByRole("button", { name: /^Cancel lesson, 14 Jan 2027/ }));
+  fireEvent.click(await screen.findByRole("button", { name: /^Cancel lesson, 14 Jan/ }));
   expect(await screen.findByText("Lesson cancelled.")).toBeInTheDocument();
 });

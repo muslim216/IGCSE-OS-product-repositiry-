@@ -16,6 +16,9 @@ import type {
 // inline-flex with a minimum height so the target size is not left to line height.
 const LINK = "inline-flex min-h-6 items-center text-sm text-brand-600 hover:underline";
 const ROW = "flex flex-wrap items-center gap-x-3 gap-y-1 py-2";
+// On a phone the words take the whole first line and the actions sit under them:
+// sharing one line squeezed the text into a column the links then overlapped.
+const ROW_TEXT = "min-w-0 grow basis-full text-sm text-ink-700 sm:basis-0";
 
 /** Where each class step is done. The teaching plan lives on the class's
  *  Schedule tab, so both plan steps point there. A step this client does not
@@ -261,7 +264,7 @@ export default function SetupChecklist({
       {data.is_owner !== false && data.account.state === "default" && !hidden(ACCOUNT_LINE) && (
         <ul className="mt-4 border-t border-line">
           <li className={ROW}>
-            <p className="min-w-0 flex-1 text-sm text-ink-700">
+            <p className={ROW_TEXT}>
               Time zone, AI language and weekly send day are on Avora&apos;s defaults.
             </p>
             <Link to="/tutor/settings" className={LINK} aria-label="Review account settings">
@@ -297,7 +300,7 @@ export default function SetupChecklist({
             <ul className="mt-1 divide-y divide-line">
               {needs.syllabusMissing && (
                 <li className={ROW}>
-                  <span className="min-w-0 flex-1 text-sm text-ink-700">No syllabus yet</span>
+                  <span className={ROW_TEXT}>No syllabus yet</span>
                   <Link
                     to={subjectSetupPath("syllabus", subject.subject_id)}
                     className={LINK}
@@ -310,7 +313,7 @@ export default function SetupChecklist({
               )}
               {needs.boundariesNotSet && (
                 <li className={ROW}>
-                  <span className="min-w-0 flex-1 text-sm text-ink-700">
+                  <span className={ROW_TEXT}>
                     No grade boundaries saved, so this subject has no predicted grades
                   </span>
                   <Link
@@ -327,7 +330,7 @@ export default function SetupChecklist({
                 const label = ITEM_NAMES[item.key] ?? item.key;
                 return (
                   <li key={item.key} className={ROW}>
-                    <span className="min-w-0 flex-1 text-sm text-ink-700">
+                    <span className={ROW_TEXT}>
                       {label}
                       <span className="text-ink-500">: Avora&apos;s default, not reviewed yet</span>
                     </span>
@@ -350,9 +353,7 @@ export default function SetupChecklist({
               })}
               {needs.guidanceNotSet && (
                 <li className={ROW}>
-                  <span className="min-w-0 flex-1 text-sm text-ink-700">
-                    Teaching guidance (optional)
-                  </span>
+                  <span className={ROW_TEXT}>Teaching guidance (optional)</span>
                   <Link
                     to={subjectSetupPath("teaching-guidance", subject.subject_id)}
                     className={LINK}
@@ -365,9 +366,7 @@ export default function SetupChecklist({
               )}
               {needs.noClass && (
                 <li className={ROW}>
-                  <span className="min-w-0 flex-1 text-sm text-ink-700">
-                    No class yet for this subject
-                  </span>
+                  <span className={ROW_TEXT}>No class yet for this subject</span>
                   <Link to="/tutor/classes" className={LINK} aria-label={`Add a class for ${name}`}>
                     Add a class
                   </Link>
@@ -376,7 +375,7 @@ export default function SetupChecklist({
               )}
               {needs.classes.map(({ group, step }) => (
                 <li key={group.group_id} className={ROW}>
-                  <span className="min-w-0 flex-1 text-sm text-ink-700">{group.group_name}</span>
+                  <span className={ROW_TEXT}>{group.group_name}</span>
                   <Link
                     to={step!.to}
                     className={LINK}

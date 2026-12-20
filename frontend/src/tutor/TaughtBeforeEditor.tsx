@@ -7,6 +7,7 @@ import { Button } from "../components/controls";
 import { ConfirmDialog, ErrorState, SectionSkeleton } from "../components/page";
 import { friendlyError } from "../lib/errors";
 import { subjectSetupPath } from "../lib/subjectSetup";
+import { formatDate } from "../lib/dates";
 
 interface Row {
   topic: Topic;
@@ -328,7 +329,7 @@ export default function TaughtBeforeEditor({
   const saved = answer.data;
   const savedSummary = !saved.answered
     ? "Not answered yet."
-    : `You answered${saved.answered_at ? ` on ${new Date(saved.answered_at).toLocaleDateString()}` : ""}: ${
+    : `You answered${saved.answered_at ? ` on ${formatDate(saved.answered_at)}` : ""}: ${
         saved.topic_ids.length === 0
           ? "nothing taught before Avora."
           : `${plural(saved.topic_ids.length)} ticked.`

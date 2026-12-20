@@ -6,6 +6,7 @@ two-request flow where a failure in between left an orphaned classified.
 """
 
 import logging
+import re
 from datetime import datetime
 from pathlib import Path
 
@@ -18,6 +19,16 @@ from app.services.work import create_work
 from app.workers.jobs import enqueue
 
 log = logging.getLogger("api")
+
+
+def title_from_filename(name: str) -> str:
+    """A title a student can read, from an uploaded file's name.
+
+    "CH-01_HW copy.pdf" -> "CH-01 HW". The set-homework screen suggests a title
+    and always sends one, so this is the fallback for a request without it."""
+    stem = re.sub(r"\s+", " ", Path(name).stem.replace("_", " ")).strip()
+    stem = re.sub(r"( \(\d+\)| copy( \d+)?)$", "", stem, flags=re.IGNORECASE)
+    return stem or name
 
 
 async def create_from_upload(
@@ -45,8 +56,7 @@ async def create_from_upload(
     try:
         path, name, mime = await storage.save_upload(file, organization_id=group.organization_id)
         written.append(path)
-        # "4CH1 June 2023 Paper 1.pdf" -> "4CH1 June 2023 Paper 1"
-        resolved_title = (title or Path(name).stem or name)[:255]
+        resolved_title = ((title or "").strip() or title_from_filename(name))[:255]
         classified = Classified(
             organization_id=group.organization_id,
             tutor_id=tutor.id,

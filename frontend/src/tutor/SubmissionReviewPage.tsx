@@ -25,6 +25,7 @@ import { friendlyError } from "../lib/errors";
 import { Reveal, SectionCard } from "../components/ui";
 import { Button, Textarea, inputClasses } from "../components/controls";
 import { ErrorState, NotFoundState, PageHeader, PageSkeleton, Skeleton } from "../components/page";
+import { formatDate } from "../lib/dates";
 
 interface Draft {
   final_marks: number | null;
@@ -962,8 +963,7 @@ function QuestionCard({
         <ul className="space-y-1 pt-1 text-xs text-ink-700">
           {history.data?.map((h, i) => (
             <li key={i}>
-              {h.old_marks} → {h.new_marks} by {h.changed_by_name} on{" "}
-              {new Date(h.created_at).toLocaleDateString()}
+              {h.old_marks} → {h.new_marks} by {h.changed_by_name} on {formatDate(h.created_at)}
               {h.reason === "remark_request" && " (remark request)"}
             </li>
           ))}
