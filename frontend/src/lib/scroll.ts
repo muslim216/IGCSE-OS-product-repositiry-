@@ -23,6 +23,9 @@ export function usePageScroll(): void {
   // Whose place a scroll is. Set before anything moves the new page: the scroll
   // event for that arrives later, and must not be noted against the old one.
   const current = useRef(key);
+  // While Back is being carried out, the page is moved by this code and may stop
+  // short. That is not where the reader was, so it is not noted.
+  const restoring = useRef(false);
 
   useEffect(() => {
     // Otherwise the browser also tries, before the page has its content.
@@ -35,7 +38,9 @@ export function usePageScroll(): void {
 
   useEffect(() => {
     const kept = places.current;
-    const note = () => kept.set(current.current, window.scrollY);
+    const note = () => {
+      if (!restoring.current) kept.set(current.current, window.scrollY);
+    };
     window.addEventListener("scroll", note, { passive: true });
     return () => window.removeEventListener("scroll", note);
   }, []);
@@ -49,15 +54,25 @@ export function usePageScroll(): void {
       return;
     }
     const place = places.current.get(key);
-    if (place === undefined) return;
+    if (place === undefined) {
+      // Not seen since the tab was loaded: the top, not wherever the last page was.
+      if (!samePage && !hash) window.scrollTo(0, 0);
+      return;
+    }
     const until = performance.now() + RESTORE_MS;
     let frame = 0;
-    const stop = () => cancelAnimationFrame(frame);
+    const stop = () => {
+      cancelAnimationFrame(frame);
+      restoring.current = false;
+    };
     const reach = () => {
       window.scrollTo(0, place);
       if (Math.abs(window.scrollY - place) > 1 && performance.now() < until)
         frame = requestAnimationFrame(reach);
+      // A frame later, once the scroll event for this last move has been and gone.
+      else frame = requestAnimationFrame(stop);
     };
+    restoring.current = true;
     reach();
     // The reader's own scroll always wins.
     const taken = ["wheel", "touchstart", "keydown"] as const;

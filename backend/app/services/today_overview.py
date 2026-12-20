@@ -597,6 +597,7 @@ async def build_overview(
             await timetable_start_times(db, group_ids),
             plan_groups,
             week_start,
+            {g.id: in_zone(_as_utc(g.created_at), zone).date() for g in groups},
         ),
         week=WeekGlance(
             week_start=week_start,
@@ -627,10 +628,12 @@ def _week_lessons(
     timetables: dict[int, dict[int, time]],
     plan_groups: set[int],
     week_start: date,
+    made_on: dict[int, date],
 ) -> list[WeekLesson]:
     """The week's lessons for the grid, each once. A lesson recorded against a slot
     is that slot's row. A class with no accepted plan shows its timetable, except
-    on a day it has a recorded lesson: that is the same lesson, now taught."""
+    on a day it has a recorded lesson (that is the same lesson, now taught) and on
+    days before the class was made, when it had none."""
     recorded = {lesson.id: lesson for lesson in lessons}
     rows: list[WeekLesson] = []
     for s in slots:
@@ -645,6 +648,7 @@ def _week_lessons(
                 start_time=(lesson.start_time if lesson else None) or planned,
                 chapter_title=s.chapter_title,
                 slot_id=s.slot_id,
+                lesson_id=s.lesson_id,
                 recorded=s.lesson_id is not None or s.started,
             )
         )
@@ -654,6 +658,7 @@ def _week_lessons(
                 group_id=lesson.group_id,
                 lesson_date=lesson.date,
                 start_time=lesson.start_time,
+                lesson_id=lesson.id,
                 recorded=True,
             )
         )
@@ -663,7 +668,7 @@ def _week_lessons(
             continue
         for weekday, start in by_weekday.items():
             day = week_start + timedelta(days=weekday)
-            if (group_id, day) not in taught_days:
+            if day >= made_on[group_id] and (group_id, day) not in taught_days:
                 rows.append(WeekLesson(group_id=group_id, lesson_date=day, start_time=start))
     rows.sort(key=lambda r: (r.lesson_date, r.start_time or time.max, r.group_id, r.slot_id or 0))
     return rows

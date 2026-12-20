@@ -42,9 +42,9 @@ const scrollTo = (to: number) =>
     window.dispatchEvent(new Event("scroll"));
   });
 
-function start() {
+function start(entries = ["/today"], at = 0) {
   render(
-    <MemoryRouter initialEntries={["/today"]}>
+    <MemoryRouter initialEntries={entries} initialIndex={at}>
       <Pages />
     </MemoryRouter>,
   );
@@ -68,4 +68,30 @@ test("a filter on the same page, or a link to a place on one, is left alone", ()
   expect(y).toBe(300);
   click("paper");
   expect(y).toBe(300);
+});
+
+test("Back to a page not seen since a reload opens it at the top", () => {
+  start(["/today", "/class"], 1);
+  scrollTo(700);
+  click("back");
+  expect(y).toBe(0);
+});
+
+test("a page still too short to go back to keeps its old place for next time", () => {
+  start();
+  scrollTo(640);
+  click("open");
+  // Its data has not arrived, so the page can only be scrolled to 120.
+  vi.stubGlobal("scrollTo", (_x: number, to: number) => {
+    y = Math.min(to, 120);
+    window.dispatchEvent(new Event("scroll"));
+  });
+  click("back");
+  expect(y).toBe(120);
+  click("open");
+  vi.stubGlobal("scrollTo", (_x: number, to: number) => {
+    y = to;
+  });
+  click("back");
+  expect(y).toBe(640);
 });

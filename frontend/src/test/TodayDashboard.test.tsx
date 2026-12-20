@@ -990,6 +990,14 @@ test("the week grid puts each lesson under its day and asks about one nobody rec
   }
 });
 
+test("a server that does not send the week yet shows no week, never an empty one", async () => {
+  stubFetch(ONE_CLASS, null, [], overviewWith({ week_lessons: undefined }));
+  renderDashboard();
+  expect(await screen.findByText("This week in numbers")).toBeInTheDocument();
+  expect(screen.queryByText("No lessons this week.")).not.toBeInTheDocument();
+  expect(screen.queryByRole("heading", { name: "The week" })).not.toBeInTheDocument();
+});
+
 test("what needs the tutor comes before today's lessons and the classes", async () => {
   stubFetch(ONE_CLASS);
   renderDashboard();

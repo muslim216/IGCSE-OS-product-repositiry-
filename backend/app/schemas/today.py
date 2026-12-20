@@ -290,6 +290,8 @@ class WeekLesson(BaseModel):
     chapter_title: str | None = None
     #: The plan's slot, so an unrecorded lesson can be recorded against it.
     slot_id: int | None = None
+    #: The recorded lesson, so two on one day can be told apart.
+    lesson_id: int | None = None
     recorded: bool = False
 
 

@@ -271,10 +271,12 @@ function DashboardMain({ ctx, view }: Readonly<{ ctx: BodyContext; view: TodayVi
         </QuietRetry>
       )}
       {overview.data && <TodayAgenda items={overview.data.agenda} />}
-      {overview.data && dayZone && (
+      {/* Nothing at all from a server that does not send the week yet (the two are
+          released apart): "no lessons this week" would be a claim (PROD-2). */}
+      {overview.data?.week_lessons && dayZone && (
         <WeekGrid
           weekStart={overview.data.week.week_start}
-          lessons={overview.data.week_lessons ?? []}
+          lessons={overview.data.week_lessons}
           classes={view.classes}
           today={dayKeyIn(new Date(), dayZone)}
         />

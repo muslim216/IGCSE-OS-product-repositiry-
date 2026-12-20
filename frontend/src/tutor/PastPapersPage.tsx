@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   getPastPaper,
@@ -146,6 +146,7 @@ export default function PastPapersPage() {
 
   const [subjectId, setSubjectId] = useState("");
   const [subjectTouched, setSubjectTouched] = useState(false);
+  const [params] = useSearchParams();
 
   // A paper waiting on a fix leads the list: it is the one row asking something
   // of the tutor. Otherwise newest first, as the API sends them.
@@ -162,7 +163,11 @@ export default function PastPapersPage() {
   // tutor working in one subject is not asked to say it twice. Derived rather
   // than copied into state, and only until the tutor touches the form's own
   // select: after that its value wins, an empty choice included.
-  const formSubjectId = subjectTouched ? subjectId : picked;
+  // A class with no papers yet links here with its subject too: the list has
+  // nothing to show for it, but the form is the reason for coming.
+  const asked = params.get("subject") ?? "";
+  const linked = subjects.data?.some((s) => String(s.id) === asked) ? asked : "";
+  const formSubjectId = subjectTouched ? subjectId : picked || linked;
 
   const [duration, setDuration] = useState("");
   const [paper, setPaper] = useState<File | null>(null);
