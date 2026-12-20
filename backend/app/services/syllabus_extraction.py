@@ -12,6 +12,7 @@ They are tutor-entered (task 2.4, AV-11)."""
 
 from __future__ import annotations
 
+import logging
 import math
 import re
 from typing import Any
@@ -47,6 +48,8 @@ from app.services.ai import (
 )
 from app.services.grade_boundaries import normalise_grade_scale
 from app.services.job_errors import DocumentProblem, safe_job_error
+
+log = logging.getLogger("jobs")
 
 
 class ExtractedSubtopic(BaseModel):
@@ -103,25 +106,31 @@ class SyllabusExtractionResult(BaseModel):
     )
 
 
+#: Where an upload can be while a read is behind it. Anything else means the
+#: tutor has moved on: they corrected the draft by hand, or applied it.
+_AWAITING_A_READ = (SyllabusUploadStatus.extracting, SyllabusUploadStatus.extraction_failed)
+
+
 async def extract_syllabus(session: AsyncSession, payload: dict) -> None:
     upload_id = payload["syllabus_upload_id"]
     upload = await session.get(SyllabusUpload, upload_id)
     if upload is None:
         return
-    if upload.status not in (
-        SyllabusUploadStatus.extracting,
-        SyllabusUploadStatus.extraction_failed,
-    ):
+    if upload.status not in _AWAITING_A_READ:
         # The tutor fixed the draft by hand while this waited to try again.
         # Reading now would replace their corrections.
         return
     try:
         await _run_extraction(session, upload)
-        upload.status = SyllabusUploadStatus.review
-        upload.error = None
+        if upload.status in _AWAITING_A_READ:
+            upload.status = SyllabusUploadStatus.review
+            upload.error = None
     except Exception as exc:
-        upload.status = SyllabusUploadStatus.extraction_failed
-        upload.error = safe_job_error(exc)
+        # As it is now, not as it was when the read began.
+        await session.refresh(upload)
+        if upload.status in _AWAITING_A_READ:
+            upload.status = SyllabusUploadStatus.extraction_failed
+            upload.error = safe_job_error(exc)
         await session.commit()
         raise
 
@@ -180,6 +189,14 @@ async def _run_extraction(session: AsyncSession, upload: SyllabusUpload) -> None
     # an empty topic list for the same reason (cubic).
     if not any(chapter.topics for chapter in result.chapters):
         raise DocumentProblem("No topics were found in the document")
+
+    # A read can take most of an hour, and the page lets the tutor correct an
+    # earlier draft meanwhile. Theirs stands. Locked until the job commits, so an
+    # edit arriving now waits and is saved over this one rather than under it.
+    await session.refresh(upload, with_for_update=True)
+    if upload.status not in _AWAITING_A_READ:
+        log.info("syllabus upload %s was corrected by hand; the new read is dropped", upload.id)
+        return
 
     # Through `SyllabusDraft`, so a sub-topic is stored with `children: []` like
     # every other node: the review page and the apply step read that list on

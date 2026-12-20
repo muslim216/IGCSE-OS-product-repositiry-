@@ -309,6 +309,17 @@ test("a failed save's message goes once a later save works", async () => {
   await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
 });
 
+test("why applying was refused stays on screen while the tutor fixes it", async () => {
+  // The stub answers 404 to the apply; any refusal will do.
+  const puts = stub();
+  await openDraft();
+  fireEvent.click(screen.getByRole("button", { name: /Apply/ }));
+  expect(await screen.findByRole("alert")).toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText("Subject"), { target: { value: "Chem" } });
+  await waitFor(() => expect(puts).toHaveLength(1));
+  expect(screen.getByRole("alert")).toBeInTheDocument();
+});
+
 /* T-032: the review opens as a summary and the tutor asks for detail. */
 
 test("chapters start folded, each with its counts", async () => {

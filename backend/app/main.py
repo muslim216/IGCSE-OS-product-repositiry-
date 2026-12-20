@@ -388,7 +388,7 @@ def _busy(request: Request, exc: Exception) -> JSONResponse:
     )
 
 
-async def _invalid_request(_: Request, exc: Exception) -> Response:
+async def _invalid_request(request: Request, exc: Exception) -> Response:
     """A request that does not fit its schema: FastAPI's own 422 and shape, less
     the two things in it that could fail to be written (T-034).
 
@@ -399,6 +399,9 @@ async def _invalid_request(_: Request, exc: Exception) -> Response:
     caller's text as well."""
     assert isinstance(exc, RequestValidationError)
     detail = [{key: error[key] for key in ("type", "loc", "msg")} for error in exc.errors()]
+    # The kinds only: a field's name can be the caller's own text.
+    kinds = sorted({str(error["type"]) for error in detail})
+    log.info("refused %s %s: %s", request.method, request.url.path, ", ".join(kinds))
     return Response(
         json.dumps({"detail": detail}),
         status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,

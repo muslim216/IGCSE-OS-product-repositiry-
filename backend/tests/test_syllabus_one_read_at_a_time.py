@@ -279,6 +279,53 @@ async def test_the_automatic_second_try_leaves_a_corrected_draft_alone(client, t
         assert upload.status == SyllabusUploadStatus.review
 
 
+async def test_a_read_that_ends_after_the_tutor_corrected_the_draft_is_dropped(
+    client, tutor, monkeypatch, fake_ai
+):
+    """The page stays editable while the second try runs, and that can take most
+    of an hour. What the tutor typed meanwhile must still be there after it."""
+    from app.db import async_session
+    from app.models import SyllabusUpload, SyllabusUploadStatus
+    from app.services import syllabus_extraction
+    from app.services.syllabus_extraction import (
+        ExtractedChapter,
+        ExtractedTopic,
+        SyllabusExtractionResult,
+    )
+
+    upload_id = (await _post(client, tutor)).json()["id"]
+    answer = fake_ai(
+        SyllabusExtractionResult(
+            exam_board="AI board",
+            code="AI1",
+            name="AI name",
+            grade_scale="9-1",
+            chapters=[
+                ExtractedChapter(
+                    code="1", title="One", topics=[ExtractedTopic(code="1.1", title="T")]
+                )
+            ],
+        )
+    )
+
+    async def _answer_after_an_edit(**kwargs):
+        async with async_session() as other:
+            upload = await other.get(SyllabusUpload, upload_id)
+            upload.status = SyllabusUploadStatus.review
+            upload.draft = {"name": "The tutor's own"}
+            await other.commit()
+        return await answer(**kwargs)
+
+    monkeypatch.setattr(syllabus_extraction, "structured_complete", _answer_after_an_edit)
+    async with async_session() as session:
+        await syllabus_extraction.extract_syllabus(session, {"syllabus_upload_id": upload_id})
+        await session.commit()
+    async with async_session() as session:
+        upload = await session.get(SyllabusUpload, upload_id)
+        assert upload.status == SyllabusUploadStatus.review
+        assert upload.draft == {"name": "The tutor's own"}
+
+
 async def test_another_workspace_s_queued_retry_does_not_block_this_one(
     client, tutor, reads_fail_then_retry
 ):

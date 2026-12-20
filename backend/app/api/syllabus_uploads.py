@@ -121,6 +121,17 @@ async def _owned_upload(db, user: User, upload_id: int) -> SyllabusUpload:
     return upload
 
 
+def _refuse_unless_retryable(upload: SyllabusUpload) -> None:
+    """`extracting` counts: a read whose job ended without saying so stays that
+    way for good, and a retry is the only way out of it (T-031). One whose job is
+    still live is refused by `_refuse_while_a_read_is_running`."""
+    if upload.status not in (
+        SyllabusUploadStatus.extraction_failed,
+        SyllabusUploadStatus.extracting,
+    ):
+        raise HTTPException(status.HTTP_409_CONFLICT, "Only a failed extraction can be retried")
+
+
 def _checked(draft: object) -> SyllabusDraftChecked:
     """The draft held to its columns, or a 422 in plain words naming the field
     (T-033). Without this a value too long for its column reached the database
@@ -239,17 +250,15 @@ async def retry_syllabus_extraction(
     upload_id: int, db: DbSession, user: CurrentUser
 ) -> SyllabusUploadDetail:
     upload = await _owned_upload(db, user, upload_id)
-    # `extracting` too: a read whose job ended without saying so stays that way
-    # for good, and this is the only way out of it (T-031). One whose job is
-    # still live is refused just below.
-    if upload.status not in (
-        SyllabusUploadStatus.extraction_failed,
-        SyllabusUploadStatus.extracting,
-    ):
-        raise HTTPException(status.HTTP_409_CONFLICT, "Only a failed extraction can be retried")
+    _refuse_unless_retryable(upload)
     # The tenant is the uploading tutor's, which `_owned_upload` has already
     # held to the caller's own organization.
     await _refuse_while_a_read_is_running(db, user.organization_id)
+    # Asked again now the workspace is held: the read may have finished, or the
+    # tutor corrected the draft, since the row was loaded. Starting over then
+    # would replace the draft just made.
+    await db.refresh(upload)
+    _refuse_unless_retryable(upload)
     upload.status = SyllabusUploadStatus.extracting
     upload.error = None
     await enqueue(db, EXTRACT_SYLLABUS_JOB, {"syllabus_upload_id": upload.id})

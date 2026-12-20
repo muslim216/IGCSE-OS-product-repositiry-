@@ -210,7 +210,7 @@ function UploadDetail({ id, onBack }: { id: number; onBack: () => void }) {
     refetchInterval: (query) => (query.state.data?.read_in_progress ? 2500 : false),
   });
 
-  const [error, setError] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   const saveDraft = useMutation({
     mutationFn: (draft: SyllabusDraft) => updateSyllabusDraft(id, draft),
@@ -242,13 +242,13 @@ function UploadDetail({ id, onBack }: { id: number; onBack: () => void }) {
     // click away from re-running the AI over the tutor's edits (cubic).
     onSuccess: (saved) => {
       // The whole draft has just been stored, so an earlier failure is over.
-      setError(null);
+      setSaveError(null);
       queryClient.setQueryData(["syllabus-upload", id], (old?: SyllabusUploadDetail) =>
         old ? { ...saved, draft: old.draft } : saved,
       );
     },
     onError: (err) => {
-      setError(friendlyError(err, "Your last change didn't save. Try it again."));
+      setSaveError(friendlyError(err, "Your last change didn't save. Try it again."));
       queryClient.invalidateQueries({ queryKey: ["syllabus-upload", id] });
     },
   });
@@ -259,7 +259,6 @@ function UploadDetail({ id, onBack }: { id: number; onBack: () => void }) {
   });
   const apply = useMutation({
     mutationFn: () => applySyllabusUpload(id),
-    onMutate: () => setError(null),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["syllabus-upload", id] });
       queryClient.invalidateQueries({ queryKey: ["syllabus-uploads"] });
@@ -267,8 +266,13 @@ function UploadDetail({ id, onBack }: { id: number; onBack: () => void }) {
       // A subject with chapters is what makes the syllabus step done.
       queryClient.invalidateQueries({ queryKey: ["onboarding"] });
     },
-    onError: (err) => setError(friendlyError(err, "That didn't apply. Try again.")),
   });
+
+  // Kept apart: a later save clears a failed save, but not why applying was
+  // refused, which still holds until it is tried again.
+  const error =
+    saveError ??
+    (apply.isError ? friendlyError(apply.error, "That didn't apply. Try again.") : null);
 
   const back = <BackButton onClick={onBack}>All syllabuses</BackButton>;
   if (detail.isLoading) return <PageSkeleton rows={5} label="Loading the syllabus" />;
