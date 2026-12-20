@@ -227,6 +227,58 @@ async def test_a_read_waiting_for_its_retry_refuses_a_manual_retry(
         assert await session.scalar(select(func.count(Job.id))) == 1
 
 
+async def _detail_of(client, who, upload_id: int) -> dict:
+    return (await client.get(f"{API}/{upload_id}", headers=who["headers"])).json()
+
+
+async def test_a_stuck_read_says_so_and_can_be_retried(client, tutor):
+    """Its job ended without reporting, so the page showed a spinner for good
+    with no way out (T-031)."""
+    from sqlalchemy import update
+
+    from app.db import async_session
+    from app.models import Job, JobStatus
+
+    upload_id = (await _post(client, tutor)).json()["id"]
+    assert (await _detail_of(client, tutor, upload_id))["read_in_progress"] is True
+    live = await client.post(f"{API}/{upload_id}/retry", headers=tutor["headers"])
+    assert live.status_code == 409, live.text
+
+    async with async_session() as session:
+        await session.execute(update(Job).values(status=JobStatus.failed))
+        await session.commit()
+    assert (await _detail_of(client, tutor, upload_id))["read_in_progress"] is False
+    retry = await client.post(f"{API}/{upload_id}/retry", headers=tutor["headers"])
+    assert retry.status_code == 200, retry.text
+    assert retry.json()["read_in_progress"] is True
+
+
+async def test_a_read_about_to_try_again_by_itself_says_so(client, tutor, reads_fail_then_retry):
+    upload_id = (await _post(client, tutor)).json()["id"]
+    assert await process_one_job() is True
+    detail = await _detail_of(client, tutor, upload_id)
+    assert (detail["status"], detail["read_in_progress"]) == ("extraction_failed", True)
+
+
+async def test_the_automatic_second_try_leaves_a_corrected_draft_alone(client, tutor, monkeypatch):
+    """The tutor fixed the draft by hand while the second try was waiting."""
+    from app.db import async_session
+    from app.models import SyllabusUpload, SyllabusUploadStatus
+    from app.services import syllabus_extraction
+
+    async def _must_not_run(session, upload):
+        raise AssertionError("the read ran over the tutor's corrections")
+
+    upload_id = (await _post(client, tutor)).json()["id"]
+    async with async_session() as session:
+        upload = await session.get(SyllabusUpload, upload_id)
+        upload.status = SyllabusUploadStatus.review
+        await session.commit()
+        monkeypatch.setattr(syllabus_extraction, "_run_extraction", _must_not_run)
+        await syllabus_extraction.extract_syllabus(session, {"syllabus_upload_id": upload_id})
+        assert upload.status == SyllabusUploadStatus.review
+
+
 async def test_another_workspace_s_queued_retry_does_not_block_this_one(
     client, tutor, reads_fail_then_retry
 ):
@@ -307,3 +359,55 @@ async def test_two_uploads_at_the_same_moment_start_one_read(client, tutor, monk
         first.text,
         second.text,
     )
+
+
+@pytest.mark.skipif(
+    not os.environ.get("TEST_DATABASE_URL", "").startswith("postgresql"),
+    reason="needs a real row lock: on SQLite the two would race with no lock at all",
+)
+async def test_two_applies_at_the_same_moment_make_one_subject(client, tutor, monkeypatch):
+    """Both used to find no subject and insert one; the second was a 500 (T-034)."""
+    from sqlalchemy import func, select
+
+    from app.db import async_session
+    from app.models import Subject, SyllabusUpload, SyllabusUploadStatus
+
+    ids = []
+    for title in ("One", "Two"):
+        async with async_session() as session:
+            upload = SyllabusUpload(
+                tutor_id=tutor["user"]["id"],
+                title=title,
+                file_path="x.pdf",
+                file_name="x.pdf",
+                file_mime="application/pdf",
+                status=SyllabusUploadStatus.review,
+                draft={
+                    "exam_board": "Edexcel",
+                    "code": "4ZZ9",
+                    "name": "Chemistry",
+                    "level": "igcse",
+                    "grade_scale": "9-1",
+                    "chapters": [
+                        {
+                            "code": "1",
+                            "title": "One",
+                            "topics": [
+                                {"code": "1.1", "title": "T", "weight": 1.0, "children": []}
+                            ],
+                        }
+                    ],
+                },
+            )
+            session.add(upload)
+            await session.commit()
+            ids.append(upload.id)
+
+    answers = await asyncio.gather(
+        *(client.post(f"{API}/{i}/apply", headers=tutor["headers"]) for i in ids)
+    )
+    assert [a.status_code for a in answers] == [200, 200], [a.text for a in answers]
+    async with async_session() as session:
+        assert (
+            await session.scalar(select(func.count(Subject.id)).where(Subject.code == "4ZZ9")) == 1
+        )

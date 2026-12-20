@@ -36,6 +36,40 @@ CHOOSE_GRADE_SCALE_MESSAGE = "Choose the grade scale before applying"
 EXTRACT_SYLLABUS_JOB = "extract_syllabus"
 
 
+async def _lock_workspace(db: AsyncSession, organization_id: int) -> None:
+    """Hold the organization row until the caller commits, so two requests from
+    one workspace take turns.
+
+    FOR NO KEY UPDATE rather than FOR UPDATE, which is enough to make two of
+    these wait for each other but does not hold up inserts into tables that
+    point at the organization. That holds on Postgres; SQLite drops the clause,
+    which is why the tests that send two requests at once run only there."""
+    await db.execute(
+        select(Organization.id)
+        .where(Organization.id == organization_id)
+        .with_for_update(key_share=True)
+    )
+
+
+async def _live_read_ids(db: AsyncSession) -> set[int]:
+    """Every upload, in any workspace, with a read job `pending` or `running`.
+    Callers hold each id to one they already own or scope by organization."""
+    # Payloads are read here, not compared in SQL: Postgres has no equality
+    # operator for `json`, and the live read jobs are a handful of rows.
+    payloads = await db.scalars(
+        select(Job.payload).where(
+            Job.type == EXTRACT_SYLLABUS_JOB,
+            Job.status.in_((JobStatus.pending, JobStatus.running)),
+        )
+    )
+    return {
+        upload_id
+        for payload in payloads
+        if isinstance(payload, dict)
+        and isinstance(upload_id := payload.get("syllabus_upload_id"), int)
+    }
+
+
 async def _refuse_while_a_read_is_running(db: AsyncSession, organization_id: int) -> None:
     """409 while a read job for any upload in this organization is still live.
 
@@ -53,34 +87,13 @@ async def _refuse_while_a_read_is_running(db: AsyncSession, organization_id: int
     The organization row is locked first and held until the caller commits, so
     two requests arriving together cannot both find nothing live and both start
     a read: the second waits here for the first to commit, then sees its job.
-    FOR NO KEY UPDATE rather than FOR UPDATE, which is enough to make two of
-    these wait for each other but does not hold up inserts into tables that
-    point at the organization. That holds on Postgres; SQLite drops the clause,
-    which is why the test that sends two requests at once runs only on Postgres.
 
     Called before anything is stored or queued, so a refused request costs no
     upload allowance and leaves no file behind. The organization comes from the
     signed-in user (`SEC-7`); an upload row has none of its own, so the check
     reaches it through the uploading tutor, as `list_syllabus_uploads` does."""
-    await db.execute(
-        select(Organization.id)
-        .where(Organization.id == organization_id)
-        .with_for_update(key_share=True)
-    )
-    # Payloads are read here, not compared in SQL: Postgres has no equality
-    # operator for `json`, and the live read jobs are a handful of rows.
-    payloads = await db.scalars(
-        select(Job.payload).where(
-            Job.type == EXTRACT_SYLLABUS_JOB,
-            Job.status.in_((JobStatus.pending, JobStatus.running)),
-        )
-    )
-    live_ids = {
-        upload_id
-        for payload in payloads
-        if isinstance(payload, dict)
-        and isinstance(upload_id := payload.get("syllabus_upload_id"), int)
-    }
+    await _lock_workspace(db, organization_id)
+    live_ids = await _live_read_ids(db)
     if not live_ids:
         return
     running = await db.scalar(
@@ -118,7 +131,12 @@ def _checked(draft: object) -> SyllabusDraftChecked:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from None
 
 
-def _detail(upload: SyllabusUpload) -> SyllabusUploadDetail:
+async def _detail(db: AsyncSession, upload: SyllabusUpload) -> SyllabusUploadDetail:
+    # Only the two states a read can be behind are worth asking about.
+    waiting = upload.status in (
+        SyllabusUploadStatus.extracting,
+        SyllabusUploadStatus.extraction_failed,
+    )
     return SyllabusUploadDetail(
         id=upload.id,
         title=upload.title,
@@ -128,6 +146,7 @@ def _detail(upload: SyllabusUpload) -> SyllabusUploadDetail:
         subject_id=upload.subject_id,
         created_at=upload.created_at,
         draft=SyllabusDraft.model_validate(upload.draft) if upload.draft else None,
+        read_in_progress=waiting and upload.id in await _live_read_ids(db),
     )
 
 
@@ -157,7 +176,7 @@ async def upload_syllabus(
     await db.flush()
     await enqueue(db, EXTRACT_SYLLABUS_JOB, {"syllabus_upload_id": upload.id})
     await db.commit()
-    return _detail(upload)
+    return await _detail(db, upload)
 
 
 @router.get("", response_model=list[SyllabusUploadOut])
@@ -191,7 +210,7 @@ async def get_syllabus_upload(
     upload_id: int, db: DbSession, user: CurrentUser
 ) -> SyllabusUploadDetail:
     upload = await _owned_upload(db, user, upload_id)
-    return _detail(upload)
+    return await _detail(db, upload)
 
 
 @router.put("/{upload_id}/draft", response_model=SyllabusUploadDetail)
@@ -212,7 +231,7 @@ async def edit_draft(
     if upload.status == SyllabusUploadStatus.extraction_failed:
         upload.status = SyllabusUploadStatus.review
     await db.commit()
-    return _detail(upload)
+    return await _detail(db, upload)
 
 
 @router.post("/{upload_id}/retry", response_model=SyllabusUploadDetail)
@@ -220,7 +239,13 @@ async def retry_syllabus_extraction(
     upload_id: int, db: DbSession, user: CurrentUser
 ) -> SyllabusUploadDetail:
     upload = await _owned_upload(db, user, upload_id)
-    if upload.status != SyllabusUploadStatus.extraction_failed:
+    # `extracting` too: a read whose job ended without saying so stays that way
+    # for good, and this is the only way out of it (T-031). One whose job is
+    # still live is refused just below.
+    if upload.status not in (
+        SyllabusUploadStatus.extraction_failed,
+        SyllabusUploadStatus.extracting,
+    ):
         raise HTTPException(status.HTTP_409_CONFLICT, "Only a failed extraction can be retried")
     # The tenant is the uploading tutor's, which `_owned_upload` has already
     # held to the caller's own organization.
@@ -229,7 +254,7 @@ async def retry_syllabus_extraction(
     upload.error = None
     await enqueue(db, EXTRACT_SYLLABUS_JOB, {"syllabus_upload_id": upload.id})
     await db.commit()
-    return _detail(upload)
+    return await _detail(db, upload)
 
 
 @router.post("/{upload_id}/apply", response_model=SyllabusUploadDetail)
@@ -241,6 +266,11 @@ async def apply_syllabus(upload_id: int, db: DbSession, user: CurrentUser) -> Sy
     subject and never another tenant's.
     """
     upload = await _owned_upload(db, user, upload_id)
+    # Two applies of one board and code at the same moment would both find no
+    # subject and both insert it. The second waits here, then reads the upload
+    # again to see what the first did (T-034).
+    await _lock_workspace(db, user.organization_id)
+    await db.refresh(upload)
     if upload.status == SyllabusUploadStatus.applied:
         raise HTTPException(status.HTTP_409_CONFLICT, "This syllabus has already been applied")
     if not upload.draft:
@@ -363,4 +393,4 @@ async def apply_syllabus(upload_id: int, db: DbSession, user: CurrentUser) -> Sy
     if chapters_after != chapters_before:
         await enqueue_reflow_for_subject(db, subject.id)
     await db.commit()
-    return _detail(upload)
+    return await _detail(db, upload)

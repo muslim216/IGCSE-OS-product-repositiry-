@@ -130,6 +130,7 @@ export function SyllabusOutline({
                     aria-label="Topic weight"
                     step={0.1}
                     min={0.1}
+                    max={100}
                     className={cell}
                     value={node.weight}
                     onChange={(e) =>

@@ -1,11 +1,13 @@
 # git test
 import asyncio
 import contextlib
+import json
 import logging
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 
 from fastapi import FastAPI, Request, Response, status
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy import func, or_, select
@@ -386,6 +388,24 @@ def _busy(request: Request, exc: Exception) -> JSONResponse:
     )
 
 
+async def _invalid_request(_: Request, exc: Exception) -> Response:
+    """A request that does not fit its schema: FastAPI's own 422 and shape, less
+    the two things in it that could fail to be written (T-034).
+
+    FastAPI repeats the refused value back. One nested thousands of levels deep,
+    or holding half of a surrogate pair, cannot be written as UTF-8 JSON, so the
+    refusal itself became a 500. The caller already has what it sent; what it
+    needs is where and why. Escaped to ASCII because a field's *name* is the
+    caller's text as well."""
+    assert isinstance(exc, RequestValidationError)
+    detail = [{key: error[key] for key in ("type", "loc", "msg")} for error in exc.errors()]
+    return Response(
+        json.dumps({"detail": detail}),
+        status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+        media_type="application/json",
+    )
+
+
 def _docs_urls(settings: Settings) -> dict[str, None]:
     """SA-12: a real deployment does not publish its route map. Only the URLs
     go; app.openapi() still works for the snapshot test and type generation."""
@@ -416,6 +436,7 @@ def create_app() -> FastAPI:
 
     app.middleware("http")(_request_context)
     app.add_exception_handler(PoolTimeoutError, _busy)
+    app.add_exception_handler(RequestValidationError, _invalid_request)
 
     @app.middleware("http")
     async def security_headers(request, call_next):
