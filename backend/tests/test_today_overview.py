@@ -193,6 +193,8 @@ async def test_the_week_lists_each_lesson_once_wherever_it_came_from(client, tut
         (FRI, None, slots[2], False),
     ]
     assert rows[1].chapter_title is None
+    assert (rows[0].lesson_id, rows[2].lesson_id) == (mon_lesson, None)
+    assert rows[1].lesson_id is not None
 
 
 async def test_the_week_of_a_class_without_a_plan_is_its_timetable(client, tutor, group):

@@ -8512,6 +8512,8 @@ export interface components {
             chapter_title?: string | null;
             /** Slot Id */
             slot_id?: number | null;
+            /** Lesson Id */
+            lesson_id?: number | null;
             /**
              * Recorded
              * @default false

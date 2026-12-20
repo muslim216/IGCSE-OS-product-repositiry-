@@ -645,6 +645,7 @@ def _week_lessons(
                 start_time=(lesson.start_time if lesson else None) or planned,
                 chapter_title=s.chapter_title,
                 slot_id=s.slot_id,
+                lesson_id=s.lesson_id,
                 recorded=s.lesson_id is not None or s.started,
             )
         )
@@ -654,6 +655,7 @@ def _week_lessons(
                 group_id=lesson.group_id,
                 lesson_date=lesson.date,
                 start_time=lesson.start_time,
+                lesson_id=lesson.id,
                 recorded=True,
             )
         )
