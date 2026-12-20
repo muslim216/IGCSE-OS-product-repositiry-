@@ -37,7 +37,9 @@ os.environ["MARKING_AUTO_FINALIZE"] = "true"
 os.environ.pop("RENDER", None)
 
 import contextlib
+import functools
 
+import bcrypt
 import pytest
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy.engine import make_url
@@ -65,6 +67,13 @@ if _THROWAWAY_POSTGRES and make_url(os.environ["DATABASE_URL"]).host not in (
     "127.0.0.1",
 ):
     raise RuntimeError("TEST_DATABASE_THROWAWAY=1 is only allowed for a Postgres on localhost")
+
+
+# Passwords are hashed for real but cheaply. bcrypt's own default takes about a
+# quarter of a second on purpose, and a test that signs up a tutor and two
+# students pays it several times over: it was most of the suite's running time.
+# The work factor is stored in each hash, so checking one is unchanged.
+bcrypt.gensalt = functools.partial(bcrypt.gensalt, rounds=4)
 
 
 def _fake_structured_complete(parsed, *, model: str = "test-model", tokens: int = 10):
