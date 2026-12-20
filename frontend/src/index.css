@@ -142,7 +142,6 @@
   --ease-enter: cubic-bezier(0.2, 0.8, 0.2, 1);
   --enter-y: 4px;
   --enter-scale: 0.99;
-  --stagger: 30ms;
   --dur-exit: 140ms;
 }
 
@@ -775,7 +774,8 @@ details > summary {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  /* Arriving. `backwards` covers the stagger delay and then lets go: a fill
+  /* Arriving, all at once: a list that deals itself out one row at a time makes
+     the reader wait for it on every visit. `backwards` and not `both`: a fill
      that held the end state would leave a transform on the element for good,
      and with it a stacking context that traps any menu inside. Animations run
      on mount only, so a background refetch — which re-renders without
@@ -790,86 +790,6 @@ details > summary {
   :is(ul, ol).divide-y > li,
   :is(ul, ol) > li.border-t.border-line {
     animation: avora-enter var(--dur-enter) var(--ease-enter) backwards;
-  }
-  /* Siblings arrive one after another, capped at the eighth so a forty-row
-     list settles in about half a second rather than two. The long-hand has to
-     outrank the `animation` shorthands above, which reset the delay to zero. */
-  :is(
-      .avora-enter,
-      .avora-card,
-      .rounded-xl.border.bg-surface,
-      .rounded-lg.border.bg-surface,
-      .rounded-lg.border.bg-white,
-      :is(ul, ol).divide-y > li,
-      :is(ul, ol) > li.border-t.border-line
-    ):nth-child(2):not([role="dialog"], .fixed, .absolute, ul, ol) {
-    animation-delay: calc(var(--stagger) * 1);
-  }
-  :is(
-      .avora-enter,
-      .avora-card,
-      .rounded-xl.border.bg-surface,
-      .rounded-lg.border.bg-surface,
-      .rounded-lg.border.bg-white,
-      :is(ul, ol).divide-y > li,
-      :is(ul, ol) > li.border-t.border-line
-    ):nth-child(3):not([role="dialog"], .fixed, .absolute, ul, ol) {
-    animation-delay: calc(var(--stagger) * 2);
-  }
-  :is(
-      .avora-enter,
-      .avora-card,
-      .rounded-xl.border.bg-surface,
-      .rounded-lg.border.bg-surface,
-      .rounded-lg.border.bg-white,
-      :is(ul, ol).divide-y > li,
-      :is(ul, ol) > li.border-t.border-line
-    ):nth-child(4):not([role="dialog"], .fixed, .absolute, ul, ol) {
-    animation-delay: calc(var(--stagger) * 3);
-  }
-  :is(
-      .avora-enter,
-      .avora-card,
-      .rounded-xl.border.bg-surface,
-      .rounded-lg.border.bg-surface,
-      .rounded-lg.border.bg-white,
-      :is(ul, ol).divide-y > li,
-      :is(ul, ol) > li.border-t.border-line
-    ):nth-child(5):not([role="dialog"], .fixed, .absolute, ul, ol) {
-    animation-delay: calc(var(--stagger) * 4);
-  }
-  :is(
-      .avora-enter,
-      .avora-card,
-      .rounded-xl.border.bg-surface,
-      .rounded-lg.border.bg-surface,
-      .rounded-lg.border.bg-white,
-      :is(ul, ol).divide-y > li,
-      :is(ul, ol) > li.border-t.border-line
-    ):nth-child(6):not([role="dialog"], .fixed, .absolute, ul, ol) {
-    animation-delay: calc(var(--stagger) * 5);
-  }
-  :is(
-      .avora-enter,
-      .avora-card,
-      .rounded-xl.border.bg-surface,
-      .rounded-lg.border.bg-surface,
-      .rounded-lg.border.bg-white,
-      :is(ul, ol).divide-y > li,
-      :is(ul, ol) > li.border-t.border-line
-    ):nth-child(7):not([role="dialog"], .fixed, .absolute, ul, ol) {
-    animation-delay: calc(var(--stagger) * 6);
-  }
-  :is(
-      .avora-enter,
-      .avora-card,
-      .rounded-xl.border.bg-surface,
-      .rounded-lg.border.bg-surface,
-      .rounded-lg.border.bg-white,
-      :is(ul, ol).divide-y > li,
-      :is(ul, ol) > li.border-t.border-line
-    ):nth-child(n + 8):not([role="dialog"], .fixed, .absolute, ul, ol) {
-    animation-delay: calc(var(--stagger) * 7);
   }
   /* A region that is being re-shown rather than arrived at — the class header
      when only the tab under it changed — holds still. Named selectors rather

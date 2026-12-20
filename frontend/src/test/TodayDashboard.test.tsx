@@ -188,7 +188,7 @@ test("every class gets its own card, in the strip's order", async () => {
   expect(links.map((l) => l.textContent)).toEqual(
     Array.from({ length: 8 }, (_, i) => `Class ${i + 1}`),
   );
-  expect(links[0]).toHaveAttribute("href", "/tutor/groups/1/students");
+  expect(links[0]).toHaveAttribute("href", "/tutor/groups/1");
 });
 
 test("the verdict counts classes needing attention, in words", async () => {
@@ -720,7 +720,7 @@ test("a class card carries plan position, readiness, attendance, homework and th
   // The card itself opens the class.
   expect(screen.getByRole("link", { name: "Physics A" })).toHaveAttribute(
     "href",
-    "/tutor/groups/5/students",
+    "/tutor/groups/5",
   );
 });
 

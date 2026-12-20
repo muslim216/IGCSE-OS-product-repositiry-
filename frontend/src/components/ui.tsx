@@ -124,6 +124,17 @@ export function Tabs({
   className?: string;
 }>) {
   const refs = useRef<Record<string, HTMLButtonElement | null>>({});
+  // On a phone the bar is wider than the screen, so the tab you are on can start
+  // out of sight. Only the bar moves, never the page.
+  const barRef = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    const bar = barRef.current;
+    const tab = bar?.querySelector<HTMLElement>('[aria-current="page"], [aria-selected="true"]');
+    if (!bar || !tab || bar.scrollWidth <= bar.clientWidth) return;
+    bar.scrollLeft = tab.offsetLeft - bar.offsetLeft - (bar.clientWidth - tab.offsetWidth) / 2;
+    // On arrival, and when another is chosen. A bar of links arrives afresh with
+    // each page, so that covers both kinds.
+  }, [selected]);
   // No negative margin on the tabs: inside an overflow container it made the bar
   // scroll by 1px and clipped the underline. Each tab's own 2px underline sits
   // directly on the bar's rule instead.
@@ -132,7 +143,7 @@ export function Tabs({
   const bar = `flex gap-6 overflow-x-auto border-b border-line max-sm:pr-8 max-sm:[mask-image:linear-gradient(to_right,black_calc(100%-2rem),transparent)] ${className}`;
   if (items.every((t) => t.to)) {
     return (
-      <nav aria-label={label} className={bar}>
+      <nav ref={barRef} aria-label={label} className={bar}>
         {items.map((t) => (
           <NavLink
             key={t.id}
@@ -153,7 +164,7 @@ export function Tabs({
     refs.current[items[(to + items.length) % items.length].id]?.focus();
   }
   return (
-    <div role="tablist" aria-label={label} className={bar}>
+    <div ref={(el) => void (barRef.current = el)} role="tablist" aria-label={label} className={bar}>
       {items.map((t, i) => {
         const on = selected === t.id;
         return (
@@ -517,6 +528,11 @@ export function Modal({
   );
 }
 
+/** Long enough to read: four seconds, and one more for every fifteen words past
+    ten. */
+export const toastMs = (message: string) =>
+  4000 + (Math.max(0, message.split(/\s+/).length - 10) / 15) * 1000;
+
 /** Subtle success confirmation: a small self-dismissing toast, never a banner. */
 export function useToast(): { toast: ReactNode; showToast: (message: string) => void } {
   const [message, setMessage] = useState<string | null>(null);
@@ -525,7 +541,7 @@ export function useToast(): { toast: ReactNode; showToast: (message: string) => 
   const showToast = useCallback((next: string) => {
     setMessage(next);
     clearTimeout(timer.current);
-    timer.current = setTimeout(() => setMessage(null), 3500);
+    timer.current = setTimeout(() => setMessage(null), toastMs(next));
   }, []);
 
   useEffect(() => () => clearTimeout(timer.current), []);
@@ -538,7 +554,7 @@ export function useToast(): { toast: ReactNode; showToast: (message: string) => 
     <div
       aria-live="polite"
       data-live-region
-      className="pointer-events-none fixed inset-x-0 bottom-6 z-50 flex justify-center"
+      className="pointer-events-none fixed inset-x-0 bottom-6 z-50 flex justify-center px-4 max-md:bottom-[calc(5rem+env(safe-area-inset-bottom))]"
     >
       {mounted && (
         <p

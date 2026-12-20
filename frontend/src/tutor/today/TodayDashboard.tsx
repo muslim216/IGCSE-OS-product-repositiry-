@@ -361,11 +361,6 @@ function DashboardMain({
                 <CalendarPlus aria-hidden className="h-4 w-4" />
                 Schedule a lesson
               </Button>
-              {view.review_count > 0 && (
-                <Link to="/tutor/review" className={buttonClasses("primary")}>
-                  Mark
-                </Link>
-              )}
             </>
           }
         />
