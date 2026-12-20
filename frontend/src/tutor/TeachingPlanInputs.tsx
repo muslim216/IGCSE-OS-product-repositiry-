@@ -237,7 +237,7 @@ export default function TeachingPlanInputs({ groupId }: { groupId: number }) {
                       <span className="font-medium text-ink-900">{b.label}</span>{" "}
                       <span className="tabular-nums text-ink-500">
                         {b.start_date === b.end_date
-                          ? b.start_date
+                          ? formatCalendarDate(b.start_date)
                           : `${formatCalendarDate(b.start_date)} to ${formatCalendarDate(b.end_date)}`}
                       </span>
                     </span>

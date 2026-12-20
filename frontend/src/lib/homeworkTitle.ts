@@ -10,7 +10,7 @@ const SAYS_NOTHING = new Set(
   "img image dsc scan scanned photo screenshot document untitled file".split(" "),
 );
 
-const isNumber = (word: string) => /^[\d.]+$/.test(word);
+const isNumber = (word: string) => /^[\p{Nd}\p{P}]+$/u.test(word);
 
 /** The words of the name. Word by word, so a tutor's own spacing and a dash
     between two numbers ("2023-2024") or on its own ("Bonding - homework") stay,
@@ -27,8 +27,7 @@ function wordsOf(name: string): string[] {
 }
 
 export function suggestTitle(fileName: string): string {
-  const dot = fileName.lastIndexOf(".");
-  const words = wordsOf(dot > 0 ? fileName.slice(0, dot) : fileName);
+  const words = wordsOf(fileName.replace(/\.[a-z]\w{1,4}$/i, ""));
   // What a computer adds to a second copy: "(1)", "copy", "copy 2".
   if (/^\(\d+\)$/.test(words.at(-1) ?? "")) words.pop();
   const copyAt = words.length - (isNumber(words.at(-1) ?? "") ? 2 : 1);
