@@ -240,6 +240,30 @@ KEEP = _KeepType()
 DEFAULT_PAPER_NAME = "Exam"
 
 
+def _papers_from_exam_date(
+    exam_date: date | None, existing: Sequence[PaperSpec]
+) -> list[PaperSpec]:
+    if existing:
+        moved = list(existing)
+        if exam_date is not None:
+            moved[0] = PaperSpec(moved[0].name, exam_date)
+        return sorted(moved, key=lambda p: p.exam_date)
+    if exam_date is None:
+        raise PlanInputError("Give your exam date, or at least one paper")
+    return [PaperSpec(DEFAULT_PAPER_NAME, exam_date)]
+
+
+def _paper_spec(paper: Mapping[str, Any]) -> PaperSpec:
+    name = str(paper.get("name") or "").strip()
+    if not name:
+        raise PlanInputError("Every paper needs a name")
+    if len(name) > PAPER_NAME_MAX:
+        raise PlanInputError(f"A paper name can be at most {PAPER_NAME_MAX} characters")
+    if paper.get("exam_date") is None:
+        raise PlanInputError("Every paper needs an exam date")
+    return PaperSpec(name, paper["exam_date"])
+
+
 def normalise_papers(
     papers: Sequence[Mapping[str, Any]] | None,
     exam_date: date | None,
@@ -251,27 +275,11 @@ def normalise_papers(
     When `papers` is absent and the plan already has some (`existing`), an old browser
     tab is saving only the exam date: keep the papers and move the first one's date."""
     if papers is None:
-        if existing:
-            moved = list(existing)
-            if exam_date is not None:
-                moved[0] = PaperSpec(moved[0].name, exam_date)
-            return sorted(moved, key=lambda p: p.exam_date)
-        if exam_date is None:
-            raise PlanInputError("Give your exam date, or at least one paper")
-        return [PaperSpec(DEFAULT_PAPER_NAME, exam_date)]
+        return _papers_from_exam_date(exam_date, existing)
     lo, hi = PAPERS_RANGE
     if not lo <= len(papers) <= hi:
         raise PlanInputError(f"A plan can have between {lo} and {hi} papers")
-    specs: list[PaperSpec] = []
-    for paper in papers:
-        name = str(paper.get("name") or "").strip()
-        if not name:
-            raise PlanInputError("Every paper needs a name")
-        if len(name) > PAPER_NAME_MAX:
-            raise PlanInputError(f"A paper name can be at most {PAPER_NAME_MAX} characters")
-        if paper.get("exam_date") is None:
-            raise PlanInputError("Every paper needs an exam date")
-        specs.append(PaperSpec(name, paper["exam_date"]))
+    specs = [_paper_spec(paper) for paper in papers]
     # Stable, so two papers on one day keep the order they were given in.
     return sorted(specs, key=lambda p: p.exam_date)
 
@@ -322,6 +330,15 @@ def validate_inputs(
     lo, hi = LESSON_MINUTES_RANGE
     if not lo <= lesson_minutes <= hi:
         raise PlanInputError(f"Lesson length must be between {lo} and {hi} minutes")
+    _validate_dates(exam_date, past_paper_start_date, revision_start_date, today)
+
+
+def _validate_dates(
+    exam_date: date,
+    past_paper_start_date: date | None,
+    revision_start_date: date | None,
+    today: date,
+) -> None:
     if exam_date <= today:
         raise PlanInputError("The exam date must be in the future")
     if past_paper_start_date is not None and past_paper_start_date > exam_date:
@@ -344,6 +361,49 @@ async def _relock_draft(session: AsyncSession, plan: TeachingPlan) -> TeachingPl
     if fresh is None or fresh.status is not TeachingPlanStatus.draft:
         return None
     return fresh
+
+
+async def _create_draft(
+    session: AsyncSession,
+    *,
+    organization_id: int,
+    group_id: int,
+    exam_date: date,
+    lessons_per_week: int,
+    lesson_minutes: int,
+    past_paper_start_date: date | None,
+) -> TeachingPlan:
+    plan = TeachingPlan(
+        organization_id=organization_id,
+        group_id=group_id,
+        status=TeachingPlanStatus.draft,
+        exam_date=exam_date,
+        lessons_per_week=lessons_per_week,
+        lesson_minutes=lesson_minutes,
+        past_paper_start_date=past_paper_start_date,
+        # Empty rather than unloaded: an async session cannot lazy-load it.
+        papers=[],
+    )
+    # A draft drafted beside a live plan keeps its holidays, otherwise
+    # changing the exam date would silently drop them.
+    accepted = await accepted_plan_for_group(session, group_id)
+    if accepted is not None:
+        plan.breaks = [
+            PlanBreak(start_date=b.start_date, end_date=b.end_date, label=b.label)
+            for b in accepted.breaks
+        ]
+    try:
+        # A savepoint, so losing the race to a concurrent save (UNIQUE on
+        # group_id + status) rolls back only this insert.
+        async with session.begin_nested():
+            session.add(plan)
+    except IntegrityError:
+        theirs = await draft_plan_for_group(session, group_id)
+        theirs = await _relock_draft(session, theirs) if theirs is not None else None
+        if theirs is None:
+            raise
+        return theirs
+    return plan
 
 
 async def save_plan_inputs(
@@ -391,35 +451,15 @@ async def save_plan_inputs(
         # is "no draft", so a new one is made beside the accepted plan.
         plan = await _relock_draft(session, plan)
     if plan is None:
-        plan = TeachingPlan(
+        plan = await _create_draft(
+            session,
             organization_id=organization_id,
             group_id=group_id,
-            status=TeachingPlanStatus.draft,
             exam_date=first,
             lessons_per_week=lessons_per_week,
             lesson_minutes=lesson_minutes,
             past_paper_start_date=past_paper_start_date,
-            # Empty rather than unloaded: an async session cannot lazy-load it.
-            papers=[],
         )
-        # A draft drafted beside a live plan keeps its holidays, otherwise
-        # changing the exam date would silently drop them.
-        accepted = await accepted_plan_for_group(session, group_id)
-        if accepted is not None:
-            plan.breaks = [
-                PlanBreak(start_date=b.start_date, end_date=b.end_date, label=b.label)
-                for b in accepted.breaks
-            ]
-        try:
-            # A savepoint, so losing the race to a concurrent save (UNIQUE on
-            # group_id + status) rolls back only this insert.
-            async with session.begin_nested():
-                session.add(plan)
-        except IntegrityError:
-            plan = await draft_plan_for_group(session, group_id)
-            plan = await _relock_draft(session, plan) if plan is not None else None
-            if plan is None:
-                raise
     return await _apply_and_commit(
         session,
         plan,

@@ -13,7 +13,8 @@ import { SectionCard } from "../components/ui";
 import { Button, Field, Input } from "../components/controls";
 import { ErrorState, SectionSkeleton } from "../components/page";
 
-type Paper = { name: string; exam_date: string };
+/** `id` is this form's own, so a row keeps its place when another is removed. */
+type Paper = { id: number; name: string; exam_date: string };
 type Draft = {
   papers: Paper[];
   revision_start_date: string;
@@ -34,7 +35,7 @@ function humanDate(iso: string): string {
 type BreakForm = { start_date: string; end_date: string; label: string };
 const EMPTY_BREAK: BreakForm = { start_date: "", end_date: "", label: "" };
 
-const NO_PAPER: Paper = { name: "", exam_date: "" };
+const NO_PAPER: Paper = { id: 0, name: "", exam_date: "" };
 /** The server's own limit (`PAPERS_RANGE` in backend/app/schemas/teaching_plan.py). */
 const MAX_PAPERS = 6;
 
@@ -46,7 +47,9 @@ function startingValues(plan: PlanOverview): Draft {
   const saved = plan.draft;
   const defaults = plan.timetable_defaults;
   return {
-    papers: saved?.papers.map((p) => ({ name: p.name, exam_date: p.exam_date })) ?? [NO_PAPER],
+    papers: saved?.papers.map((p, id) => ({ id, name: p.name, exam_date: p.exam_date })) ?? [
+      NO_PAPER,
+    ],
     revision_start_date: saved?.revision_start_date ?? "",
     lessons_per_week: String(saved?.lessons_per_week ?? defaults.lessons_per_week ?? ""),
     lesson_minutes: String(saved?.lesson_minutes ?? defaults.lesson_minutes ?? ""),
@@ -74,7 +77,7 @@ export default function TeachingPlanInputs({ groupId }: { groupId: number }) {
   const save = useMutation({
     mutationFn: (v: Draft) =>
       savePlanInputs(groupId, {
-        papers: v.papers,
+        papers: v.papers.map(({ name, exam_date }) => ({ name, exam_date })),
         // Sent even when empty: the server keeps what a save leaves out, so a
         // cleared date has to be said.
         revision_start_date: v.revision_start_date || null,
@@ -143,8 +146,15 @@ export default function TeachingPlanInputs({ groupId }: { groupId: number }) {
   // value theirs, so it must not be labelled as the timetable's again.
   const fromTimetable = (key: "lessons_per_week" | "lesson_minutes") =>
     !data.draft && defaults[key] != null && edits[key] === undefined ? FROM_TIMETABLE : undefined;
-  const setPaper = (at: number, patch: Partial<Paper>) =>
-    set({ papers: values.papers.map((p, i) => (i === at ? { ...p, ...patch } : p)) });
+  const setPaper = (id: number, patch: Partial<Paper>) =>
+    set({ papers: values.papers.map((p) => (p.id === id ? { ...p, ...patch } : p)) });
+  const addPaper = () =>
+    set({
+      papers: [
+        ...values.papers,
+        { ...NO_PAPER, id: Math.max(...values.papers.map((p) => p.id)) + 1 },
+      ],
+    });
   const papersReady =
     values.papers.length > 0 && values.papers.every((p) => p.name.trim() && p.exam_date);
   const complete = Boolean(papersReady && values.lessons_per_week && values.lesson_minutes);
@@ -179,16 +189,14 @@ export default function TeachingPlanInputs({ groupId }: { groupId: number }) {
           <legend className="text-sm font-medium text-ink-900">Exam papers</legend>
           <div className="mt-2 space-y-3">
             {values.papers.map((paper, i) => (
-              // By position: the name and date are what is being typed, and a
-              // paper has no id of its own.
-              <div key={i} className="flex flex-wrap items-end gap-3">
+              <div key={paper.id} className="flex flex-wrap items-end gap-3">
                 <Field label="Paper" className="min-w-0 grow basis-40">
                   <Input
                     aria-label={`Paper ${i + 1} name`}
                     placeholder="e.g. Paper 2"
                     maxLength={80}
                     value={paper.name}
-                    onChange={(e) => setPaper(i, { name: e.target.value })}
+                    onChange={(e) => setPaper(paper.id, { name: e.target.value })}
                   />
                 </Field>
                 <Field label="Exam date" className="grow basis-40">
@@ -196,15 +204,15 @@ export default function TeachingPlanInputs({ groupId }: { groupId: number }) {
                     aria-label={`Paper ${i + 1} exam date`}
                     type="date"
                     value={paper.exam_date}
-                    onChange={(e) => setPaper(i, { exam_date: e.target.value })}
+                    onChange={(e) => setPaper(paper.id, { exam_date: e.target.value })}
                   />
                 </Field>
                 {values.papers.length > 1 && (
                   <Button
                     type="button"
                     variant="ghost"
-                    aria-label={`Remove ${paper.name.trim() || `paper ${i + 1}`}`}
-                    onClick={() => set({ papers: values.papers.filter((_, at) => at !== i) })}
+                    aria-label={`Remove ${paper.name.trim() || "paper " + (i + 1)}`}
+                    onClick={() => set({ papers: values.papers.filter((p) => p.id !== paper.id) })}
                   >
                     Remove
                   </Button>
@@ -213,13 +221,7 @@ export default function TeachingPlanInputs({ groupId }: { groupId: number }) {
             ))}
           </div>
           {values.papers.length < MAX_PAPERS && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="mt-2"
-              onClick={() => set({ papers: [...values.papers, NO_PAPER] })}
-            >
+            <Button type="button" variant="ghost" size="sm" className="mt-2" onClick={addPaper}>
               <Plus aria-hidden className="h-4 w-4" />
               Add a paper
             </Button>

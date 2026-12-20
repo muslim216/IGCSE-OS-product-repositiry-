@@ -250,9 +250,8 @@ async def test_replanning_once_revision_has_started_says_so(client, tutor, group
         group, tutor, [(ch["c1"], server_today() + timedelta(days=14), None)]
     )
     async with async_session() as s:
-        (await s.get(TeachingPlan, plan_id)).revision_start_date = server_today() - timedelta(
-            days=2
-        )
+        plan = await s.get(TeachingPlan, plan_id)
+        plan.revision_start_date = server_today() - timedelta(days=2)
         await s.commit()
     async with async_session() as s:
         g = await s.get(Group, group["id"])
