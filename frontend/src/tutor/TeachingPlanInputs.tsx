@@ -24,15 +24,6 @@ type Draft = {
   past_paper_start_date: string;
 };
 
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-
-/** "2027-05-10" -> "10 May 2027" from the parts: a bare date is not an instant,
- *  and `new Date()` would shift it by the viewer's timezone. */
-function humanDate(iso: string): string {
-  const [y, m, d] = iso.split("-").map(Number);
-  return MONTHS[m - 1] ? `${d} ${MONTHS[m - 1]} ${y}` : iso;
-}
-
 type BreakForm = { start_date: string; end_date: string; label: string };
 const EMPTY_BREAK: BreakForm = { start_date: "", end_date: "", label: "" };
 
@@ -175,8 +166,8 @@ export default function TeachingPlanInputs({ groupId }: { groupId: number }) {
       <p className="mt-1 text-sm text-ink-500">Only you see this.</p>
       {data.accepted && (
         <p className="mt-3 rounded-md bg-surface-muted px-3 py-2 text-sm text-ink-700">
-          Your current plan runs to the exam on {humanDate(data.accepted.exam_date)}. Changes here
-          make a new draft, and your plan stays as it is until you accept it.
+          Your current plan runs to the exam on {formatCalendarDate(data.accepted.exam_date)}.
+          Changes here make a new draft, and your plan stays as it is until you accept it.
         </p>
       )}
       {error && (
