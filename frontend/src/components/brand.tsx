@@ -31,7 +31,7 @@ export function AvoraMark({ className = "h-8 w-8" }: { className?: string }) {
 }
 
 /**
- * The display wordmark — "avora" set in Lora, behaving like typography rather
+ * The display wordmark — "avora" set in Inter, behaving like typography rather
  * than a logo. Used at brand moments (hero, sign-in, empty states), not on every
  * screen. Sizing is responsive via clamp; the caller sets the colour.
  */
@@ -90,7 +90,7 @@ export function SectionOrnament({ className = "" }: { className?: string }) {
 }
 
 /**
- * A full-width espresso interlude with the subtle dot-grid (§18–20). A
+ * A full-width ink interlude with the subtle dot-grid (§18–20). A
  * contrast-rhythm device: a quiet change of atmosphere, not a dark theme.
  */
 export function EspressoSection({

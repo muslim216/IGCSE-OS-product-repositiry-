@@ -31,7 +31,6 @@ from app.models import (
     GroupMember,
     Lesson,
     LessonAttendance,
-    LessonTopic,
     Organization,
     PlanSlot,
     Topic,
@@ -60,7 +59,7 @@ from app.services.mistake_rollup import class_mistake_patterns
 from app.services.plan_progress import NO_PROGRESS, Progress, SlotFact, class_progress, is_taught
 from app.services.plan_start_times import resolve_zone
 from app.services.readiness_config import resolve_readiness_config
-from app.services.taught_before import taught_before_topic_ids
+from app.services.taught_before import class_coverage
 from app.services.teaching_plan import accepted_plan_for_group, next_unstarted_slot
 from app.services.today import build_class_overview
 
@@ -236,16 +235,9 @@ async def _chapter_reports(
             select(Topic).where(Topic.subject_id == group.subject_id).order_by(Topic.id)
         )
     )
-    # Taught is derived from the lessons recorded for this class (`PROD-14`).
-    taught_ids = set(
-        await session.scalars(
-            select(LessonTopic.topic_id)
-            .join(Lesson, Lesson.id == LessonTopic.lesson_id)
-            .where(Lesson.group_id == group.id, Lesson.organization_id == group.organization_id)
-        )
-    )
-    # Plus what the tutor marked as taught before Avora (task 9.1b).
-    taught_ids |= await taught_before_topic_ids(session, [group.id])
+    # Taught is the class's recorded lessons plus what the tutor marked as taught
+    # before Avora, read from the one place every screen reads it (`PROD-14`, T-084).
+    taught_ids = set((await class_coverage(session, group)).topic_ids)
     means = {t.topic_id: t for t in detail.topic_means}
     weak_ids = {t.topic_id for t in weak}
     by_chapter: dict[int | None, list[Topic]] = defaultdict(list)

@@ -65,7 +65,7 @@ export default function MocksPage() {
                     <li key={m.id}>
                       <Link
                         to={`/student/mocks/${m.id}`}
-                        className="block h-full rounded-xl border border-line bg-surface p-4 shadow-[0_1px_2px_rgba(44,26,14,0.06)] transition-colors hover:border-brand-500"
+                        className="block h-full rounded-xl border border-line bg-surface p-4 shadow-[0_1px_2px_rgba(24,24,27,0.05)] transition-colors hover:border-brand-500"
                       >
                         <div className="font-medium text-ink-900">{m.title}</div>
                         {facts.length > 0 && (

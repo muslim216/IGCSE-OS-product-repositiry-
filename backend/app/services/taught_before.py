@@ -5,6 +5,10 @@ stored as a marker per (class, topic), not as a fake lesson: a lesson would inve
 a date, attendance and a lesson count. It is a second coverage source beside
 `lesson_topics`, and every coverage reader unions the two through
 `taught_before_topic_ids`.
+
+`class_coverage` is the one answer to "where is this class up to?" (T-084): the
+class report, plan drafting, the plan's reflow and the Syllabus tab all read it,
+so they cannot tell a tutor different stories about the same class.
 """
 
 from collections.abc import Iterable
@@ -14,7 +18,15 @@ from datetime import datetime
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models import Group, TaughtBeforeTopic, TeachingPlan, TeachingPlanStatus, User
+from app.models import (
+    Group,
+    Lesson,
+    LessonTopic,
+    TaughtBeforeTopic,
+    TeachingPlan,
+    TeachingPlanStatus,
+    User,
+)
 from app.models.base import utcnow
 
 
@@ -23,6 +35,45 @@ class TaughtBefore:
     answered: bool
     answered_at: datetime | None
     topic_ids: list[int]
+
+
+@dataclass(frozen=True)
+class Coverage:
+    """What a class has been taught, by source (`PROD-14`)."""
+
+    #: Topics on the class's recorded lessons.
+    from_lessons: frozenset[int]
+    #: Topics the tutor ticked as taught before Avora.
+    taught_before: frozenset[int]
+
+    @property
+    def topic_ids(self) -> frozenset[int]:
+        return self.from_lessons | self.taught_before
+
+
+async def class_coverage(session: AsyncSession, group: Group) -> Coverage:
+    """Both coverage sources for one class, each scoped by the class and its
+    organization (`SEC-7`)."""
+    from_lessons = await session.scalars(
+        select(LessonTopic.topic_id)
+        .join(Lesson, Lesson.id == LessonTopic.lesson_id)
+        .where(Lesson.group_id == group.id, Lesson.organization_id == group.organization_id)
+        .distinct()
+    )
+    marked = await session.scalars(
+        select(TaughtBeforeTopic.topic_id).where(
+            TaughtBeforeTopic.group_id == group.id,
+            TaughtBeforeTopic.organization_id == group.organization_id,
+        )
+    )
+    return Coverage(from_lessons=frozenset(from_lessons), taught_before=frozenset(marked))
+
+
+def fully_covered(chapter_topic_ids: Iterable[int], covered: Iterable[int]) -> bool:
+    """A chapter with no topics is never covered: there is nothing to have taught.
+    A partly covered one stays in whole; no proportional weighting."""
+    ids = set(chapter_topic_ids)
+    return bool(ids) and ids <= set(covered)
 
 
 async def get_taught_before(session: AsyncSession, group: Group) -> TaughtBefore:

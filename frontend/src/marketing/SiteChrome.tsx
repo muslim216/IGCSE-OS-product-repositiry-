@@ -1,58 +1,66 @@
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { Menu, X } from "lucide-react";
-import { AvoraGrain, AvoraLockup } from "../components/brand";
-import { buttonClasses } from "../components/controls";
 import { useDocumentTitle } from "../components/page";
 import { SITE } from "../lib/site";
 
 /* The public site's header and footer. Shared by the landing page, the legal
    pages and anything else a signed-out visitor can reach, so the company looks
-   like one company from every entry point. */
+   like one company from every entry point. The look is ink and indigo: white
+   ground, hairlines, small radii. */
+
+/* Button shapes for the public pages. The colours are fixed because they only
+   appear on these pages. Press is a 140ms scale, transform only, and is off
+   under reduced motion. The radius is written out (not `rounded-lg`) and there
+   is no `border` on the filled buttons, so the app's card selectors and the
+   global border-colour rule never match them. */
+const BTN =
+  "inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-[8px] text-sm font-medium transition-[transform,background-color,border-color] duration-150 motion-safe:active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7c74f0]";
+export const BTN_PRIMARY = `${BTN} h-11 bg-[#4f46c8] px-5 text-white hover:bg-[#3e37a6]`;
+export const BTN_GHOST = `${BTN} lp-btn-ghost h-11 border bg-surface px-5 text-[#18181b] hover:bg-[#f6f6f7]`;
+export const BTN_NAV = `${BTN} h-11 bg-[#4f46c8] px-4 text-white hover:bg-[#3e37a6]`;
 
 const NAV: { href: string; label: string }[] = [
   { href: "/#how-it-works", label: "How it works" },
-  { href: "/#students-and-parents", label: "Students & parents" },
-  { href: "/#pricing", label: "Pricing" },
   { href: "/#faq", label: "FAQ" },
 ];
+
+function Wordmark() {
+  return <span className="text-lg font-bold tracking-[-0.03em] text-ink-900">avora</span>;
+}
+
+const NAV_LINK =
+  "inline-flex min-h-11 items-center text-sm text-ink-500 transition-colors hover:text-ink-900";
 
 export function SiteHeader() {
   const [open, setOpen] = useState(false);
   return (
-    <header className="sticky top-0 z-30 border-b border-line/70 bg-canvas/85 backdrop-blur-md">
+    <header className="sticky top-0 z-30 border-b border-line bg-canvas/90 backdrop-blur-md">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-6 px-6">
-        <Link to="/" aria-label="avora home">
-          <AvoraLockup />
+        <Link to="/" aria-label="avora home" className="inline-flex min-h-11 items-center">
+          <Wordmark />
         </Link>
-        <nav aria-label="Site" className="hidden items-center gap-7 text-sm md:flex">
+        <nav aria-label="Site" className="hidden items-center gap-7 md:flex">
           {NAV.map((item) => (
-            <a
-              key={item.href}
-              href={item.href}
-              className="text-ink-700 transition-colors hover:text-ink-900"
-            >
+            <a key={item.href} href={item.href} className={NAV_LINK}>
               {item.label}
             </a>
           ))}
         </nav>
         <div className="flex items-center gap-2">
-          <Link
-            to="/login"
-            className="hidden px-2 text-sm text-ink-700 transition-colors hover:text-ink-900 sm:inline"
-          >
+          <Link to="/login" className={`${NAV_LINK} whitespace-nowrap px-3 max-sm:hidden`}>
             Sign in
           </Link>
-          <Link to="/signup" className={buttonClasses("primary", "sm", "hidden sm:inline-flex")}>
+          <Link to="/signup" className={BTN_NAV}>
             Start as a tutor
           </Link>
           <button
             type="button"
             aria-expanded={open}
-            aria-controls="site-menu"
+            aria-controls={open ? "site-menu" : undefined}
             aria-label={open ? "Close menu" : "Open menu"}
             onClick={() => setOpen((v) => !v)}
-            className="rounded-md p-2 text-ink-700 hover:bg-surface-muted md:hidden"
+            className="grid h-11 w-11 place-items-center rounded-lg text-ink-700 hover:bg-surface-muted md:hidden"
           >
             {open ? (
               <X aria-hidden className="h-5 w-5" />
@@ -74,22 +82,19 @@ export function SiteHeader() {
                 <a
                   href={item.href}
                   onClick={() => setOpen(false)}
-                  className="block rounded-md px-2 py-2.5 text-ink-900 hover:bg-surface-muted"
+                  className={`${NAV_LINK} w-full px-2 hover:bg-surface-muted`}
                 >
                   {item.label}
                 </a>
               </li>
             ))}
             <li>
-              <Link
-                to="/login"
-                className="block rounded-md px-2 py-2.5 text-ink-900 hover:bg-surface-muted"
-              >
+              <Link to="/login" className={`${NAV_LINK} w-full px-2 hover:bg-surface-muted`}>
                 Sign in
               </Link>
             </li>
           </ul>
-          <Link to="/signup" className={buttonClasses("primary", "md", "mt-3 w-full")}>
+          <Link to="/signup" className={`${BTN_NAV} mt-3 w-full`}>
             Start as a tutor
           </Link>
         </nav>
@@ -103,8 +108,6 @@ const FOOTER: { heading: string; links: { to: string; label: string }[] }[] = [
     heading: "Product",
     links: [
       { to: "/#how-it-works", label: "How it works" },
-      { to: "/#trust", label: "AI you can check" },
-      { to: "/#pricing", label: "Pricing" },
       { to: "/#faq", label: "FAQ" },
     ],
   },
@@ -113,7 +116,6 @@ const FOOTER: { heading: string; links: { to: string; label: string }[] }[] = [
     links: [
       { to: "/signup", label: "Start as a tutor" },
       { to: "/login", label: "Sign in" },
-      { to: "/#students-and-parents", label: "Joining as a student or parent" },
     ],
   },
   {
@@ -122,19 +124,21 @@ const FOOTER: { heading: string; links: { to: string; label: string }[] }[] = [
   },
 ];
 
+const FOOT_LINK = "inline-block py-1 text-ink-700 transition-colors hover:text-ink-900";
+
 export function SiteFooter() {
   return (
     <footer className="border-t border-line bg-canvas">
       <div className="mx-auto grid max-w-6xl gap-10 px-6 py-14 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1fr]">
         <div>
-          <AvoraLockup />
+          <Wordmark />
           <p className="mt-4 max-w-xs text-sm leading-relaxed text-ink-500">
             Marking, readiness and reporting for IGCSE tutors, with the tutor in charge.
           </p>
           {SITE.contactEmail && (
             <a
               href={`mailto:${SITE.contactEmail}`}
-              className="mt-4 inline-block text-sm text-brand-600 hover:underline"
+              className="mt-4 inline-block text-sm text-brand-700 hover:underline"
             >
               {SITE.contactEmail}
             </a>
@@ -142,16 +146,16 @@ export function SiteFooter() {
         </div>
         {FOOTER.map((col) => (
           <div key={col.heading}>
-            <p className="avora-label">{col.heading}</p>
-            <ul className="mt-4 space-y-2.5 text-sm">
+            <p className="text-sm font-medium text-ink-900">{col.heading}</p>
+            <ul className="mt-4 space-y-1.5 text-sm">
               {col.links.map((l) => (
                 <li key={l.label}>
                   {l.to.startsWith("/#") ? (
-                    <a href={l.to} className="text-ink-700 transition-colors hover:text-ink-900">
+                    <a href={l.to} className={FOOT_LINK}>
                       {l.label}
                     </a>
                   ) : (
-                    <Link to={l.to} className="text-ink-700 transition-colors hover:text-ink-900">
+                    <Link to={l.to} className={FOOT_LINK}>
                       {l.label}
                     </Link>
                   )}
@@ -177,8 +181,7 @@ export function SiteFooter() {
 export function PublicPage({ title, children }: { title: string; children: ReactNode }) {
   useDocumentTitle(title);
   return (
-    <div className="flex min-h-screen flex-col bg-canvas">
-      <AvoraGrain />
+    <div className="lp flex min-h-screen flex-col bg-canvas">
       <SiteHeader />
       <main className="flex-1">{children}</main>
       <SiteFooter />

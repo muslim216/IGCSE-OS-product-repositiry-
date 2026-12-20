@@ -103,39 +103,6 @@ test("the old Readiness URL still lands, on Progress", async () => {
   expect(await screen.findByText("No progress to show yet.")).toBeInTheDocument();
 });
 
-test("the tutor nav has twelve destinations, in the owner's order", async () => {
-  mockAuthedFetch("tutor");
-  renderApp("/tutor");
-  const sidebar = await screen.findByRole("navigation", { name: "Tutor navigation" });
-  const labels = within(sidebar)
-    .getAllByRole("link")
-    .map((link) => link.textContent);
-  expect(labels).toEqual([
-    "Overview",
-    "Review",
-    "Homework",
-    "Classes",
-    "Students",
-    "Mocks",
-    "Past papers",
-    "Readiness",
-    "Reports",
-    "Library",
-    "Subject setup",
-    "Settings",
-  ]);
-});
-
-test("Readiness in the nav is the class readiness page", async () => {
-  mockAuthedFetch("tutor");
-  renderApp("/tutor");
-  const sidebar = await screen.findByRole("navigation", { name: "Tutor navigation" });
-  expect(within(sidebar).getByRole("link", { name: "Readiness" })).toHaveAttribute(
-    "href",
-    "/tutor/readiness",
-  );
-});
-
 test("the retired Papers & mocks hub URL lands on Past papers", async () => {
   mockAuthedFetch("tutor");
   renderApp("/tutor/papers");
@@ -161,16 +128,6 @@ test("Booklets and Mocks are top-level pages: no back link to the retired hub", 
   expect(within(screen.getByRole("main")).queryByText("Papers & mocks")).not.toBeInTheDocument();
 });
 
-test("a submission page keeps Review lit", async () => {
-  mockAuthedFetch("tutor");
-  renderApp("/tutor/submissions/3");
-  const sidebar = await screen.findByRole("navigation", { name: "Tutor navigation" });
-  expect(within(sidebar).getByRole("link", { name: "Review" })).toHaveAttribute(
-    "aria-current",
-    "page",
-  );
-});
-
 test("the Library lists only teaching material, not setup, readiness or papers", async () => {
   mockAuthedFetch("tutor");
   renderApp("/tutor/library");
@@ -182,14 +139,7 @@ test("the Library lists only teaching material, not setup, readiness or papers",
     within(screen.getByRole("main")).getByRole("link", { name: "Subject setup" }),
   ).toHaveAttribute("href", "/tutor/subject-setup#syllabus");
   const main = screen.getByRole("main");
-  for (const label of [
-    "Past papers",
-    "Mocks",
-    "Class readiness",
-    "Preferences",
-    "Grade boundaries",
-    "Teaching guidance",
-  ]) {
+  for (const label of ["Class readiness", "Preferences", "Grade boundaries", "Teaching guidance"]) {
     expect(within(main).queryByText(label)).not.toBeInTheDocument();
   }
 });
@@ -210,111 +160,6 @@ test("the old Syllabuses URL lands on Subject setup at its Syllabus section", as
     await screen.findByRole("heading", { level: 1, name: "Subject setup" }),
   ).toBeInTheDocument();
   await waitFor(() => expect(document.activeElement?.id).toBe("syllabus"));
-});
-
-test("an old setup URL keeps Subject setup lit", async () => {
-  mockAuthedFetch("tutor");
-  renderApp("/tutor/syllabuses");
-  const sidebar = await screen.findByRole("navigation", { name: "Tutor navigation" });
-  const setup = within(sidebar).getByRole("link", { name: "Subject setup" });
-  await waitFor(() => expect(setup.className).toContain("bg-brand-600"));
-  expect(within(sidebar).getByRole("link", { name: "Library" }).className).not.toContain(
-    "bg-brand-600",
-  );
-  expect(within(sidebar).getByRole("link", { name: "Past papers" }).className).not.toContain(
-    "bg-brand-600",
-  );
-});
-
-test("a past paper page highlights Past papers", async () => {
-  mockAuthedFetch("tutor");
-  renderApp("/tutor/past-papers");
-  const sidebar = await screen.findByRole("navigation", { name: "Tutor navigation" });
-  const link = within(sidebar).getByRole("link", { name: "Past papers" });
-  await waitFor(() => expect(link.className).toContain("bg-brand-600"));
-  expect(within(sidebar).getByRole("link", { name: "Library" }).className).not.toContain(
-    "bg-brand-600",
-  );
-});
-
-test("the retired Today URL still lands on Overview", async () => {
-  mockAuthedFetch("tutor");
-  renderApp("/tutor/today");
-  const sidebar = await screen.findByRole("navigation", { name: "Tutor navigation" });
-  const overview = within(sidebar).getByRole("link", { name: "Overview" });
-  await waitFor(() => expect(overview).toHaveAttribute("aria-current", "page"));
-});
-
-test("the old Papers & mocks hub and Booklets URLs keep Past papers lit", async () => {
-  for (const url of ["/tutor/papers", "/tutor/booklets"]) {
-    mockAuthedFetch("tutor");
-    const view = renderApp(url);
-    const sidebar = await screen.findByRole("navigation", { name: "Tutor navigation" });
-    const link = within(sidebar).getByRole("link", { name: "Past papers" });
-    await waitFor(() => expect(link).toHaveAttribute("aria-current", "page"));
-    expect(within(sidebar).getByRole("link", { name: "Mocks" })).not.toHaveAttribute(
-      "aria-current",
-    );
-    view.unmount();
-  }
-});
-
-test("Mocks lights on its own page and not Past papers", async () => {
-  mockAuthedFetch("tutor");
-  renderApp("/tutor/mocks");
-  const sidebar = await screen.findByRole("navigation", { name: "Tutor navigation" });
-  const mocks = within(sidebar).getByRole("link", { name: "Mocks" });
-  await waitFor(() => expect(mocks).toHaveAttribute("aria-current", "page"));
-  expect(within(sidebar).getByRole("link", { name: "Past papers" })).not.toHaveAttribute(
-    "aria-current",
-  );
-});
-
-test("Homework is its own page and stays lit on an assignment", async () => {
-  mockAuthedFetch("tutor");
-  renderApp("/tutor/homework");
-  expect(await screen.findByRole("heading", { level: 1, name: "Homework" })).toBeInTheDocument();
-  const sidebar = screen.getByRole("navigation", { name: "Tutor navigation" });
-  expect(within(sidebar).getByRole("link", { name: "Homework" })).toHaveAttribute(
-    "aria-current",
-    "page",
-  );
-  expect(within(sidebar).getByRole("link", { name: "Review" })).not.toHaveAttribute("aria-current");
-});
-
-test("an assignment page lights Homework, and a student page lights Students only", async () => {
-  mockAuthedFetch("tutor");
-  const first = renderApp("/tutor/assignments/5");
-  let sidebar = await screen.findByRole("navigation", { name: "Tutor navigation" });
-  expect(within(sidebar).getByRole("link", { name: "Homework" })).toHaveAttribute(
-    "aria-current",
-    "page",
-  );
-  first.unmount();
-
-  mockAuthedFetch("tutor");
-  renderApp("/tutor/students/9");
-  sidebar = await screen.findByRole("navigation", { name: "Tutor navigation" });
-  expect(within(sidebar).getByRole("link", { name: "Students" })).toHaveAttribute(
-    "aria-current",
-    "page",
-  );
-  expect(within(sidebar).getByRole("link", { name: "Classes" })).not.toHaveAttribute(
-    "aria-current",
-  );
-});
-
-test("a class's own Students tab lights Classes, not Students", async () => {
-  mockAuthedFetch("tutor");
-  renderApp("/tutor/groups/3/students");
-  const sidebar = await screen.findByRole("navigation", { name: "Tutor navigation" });
-  expect(within(sidebar).getByRole("link", { name: "Classes" })).toHaveAttribute(
-    "aria-current",
-    "page",
-  );
-  expect(within(sidebar).getByRole("link", { name: "Students" })).not.toHaveAttribute(
-    "aria-current",
-  );
 });
 
 test("the Past papers page links to Booklets", async () => {
@@ -352,68 +197,6 @@ test("every nav destination remains reachable on mobile via More", async () => {
   }
 });
 
-test("the sidebar has no self-link", async () => {
-  // "AI Guidance" pointed at /tutor from the sidebar of /tutor itself. A nav
-  // item that navigates nowhere is a broken promise, so it is gone — and the
-  // destination it advertised never existed to begin with.
-  mockAuthedFetch("tutor");
-  renderApp("/tutor");
-  await screen.findAllByText("Overview");
-  expect(screen.queryByText("AI Guidance")).not.toBeInTheDocument();
-});
-
-test("the tutor More sheet holds the destinations that do not fit the bar", async () => {
-  mockAuthedFetch("tutor");
-  renderApp("/tutor");
-  const tabBar = await screen.findByRole("navigation", { name: "Tutor tabs" });
-  fireEvent.click(within(tabBar).getByRole("button", { name: /More/ }));
-  const menu = await screen.findByRole("menu");
-  // Twelve destinations: three tabs plus More, so nine fold into the sheet and
-  // none is lost on a phone.
-  for (const label of [
-    "Classes",
-    "Students",
-    "Mocks",
-    "Past papers",
-    "Readiness",
-    "Reports",
-    "Library",
-    "Subject setup",
-    "Settings",
-  ]) {
-    expect(within(menu).getByText(label)).toBeInTheDocument();
-  }
-  expect(within(tabBar).getByText("Overview")).toBeInTheDocument();
-});
-
-test("a nested route sets aria-current on its parent destination", async () => {
-  mockAuthedFetch("tutor");
-  renderApp("/tutor/past-papers");
-  const sidebar = await screen.findByRole("navigation", { name: "Tutor navigation" });
-  const papers = within(sidebar).getByRole("link", { name: "Past papers" });
-  await waitFor(() => expect(papers).toHaveAttribute("aria-current", "page"));
-  expect(within(sidebar).getByRole("link", { name: "Library" })).not.toHaveAttribute(
-    "aria-current",
-  );
-  expect(within(sidebar).getByRole("link", { name: "Overview" })).not.toHaveAttribute(
-    "aria-current",
-  );
-});
-
-test("the More button lights while the page is one of its destinations", async () => {
-  mockAuthedFetch("tutor");
-  renderApp("/tutor/settings");
-  const tabBar = await screen.findByRole("navigation", { name: "Tutor tabs" });
-  const more = within(tabBar).getByRole("button", { name: /More/ });
-  expect(more.className).toContain("text-brand-600");
-  fireEvent.click(more);
-  const menu = await screen.findByRole("menu");
-  expect(within(menu).getByRole("menuitem", { name: "Settings" })).toHaveAttribute(
-    "aria-current",
-    "page",
-  );
-});
-
 test("the section index moves focus to the section it names", async () => {
   mockAuthedFetch("tutor");
   renderApp("/tutor/settings");
@@ -422,46 +205,32 @@ test("the section index moves focus to the section it names", async () => {
   await waitFor(() => expect(document.activeElement?.id).toBe("account"));
 });
 
-test("Escape closes the More sheet and returns focus to its button", async () => {
-  mockAuthedFetch("tutor");
-  renderApp("/tutor");
-  const tabBar = await screen.findByRole("navigation", { name: "Tutor tabs" });
-  const more = within(tabBar).getByRole("button", { name: /More/ });
+test("the More button names the current page for a screen reader", async () => {
+  mockAuthedFetch("student");
+  renderApp("/student/exams");
+  const tabBar = await screen.findByRole("navigation", { name: "Student tabs" });
+  const more = within(tabBar).getByRole("button", { name: /^More\s*,\s*current page: Exams$/ });
+  expect(more.textContent).toContain("More");
+});
+
+test("More says nothing extra when the page is not inside it", async () => {
+  mockAuthedFetch("student");
+  renderApp("/student");
+  const tabBar = await screen.findByRole("navigation", { name: "Student tabs" });
+  expect(within(tabBar).getByRole("button", { name: "More" })).toBeInTheDocument();
+});
+
+test("choosing an item closes the More sheet, and Escape returns focus to its button", async () => {
+  mockAuthedFetch("student");
+  renderApp("/student");
+  const tabBar = await screen.findByRole("navigation", { name: "Student tabs" });
+  const more = within(tabBar).getByRole("button", { name: "More" });
   fireEvent.click(more);
   await screen.findByRole("menu");
   fireEvent.keyDown(document, { key: "Escape" });
   await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
   expect(more).toHaveFocus();
-  expect(more).toHaveAttribute("aria-expanded", "false");
-});
-
-test("choosing an item closes the More sheet", async () => {
-  mockAuthedFetch("tutor");
-  renderApp("/tutor");
-  const tabBar = await screen.findByRole("navigation", { name: "Tutor tabs" });
-  fireEvent.click(within(tabBar).getByRole("button", { name: /More/ }));
-  fireEvent.click(
-    within(await screen.findByRole("menu")).getByRole("menuitem", { name: "Library" }),
-  );
-  await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
-});
-
-test("the More button names the current page for a screen reader, and the sheet scrolls", async () => {
-  mockAuthedFetch("tutor");
-  renderApp("/tutor/classes");
-  const tabBar = await screen.findByRole("navigation", { name: "Tutor tabs" });
-  const more = within(tabBar).getByRole("button", { name: /^More\s*,\s*current page: Classes$/ });
-  // The visible label is unchanged.
-  expect(more.textContent).toContain("More");
   fireEvent.click(more);
-  const menu = await screen.findByRole("menu");
-  expect(menu.className).toContain("overflow-y-auto");
-  expect(menu.className).toContain("max-h-");
-});
-
-test("More says nothing extra when the page is not inside it", async () => {
-  mockAuthedFetch("tutor");
-  renderApp("/tutor");
-  const tabBar = await screen.findByRole("navigation", { name: "Tutor tabs" });
-  expect(within(tabBar).getByRole("button", { name: "More" })).toBeInTheDocument();
+  fireEvent.click(within(await screen.findByRole("menu")).getByRole("menuitem", { name: "Files" }));
+  await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
 });

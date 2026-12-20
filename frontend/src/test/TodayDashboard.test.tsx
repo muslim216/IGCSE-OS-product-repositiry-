@@ -206,29 +206,36 @@ test("the verdict counts classes needing attention, in words", async () => {
 });
 
 test("a zero-count clause is omitted rather than rendered as 0", async () => {
-  stubFetch({
-    classes: [classRow({ status: "on_track", awaiting_review_count: 0 })],
-    lessons: [
-      {
-        id: 1,
-        group_id: 5,
-        group_name: "Physics A",
-        subject_name: "Physics",
-        weekday: 2,
-        start_time: "16:00:00",
-        duration_min: 60,
-        title: null,
-      },
-    ],
-    review_count: 0,
-    class_count: 1,
-    joined_student_count: 11,
-    classes_with_evidence: 1,
-  });
+  stubFetch(
+    {
+      classes: [classRow({ status: "on_track", awaiting_review_count: 0 })],
+      lessons: [
+        {
+          id: 1,
+          group_id: 5,
+          group_name: "Physics A",
+          subject_name: "Physics",
+          weekday: 2,
+          start_time: "16:00:00",
+          duration_min: 60,
+          title: null,
+        },
+      ],
+      review_count: 0,
+      class_count: 1,
+      joined_student_count: 11,
+      classes_with_evidence: 1,
+    },
+    null,
+    undefined,
+    overviewWith({ agenda: [agendaItem()] }),
+  );
   renderDashboard();
 
-  // The lessons clause renders; the marking clause is absent, not "0 pieces".
-  expect(await screen.findByText("One lesson today")).toBeInTheDocument();
+  // The lessons clause renders once the agenda has; the marking clause is
+  // absent, not "0 pieces".
+  expect(await screen.findByText("16:00")).toBeInTheDocument();
+  expect(screen.getByText("One lesson today")).toBeInTheDocument();
   expect(screen.queryByText(/0 pieces/)).not.toBeInTheDocument();
   expect(screen.queryByText(/zero/i)).not.toBeInTheDocument();
 });
@@ -879,4 +886,64 @@ test("the behind-plan line links to the class schedule whichever item the card s
     "href",
     "/tutor/groups/5/schedule",
   );
+});
+
+test("the lesson count agrees with the agenda when the plan moved today's lesson (T-083)", async () => {
+  // The timetable says a lesson today; the plan moved it, so the agenda has none.
+  stubFetch(
+    {
+      ...ONE_CLASS,
+      lessons: [
+        {
+          id: 1,
+          group_id: 5,
+          group_name: "Physics A",
+          subject_name: "Physics",
+          weekday: 2,
+          start_time: "16:00:00",
+          duration_min: 60,
+          title: null,
+        },
+      ],
+    },
+    null,
+    [],
+    overviewWith({ agenda: [], classes: [card()] }),
+  );
+  renderDashboard();
+
+  expect(await screen.findByText("No lessons scheduled today.")).toBeInTheDocument();
+  expect(screen.queryByText("One lesson today")).not.toBeInTheDocument();
+});
+
+test("a lesson the plan moved into today is counted though the timetable has none (T-083)", async () => {
+  stubFetch(ONE_CLASS, null, [], overviewWith({ agenda: [agendaItem()], classes: [card()] }));
+  renderDashboard();
+  expect(await screen.findByText("One lesson today")).toBeInTheDocument();
+});
+
+test("with the agenda unavailable the line claims no lesson count (T-083)", async () => {
+  stubFetch(
+    {
+      ...ONE_CLASS,
+      lessons: [
+        {
+          id: 1,
+          group_id: 5,
+          group_name: "Physics A",
+          subject_name: "Physics",
+          weekday: 2,
+          start_time: "16:00:00",
+          duration_min: 60,
+          title: null,
+        },
+      ],
+    },
+    null,
+    [],
+    "fail",
+  );
+  renderDashboard();
+  expect(await screen.findByText(/your classes|classes are running well/i)).toBeInTheDocument();
+  expect(screen.queryByText("One lesson today")).not.toBeInTheDocument();
 });

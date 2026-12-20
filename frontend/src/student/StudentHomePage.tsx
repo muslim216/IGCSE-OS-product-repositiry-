@@ -65,7 +65,7 @@ function SubjectChip({
   calculationFailed: boolean;
 }) {
   return (
-    <li className="flex items-center justify-between gap-3 rounded-lg border border-line bg-surface px-4 py-3 shadow-[0_1px_2px_rgba(44,26,14,0.06)]">
+    <li className="flex items-center justify-between gap-3 rounded-lg border border-line bg-surface px-4 py-3 shadow-[0_1px_2px_rgba(24,24,27,0.05)]">
       <span className="min-w-0 truncate text-sm font-medium text-ink-900">{name}</span>
       {score === null ? (
         // Absent is words. A subject with no confident evidence is not a zero,

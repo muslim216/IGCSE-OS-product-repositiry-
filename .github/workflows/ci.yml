@@ -531,7 +531,12 @@ jobs:
           # test-only S3 stand-in that is not part of any lock. What guards the
           # shipped runtime set here is check_lock_installed on the next line,
           # which fails if moto's own requirements moved a locked package.
-          pip install "moto[server]>=5,<6"
+          # Constrain moto's install to what the locks already installed: an
+          # unconstrained install upgraded PyYAML 6.0.3 -> 6.0.4 the day 6.0.4
+          # shipped (8 Dec 2026) and failed this job on every PR. pip now keeps
+          # each locked version, and fails loudly only if moto truly needs a newer one.
+          pip freeze --exclude-editable > /tmp/installed-constraints.txt
+          pip install --only-binary :all: "moto[server]>=5,<6" -c /tmp/installed-constraints.txt
           python -m scripts.check_lock_installed
           moto_server -H 0.0.0.0 -p 9000 >/tmp/moto.log 2>&1 &
           # Poll rather than sleep a guess: a fixed sleep is either flaky or

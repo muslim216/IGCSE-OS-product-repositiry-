@@ -206,6 +206,13 @@ class Settings(BaseSettings):
     # the pinned surfaces must not move with it.
     ai_marking_provider: str = "anthropic"
     ai_marking_model: str = ""
+    # Whether a confident, scheme-backed AI mark counts with no tutor step
+    # (AI-11). Off by default since the beta (owner, 12 December 2026): every
+    # AI mark is still drafted and pre-filled, but it waits in the tutor's
+    # queue and counts only when they sign the work off. Defaulted here rather
+    # than in render.yaml because the live service does not read most of that
+    # file's settings. Turn it on only once tutors agree with the AI's marks.
+    marking_auto_finalize: bool = False
     ai_extraction_provider: str = "anthropic"
     ai_extraction_model: str = ""
     # Reading a booklet's table of papers: extraction work, so it follows the

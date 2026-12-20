@@ -185,7 +185,7 @@ export default function ParentDashboard() {
             // draws it, hover included: a `border-line-control` utility loses
             // to the unlayered `.border` rule in index.css and renders the
             // decorative hairline, under WCAG 1.4.11's 3:1. The selected chip
-            // has no border to lose — its terracotta fill is the boundary.
+            // has no border to lose — its indigo fill is the boundary.
             className={`h-8 rounded-full px-4 text-sm font-medium transition-colors ${
               selected === c.id
                 ? "bg-brand-600 text-canvas"

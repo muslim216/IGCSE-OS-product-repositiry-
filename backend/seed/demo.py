@@ -25,6 +25,7 @@ from datetime import date, datetime, time, timedelta, timezone
 from pathlib import Path
 
 from sqlalchemy import distinct, func, select
+from sqlalchemy.orm import selectinload
 
 from app.db import async_session
 from app.models import (
@@ -100,6 +101,7 @@ from app.services.readiness_config import resolve_readiness_config
 from app.services.readiness_summary_v2 import build_summary_v2
 from app.services.readiness_v2 import evaluate_subject_factors
 from app.services.readiness_v2_ai import _weighted_reference_score
+from app.services.taught_before import class_coverage, fully_covered
 from app.services.work import create_work
 
 PASSWORD = "demo1234"
@@ -230,12 +232,25 @@ async def add_demo_plan(
     makes no AI call (QA-8 in spirit) and the plan is the even-ish split a tutor
     who skipped AI weighting would see. Past papers are marked as started so the
     demo's past-paper readiness is not held back by a phase that has not begun.
+
+    Like the drafter, it leaves out every chapter the class's recorded lessons have
+    already taught, through the same shared read (`class_coverage`). Without that
+    the plan restarted at chapter 1 while the lessons above had taught chapters 1
+    and 2, and the plan, report and Syllabus tab disagreed (T-084).
     """
-    chapters = (
-        await session.scalars(
-            select(Chapter).where(Chapter.subject_id == group.subject_id).order_by(Chapter.position)
-        )
-    ).all()
+    covered = (await class_coverage(session, group)).topic_ids
+    chapters = [
+        c
+        for c in (
+            await session.scalars(
+                select(Chapter)
+                .where(Chapter.subject_id == group.subject_id)
+                .options(selectinload(Chapter.topics))
+                .order_by(Chapter.position)
+            )
+        ).all()
+        if not fully_covered((t.id for t in c.topics), covered)
+    ]
     exam_date = today + timedelta(days=150)
     lessons = schedule(
         ScheduleInput(

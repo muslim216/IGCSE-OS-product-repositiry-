@@ -143,36 +143,54 @@ function GroupCheckbox({
 function TopicList({
   nodes,
   ticked,
+  inLessons,
   disabled,
   toggle,
 }: {
   nodes: TopicNode[];
   ticked: Set<number>;
+  /** Taught in a recorded lesson: shown as taught, and not the tutor's to untick here. */
+  inLessons: Set<number>;
   disabled: boolean;
   toggle: (ids: number[], on: boolean) => void;
 }) {
   return (
     <ul>
-      {nodes.map(({ topic, children }) => (
-        <li key={topic.id}>
-          <label className="flex items-center gap-2 py-1 text-sm text-ink-700">
-            <input
-              type="checkbox"
-              className="h-4 w-4 shrink-0 accent-brand-600"
-              checked={ticked.has(topic.id)}
-              disabled={disabled}
-              onChange={(e) => toggle([topic.id], e.target.checked)}
-            />
-            <span className="shrink-0 font-mono text-xs text-ink-500">{topic.code}</span>
-            {topic.title}
-          </label>
-          {children.length > 0 && (
-            <div className="ml-4">
-              <TopicList nodes={children} ticked={ticked} disabled={disabled} toggle={toggle} />
-            </div>
-          )}
-        </li>
-      ))}
+      {nodes.map(({ topic, children }) => {
+        const fromLesson = inLessons.has(topic.id);
+        return (
+          <li key={topic.id}>
+            <label className="flex items-center gap-2 py-1 text-sm text-ink-700">
+              <input
+                type="checkbox"
+                className="h-4 w-4 shrink-0 accent-brand-600"
+                checked={fromLesson || ticked.has(topic.id)}
+                disabled={disabled || fromLesson}
+                onChange={(e) => toggle([topic.id], e.target.checked)}
+              />
+              <span className="shrink-0 font-mono text-xs text-ink-500">{topic.code}</span>
+              {topic.title}
+              {fromLesson && (
+                <span className="text-xs text-ink-500">
+                  {/* A pause between the title and the reason, for a screen reader. */}
+                  <span className="sr-only">, </span>Taught in a lesson
+                </span>
+              )}
+            </label>
+            {children.length > 0 && (
+              <div className="ml-4">
+                <TopicList
+                  nodes={children}
+                  ticked={ticked}
+                  inLessons={inLessons}
+                  disabled={disabled}
+                  toggle={toggle}
+                />
+              </div>
+            )}
+          </li>
+        );
+      })}
     </ul>
   );
 }
@@ -229,6 +247,14 @@ export default function TaughtBeforeEditor({
   const tickedValid = useMemo(
     () => [...ticked].filter((id) => validIds.has(id)),
     [ticked, validIds],
+  );
+
+  // Topics on this class's recorded lessons. They are taught whatever is ticked, so
+  // they show ticked and locked, and the same class report and plan read them too.
+  const inLessons = useMemo(() => new Set(answer.data?.taught_in_lessons ?? []), [answer.data]);
+  const taughtCount = useMemo(
+    () => [...validIds].filter((id) => inLessons.has(id) || ticked.has(id)).length,
+    [validIds, inLessons, ticked],
   );
 
   const savedIds = answer.data?.topic_ids;
@@ -307,7 +333,11 @@ export default function TaughtBeforeEditor({
           ? "nothing taught before Avora."
           : `${plural(saved.topic_ids.length)} ticked.`
       }`;
-  const summary = dirty ? `Not saved yet: ${plural(tickedValid.length)} ticked.` : savedSummary;
+  const lessonCount = [...validIds].filter((id) => inLessons.has(id)).length;
+  const lessonSummary =
+    lessonCount > 0 ? `${plural(lessonCount)} already taught in recorded lessons. ` : "";
+  const summary =
+    lessonSummary + (dirty ? `Not saved yet: ${plural(tickedValid.length)} ticked.` : savedSummary);
 
   const startFresh = () => {
     if (saved.topic_ids.length > 0) setConfirmingClear(true);
@@ -340,7 +370,7 @@ export default function TaughtBeforeEditor({
       </Button>
       {withCount && (
         <span className="text-sm text-ink-500">
-          {tickedValid.length} of {validIds.size} ticked
+          {taughtCount} of {validIds.size} taught
         </span>
       )}
     </div>
@@ -350,8 +380,8 @@ export default function TaughtBeforeEditor({
     <div>
       <p className="max-w-2xl text-sm text-ink-500">
         Topics ticked here count as already taught, so coverage starts correct and the teaching plan
-        drafts from what is left. You are declaring this yourself: Avora has no lessons on record
-        for these topics.
+        drafts from what is left. Topics taught in a recorded lesson are ticked for you. Tick
+        anything else the class covered before Avora.
       </p>
       <p role="status" className="mt-2 text-sm text-ink-700">
         {summary}
@@ -379,7 +409,9 @@ export default function TaughtBeforeEditor({
           <div className="mt-4 space-y-3">
             {groups.map(({ key, code, title, rows }) => {
               const ids = rows.map((r) => r.topic.id);
-              const count = ids.filter((id) => ticked.has(id)).length;
+              // A lesson's topics are taught already: the group box only toggles the rest.
+              const open = ids.filter((id) => !inLessons.has(id));
+              const count = ids.filter((id) => inLessons.has(id) || ticked.has(id)).length;
               return (
                 <fieldset key={key} className="rounded-xl border border-line bg-surface px-4 py-3">
                   <legend className="px-1 text-sm text-ink-700">
@@ -393,13 +425,14 @@ export default function TaughtBeforeEditor({
                     name={`All topics in ${code ? `${code} ` : ""}${title}`}
                     checked={count === ids.length}
                     mixed={count > 0 && count < ids.length}
-                    disabled={save.isPending}
-                    onChange={(on) => toggle(ids, on)}
+                    disabled={save.isPending || open.length === 0}
+                    onChange={(on) => toggle(open, on)}
                   />
                   <div className="mt-1">
                     <TopicList
                       nodes={nest(rows)}
                       ticked={ticked}
+                      inLessons={inLessons}
                       disabled={save.isPending}
                       toggle={toggle}
                     />
@@ -411,7 +444,7 @@ export default function TaughtBeforeEditor({
 
           {actions(false)}
           <p id={helpId} className="mt-2 text-xs text-ink-500">
-            Starting fresh saves that nothing has been taught yet and clears any ticks.
+            Starting fresh saves that nothing was taught before Avora and clears your ticks.
           </p>
         </>
       )}

@@ -5,16 +5,13 @@ import {
   ClipboardList,
   FileText,
   FolderOpen,
-  FileBarChart,
   Gauge,
   GraduationCap,
   LayoutDashboard,
-  PenLine,
   Settings as SettingsIcon,
   SlidersHorizontal,
   Home as HomeIcon,
   UserRound,
-  Users,
   Video,
 } from "lucide-react";
 import { useAuth } from "./auth/AuthContext";
@@ -96,45 +93,34 @@ const STUDENT_NAV: NavItem[] = [
   { to: "/student/recordings", label: "Recordings", icon: Video },
 ];
 
-// Twelve destinations, in the order the owner set on 2026-10-06 (9.3c). The
-// earlier nine came from "don't change the full structure ... only the
-// skeletons" (2026-10-05): readiness, exam papers and every setup page had been
-// dropped onto the Library shelf and each now has a name where the tutor looks
-// for it. 9.3c adds the two cross-class lists the tutor reaches for daily,
-// Homework and Students, splits "Papers & mocks" back into Mocks and Past
-// papers, and renames Today to Overview (the label only: the route, component
-// and files keep their names, and "today" still means the calendar day in copy).
-// Settings holds the account; everything that belongs to a subject sits in
-// Subject setup (9.3a).
+// The tutor's menu (T-092): Today, Students and Library, then the groups
+// (GroupNav, from the groups query), then Subjects and Settings. The twelve-item
+// menu before it is gone from the menu but not from the app: every route still
+// answers, and each old destination is reached from the page it belongs to
+// (Review from Today, Mocks / Past papers / Booklets from Library, Readiness and
+// the class report from links on a group's Analytics tab, Homework from a group,
+// Classes from the Groups "All" link).
 // Old URLs still land (setup pages redirect into Subject setup, and Settings
 // forwards its moved section hashes there), so no bookmark 404s (edge case 20).
-// `also` keeps a nested page's parent lit; Subject setup claims the old setup
-// URLs so it stays lit if one is ever rendered without redirecting, Students
-// claims its own prefix because the exact match alone would drop it on a
-// student's page (`/tutor/students/:id`), Review claims a submission's page
-// (`/tutor/submissions/:id`), which is opened from the queue, and Past papers
-// claims Booklets, which sits with it. The retired Papers & mocks hub is only a
-// redirect to Past papers now.
+// `also` keeps a nested page's parent lit: Students claims its own prefix
+// because the exact match alone would drop it on a student's page, Library
+// claims the shelves that moved under it, and Subjects claims the old setup
+// URLs so it stays lit if one is ever rendered without redirecting. Today is
+// exact, so it does not light for every tutor page.
 const TUTOR_NAV: NavItem[] = [
-  { to: "/tutor", label: "Overview", icon: LayoutDashboard },
-  { to: "/tutor/review", label: "Review", icon: ClipboardCheck, also: ["/tutor/submissions"] },
-  { to: "/tutor/homework", label: "Homework", icon: ClipboardList, also: ["/tutor/assignments"] },
-  { to: "/tutor/classes", label: "Classes", icon: Users, also: ["/tutor/groups"] },
+  { to: "/tutor", label: "Today", icon: LayoutDashboard },
   { to: "/tutor/students", label: "Students", icon: UserRound, also: ["/tutor/students"] },
-  { to: "/tutor/mocks", label: "Mocks", icon: PenLine },
   {
-    to: "/tutor/past-papers",
-    label: "Past papers",
-    icon: FileText,
-    also: ["/tutor/booklets"],
+    to: "/tutor/library",
+    label: "Library",
+    icon: BookOpen,
+    also: ["/tutor/past-papers", "/tutor/booklets", "/tutor/mocks"],
   },
-  { to: "/tutor/readiness", label: "Readiness", icon: Gauge },
-  { to: "/tutor/reports", label: "Reports", icon: FileBarChart },
-  { to: "/tutor/library", label: "Library", icon: BookOpen },
   {
     to: "/tutor/subject-setup",
-    label: "Subject setup",
+    label: "Subjects",
     icon: SlidersHorizontal,
+    slot: "bottom",
     also: [
       "/tutor/syllabuses",
       "/tutor/boundaries",
@@ -144,7 +130,15 @@ const TUTOR_NAV: NavItem[] = [
       "/tutor/preferences",
     ],
   },
-  { to: "/tutor/settings", label: "Settings", icon: SettingsIcon },
+  {
+    to: "/tutor/settings",
+    label: "Settings",
+    icon: SettingsIcon,
+    slot: "bottom",
+    // The integrations callback lives under /tutor/settings/..., so Settings stays
+    // lit there too.
+    also: ["/tutor/settings"],
+  },
 ];
 
 export default function App() {
@@ -158,7 +152,11 @@ export default function App() {
       <Route path="/parent-join/:code" element={<ParentJoinPage />} />
 
       <Route element={<ProtectedRoute roles={["tutor", "admin"]} />}>
-        <Route element={<AppShell title="Tutor" nav={TUTOR_NAV} accountPath="/tutor/settings" />}>
+        <Route
+          element={
+            <AppShell title="Tutor" nav={TUTOR_NAV} accountPath="/tutor/settings" showGroups />
+          }
+        >
           <Route path="/tutor" element={<TodayDashboard />} />
           <Route path="/tutor/classes" element={<GroupsPage />} />
           <Route path="/tutor/review" element={<ReviewQueuePage />} />

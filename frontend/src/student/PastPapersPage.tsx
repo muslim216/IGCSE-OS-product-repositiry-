@@ -53,7 +53,7 @@ export default function PastPapersPage() {
                   <li key={p.id}>
                     <Link
                       to={`/student/past-papers/${p.id}`}
-                      className="flex h-full gap-3 rounded-xl border border-line bg-surface p-4 shadow-[0_1px_2px_rgba(44,26,14,0.06)] transition-colors hover:border-brand-500"
+                      className="flex h-full gap-3 rounded-xl border border-line bg-surface p-4 shadow-[0_1px_2px_rgba(24,24,27,0.05)] transition-colors hover:border-brand-500"
                     >
                       <FileText aria-hidden className="mt-0.5 h-5 w-5 shrink-0 text-brand-600" />
                       <span className="min-w-0">

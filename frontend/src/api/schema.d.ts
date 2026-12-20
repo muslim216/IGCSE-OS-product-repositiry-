@@ -7951,6 +7951,11 @@ export interface components {
             answered_at: string | null;
             /** Topic Ids */
             topic_ids: number[];
+            /**
+             * Taught In Lessons
+             * @default []
+             */
+            taught_in_lessons: number[];
         };
         /** TaughtBeforeUpdate */
         TaughtBeforeUpdate: {

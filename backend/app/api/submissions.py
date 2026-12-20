@@ -1056,6 +1056,12 @@ async def finalize_submission(
     for row in await db.scalars(
         select(QuestionMark).where(QuestionMark.submission_id == submission.id)
     ):
+        if row.needs_review and row.auto_finalized:
+            # A pre-filled AI mark the tutor has now signed off (T-095): it is
+            # the tutor's mark, as `save_marks` would record it, so the
+            # "stood without a tutor" count and the AI-agreement figure read it
+            # as checked rather than automatic.
+            row.auto_finalized = False
         row.needs_review = False
     await db.flush()
 
@@ -1129,7 +1135,10 @@ async def request_remark(
     )
     if mark is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Mark not found")
-    if mark.final_marks is None:
+    # An AI mark still waiting for the tutor's sign-off (T-095) is hidden from
+    # the student, so a request on it would spend their one request per
+    # question on a mark they have never seen.
+    if mark.final_marks is None or (mark.auto_finalized and mark.needs_review):
         raise HTTPException(status.HTTP_409_CONFLICT, "This question hasn't been marked yet")
     existing = await db.scalar(
         select(RemarkRequest).where(RemarkRequest.question_mark_id == mark.id)

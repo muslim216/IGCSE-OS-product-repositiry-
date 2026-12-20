@@ -43,7 +43,7 @@ export function SubjectReadinessCard({
   const anyLowConfidence = subject.topics.some((t) => t.confidence === "low");
 
   return (
-    <div className="rounded-xl border border-line bg-surface p-5 shadow-[0_1px_2px_rgba(44,26,14,0.06)]">
+    <div className="rounded-xl border border-line bg-surface p-5 shadow-[0_1px_2px_rgba(24,24,27,0.05)]">
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">

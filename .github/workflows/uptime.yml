@@ -1,0 +1,81 @@
+# T-071: tell us when the live app is down or failing, without waiting for a
+# tutor to complain.
+#
+# Every five minutes this opens the live app's health checks through the Vercel
+# address (one check covers the frontend host, the /api rewrite and the API).
+# When something is wrong it opens a GitHub issue that mentions the repository
+# owner, so GitHub emails and pushes it; when it is right again it comments and
+# closes the issue, which is the "back up" message. One open issue per kind, so
+# an outage is one alert, not one every five minutes.
+#
+#   avora-down    no answer, /health not ok, or /health/ready says degraded
+#   avora-errors  the app served server errors in the last 15 minutes
+#
+# The issues carry status, a part name and a count. Never a response body,
+# a path or a user: this repository is public.
+#
+# Known limits, said plainly: GitHub may start a scheduled run late (often
+# 5 to 15 minutes, occasionally more), so "within minutes" means about 10 to 20
+# here. GitHub also stops scheduled workflows in a public repository after 60
+# days with no commits; any merge restarts the clock.
+#
+# To test the alert without touching the live app: Actions > Uptime check >
+# Run workflow, with an address that does not answer (for example
+# https://example.invalid). An "Avora is down" issue opens; the next scheduled
+# run against the live app closes it. A manual run never closes an issue.
+#
+# Set aside (T-071 review): nothing yet tells us if this workflow itself stops
+# running. That needs an outside heartbeat service and an account for it.
+
+name: Uptime check
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+    inputs:
+      url:
+        description: "Address to check. Leave blank for the live app; a wrong address tests the alert."
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: uptime-check
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+
+      - name: Check the live app
+        id: probe
+        # Under the job's limit, so a check that hangs fails only this step and
+        # the alert step below still runs and reports the app as down.
+        timeout-minutes: 7
+        env:
+          UPTIME_URL: ${{ inputs.url || vars.UPTIME_URL || 'https://igcse-os-product-repositiry.vercel.app' }}
+        run: python3 .github/scripts/uptime_check.py
+
+      - name: Raise or clear the alert
+        # Even when the check step failed: a crashed check is reported as down.
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          STATE: ${{ steps.probe.outputs.state }}
+          ERRORS: ${{ steps.probe.outputs.errors }}
+          DETAIL: ${{ steps.probe.outputs.detail }}
+          OWNER: ${{ github.repository_owner }}
+          OVERRIDE: ${{ inputs.url }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: bash .github/scripts/uptime_alert.sh

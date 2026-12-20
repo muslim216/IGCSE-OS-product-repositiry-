@@ -20,10 +20,11 @@ function SectionTitle({ title, count }: { title: string; count: number }) {
 /**
  * The tutor's Review destination: everything waiting on a human decision. It
  * leads with the marking queue (AI-unsure marks and student remark requests) and
- * follows with anything else the pipeline flagged. Homework is marked
- * automatically — this is only the residue the AI wasn't sure about, so a quiet
- * queue is the healthy state and says so once, rather than showing an empty
- * card above an empty state.
+ * follows with anything else the pipeline flagged. With auto-finalize off (the
+ * beta default, T-095) every AI mark waits here for the tutor's sign-off; with
+ * it on, only the marks the AI wasn't sure about do. Either way a quiet queue
+ * is the healthy state and says so once, rather than showing an empty card
+ * above an empty state.
  */
 export default function ReviewQueuePage() {
   const queue = useQuery({ queryKey: ["review-queue"], queryFn: reviewQueue });
@@ -56,7 +57,7 @@ export default function ReviewQueuePage() {
     <div>
       <PageHeader
         title="Review"
-        description="Homework is marked automatically. You review only the marks the AI wasn't sure about, plus anything a learner has asked you to look at again."
+        description="The AI drafts the marks. You check them here before they count, plus anything a learner has asked you to look at again."
       />
 
       <div className="space-y-6">
@@ -99,7 +100,8 @@ export default function ReviewQueuePage() {
                       <span className="flex shrink-0 items-center gap-2 text-xs">
                         {item.unsure_count > 0 && (
                           <span className="rounded-full bg-warn-100 px-2 py-0.5 font-medium text-warn-700">
-                            {item.unsure_count} {item.unsure_count === 1 ? "mark" : "marks"} unsure
+                            {item.unsure_count} {item.unsure_count === 1 ? "mark" : "marks"} to
+                            check
                           </span>
                         )}
                         {item.remark_request_count > 0 && (

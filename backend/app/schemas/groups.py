@@ -54,6 +54,9 @@ class TaughtBeforeOut(BaseModel):
     answered: bool
     answered_at: datetime | None
     topic_ids: list[int]
+    #: Topics on this class's recorded lessons (T-084). Already taught, whatever
+    #: the tutor ticks, and not theirs to untick here: they come from the lessons.
+    taught_in_lessons: list[int] = []
 
 
 class GroupCreate(BaseModel):

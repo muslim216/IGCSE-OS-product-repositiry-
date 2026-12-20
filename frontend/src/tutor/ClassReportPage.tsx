@@ -110,7 +110,7 @@ function PlanSection({ plan, groupId }: { plan: PlanReport; groupId: number }) {
             </span>
           )}
         </Fact>
-        <Fact label="Lessons taught">
+        <Fact label="Planned lessons taught">
           {plan.lessons_planned ? (
             <>
               {plan.lessons_taught} of {plan.lessons_planned}

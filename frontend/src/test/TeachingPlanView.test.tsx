@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import TeachingPlanView from "../tutor/TeachingPlanView";
 
 /* Task 6.4: draft, read the outcome, accept, and edit a lesson. */
@@ -88,7 +88,17 @@ function renderView() {
   );
 }
 
-afterEach(() => vi.unstubAllGlobals());
+// The plan shows this week and the next three and folds the rest, so these
+// fixtures only hold against a fixed day (T-096: this broke once 11 Jan 2027
+// fell outside the window on 14 Dec 2026).
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2027-01-01T09:00:00Z"));
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
 
 test("the draft button is disabled until the inputs are saved", async () => {
   stub({});

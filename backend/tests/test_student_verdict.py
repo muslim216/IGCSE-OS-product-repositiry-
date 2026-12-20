@@ -72,3 +72,25 @@ def test_does_not_mutate_input():
     topics = ["a", "b", "c", "d"]
     student_verdict(score=62.0, predicted_grade="6", boundaries=BOUNDARIES, weak_topics=topics)
     assert topics == ["a", "b", "c", "d"]
+
+
+def test_a_worry_with_no_weak_topic_still_gives_its_reason():
+    """T-085: a parent read "needs attention in Chemistry" with only "No single
+    topic stands out" beside it. With no weak topic the reason is the grade
+    itself, so the sentence says which grade and how far from on track."""
+    v = student_verdict(score=65, predicted_grade="6", boundaries=BOUNDARIES, weak_topics=[])
+    assert v.status == "needs_attention"
+    assert v.reason_topics == []
+    assert v.next_step == (
+        "Predicted grade 6, and grade 7 or higher is on track. "
+        "No single topic is weak, so it's the work as a whole."
+    )
+
+
+def test_the_reason_reads_on_a_letter_scale_too():
+    letters = [
+        {"grade": g, "min_score": m} for g, m in (("A*", 90), ("A", 80), ("B", 70), ("C", 60))
+    ]
+    v = student_verdict(score=62, predicted_grade="C", boundaries=letters, weak_topics=[])
+    assert v.status == "needs_attention"
+    assert v.next_step.startswith("Predicted grade C, and grade B or higher is on track.")

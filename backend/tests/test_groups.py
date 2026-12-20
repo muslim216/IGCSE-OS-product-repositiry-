@@ -1,3 +1,5 @@
+from datetime import datetime, timezone
+
 import pytest
 
 from app.services.class_readiness import class_health
@@ -376,3 +378,73 @@ async def test_class_health_ignores_topics_from_a_different_subject(
         g = await session.get(Group, group["id"])
         score, count = (await class_health(session, [g.id]))[group["id"]]
     assert (score, count) == (None, 0)
+
+
+# T-083: every surface reads a weekly slot on the class's own clock.
+# Wed 16 Dec 2026 01:00 in Qatar is still Tue 15 Dec 22:00 in UTC.
+_QATAR_WED_0100 = datetime(2026, 12, 15, 22, 0, tzinfo=timezone.utc)
+
+
+def _frozen_now_in(name):
+    from zoneinfo import ZoneInfo
+
+    return _QATAR_WED_0100.astimezone(ZoneInfo(name)) if name else _QATAR_WED_0100
+
+
+async def _set_org_zone(zone: str) -> None:
+    from sqlalchemy import update
+
+    from app.db import async_session
+    from app.models import Organization
+
+    async with async_session() as session:
+        await session.execute(update(Organization).values(timezone=zone))
+        await session.commit()
+
+
+async def test_class_card_next_lesson_uses_the_class_clock_not_utc(
+    client, tutor, group, monkeypatch
+):
+    """At 01:00 Wednesday in Qatar, Tuesday's 23:00 lesson has passed; UTC still
+    thinks it is Tuesday 22:00 and would offer it as the next lesson."""
+    await _set_org_zone("Asia/Qatar")
+    monkeypatch.setattr("app.services.groups.now_in", _frozen_now_in)
+    for weekday, start in ((1, "23:00"), (3, "09:00")):
+        await client.post(
+            f"/api/v1/groups/{group['id']}/lessons",
+            json={"weekday": weekday, "start_time": start, "duration_min": 60},
+            headers=tutor["headers"],
+        )
+
+    listing = (await client.get("/api/v1/groups", headers=tutor["headers"])).json()[0]
+    assert listing["next_lesson"]["weekday"] == 3
+    detail = (await client.get(f"/api/v1/groups/{group['id']}", headers=tutor["headers"])).json()
+    assert detail["next_lesson"]["weekday"] == 3
+
+
+async def test_student_lessons_list_the_next_one_first(client, tutor, group, monkeypatch):
+    """The student's home reads the first row as "Next". At 01:00 Wednesday in
+    Qatar that is Thursday's lesson: not Monday's (weekday order), and not
+    Tuesday 23:00's (which UTC, still on Tuesday 22:00, would put first)."""
+    await _set_org_zone("Asia/Qatar")
+    monkeypatch.setattr("app.api.me.now_in", _frozen_now_in)
+    for weekday, start in ((0, "09:00"), (1, "23:00"), (3, "09:00")):
+        await client.post(
+            f"/api/v1/groups/{group['id']}/lessons",
+            json={"weekday": weekday, "start_time": start, "duration_min": 60},
+            headers=tutor["headers"],
+        )
+    invite = await client.post(f"/api/v1/groups/{group['id']}/invites", headers=tutor["headers"])
+    student = await client.post(
+        "/api/v1/auth/register/student",
+        json={
+            "invite_code": invite.json()["code"],
+            "name": "Sara",
+            "email": "sara-t083@example.com",
+            "password": "password123",
+        },
+    )
+    headers = {"Authorization": f"Bearer {student.json()['tokens']['access_token']}"}
+
+    lessons = (await client.get("/api/v1/me/lessons", headers=headers)).json()
+    assert [row["weekday"] for row in lessons] == [3, 0, 1]

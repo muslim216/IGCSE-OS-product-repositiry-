@@ -187,3 +187,35 @@ test("readiness by student reads grade, status and percentage, lowest first", as
   const names = screen.getAllByRole("link").map((a) => a.textContent);
   expect(names.indexOf("Lowe")).toBeLessThan(names.indexOf("Sara"));
 });
+
+test("the page links to the class report and to readiness across classes", async () => {
+  stubFetch(BASE);
+  renderPage();
+  expect(await screen.findByRole("link", { name: "Class report" })).toHaveAttribute(
+    "href",
+    "/tutor/reports/5",
+  );
+  expect(screen.getByRole("link", { name: "Readiness across classes" })).toHaveAttribute(
+    "href",
+    "/tutor/readiness",
+  );
+});
+
+test("the report links are there while the page loads and when it fails", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(() => new Promise<Response>(() => {})),
+  );
+  const loading = renderPage();
+  expect(screen.getByRole("link", { name: "Class report" })).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Readiness across classes" })).toBeInTheDocument();
+  loading.unmount();
+
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => new Response("{}", { status: 500 })),
+  );
+  renderPage();
+  expect(await screen.findByText("Class analytics didn't load")).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Class report" })).toBeInTheDocument();
+});

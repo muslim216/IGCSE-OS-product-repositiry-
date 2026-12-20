@@ -329,6 +329,9 @@ async def _topic_coverage(
 ) -> list[TopicCoverage]:
     topic_ids = {t.id for t in topics}
 
+    # Not `taught_before.class_coverage` (T-084): that answers for one class, and a
+    # student's coverage is the union over every class they belong to. The two
+    # sources are the same, so if what counts as taught changes there, change it here.
     taught_ids = set(
         (
             await session.scalars(

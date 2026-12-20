@@ -28,6 +28,7 @@ from datetime import timedelta
 
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 
 from app.models import (
     Chapter,
@@ -48,6 +49,7 @@ from app.services.plan_scheduler import (
 )
 from app.services.plan_start_times import timetable_start_times
 from app.services.plan_timing import timetable_default
+from app.services.taught_before import class_coverage, fully_covered
 from app.services.timezones import now_in
 from app.workers.jobs import enqueue
 
@@ -114,6 +116,7 @@ async def reflow_plan_slots(session: AsyncSession, plan_id: int) -> dict | None:
             await session.scalars(
                 select(Chapter)
                 .where(Chapter.subject_id == subject.id)
+                .options(selectinload(Chapter.topics))
                 .order_by(Chapter.position, Chapter.id)
             )
         ).all()
@@ -134,6 +137,21 @@ async def reflow_plan_slots(session: AsyncSession, plan_id: int) -> dict | None:
         outcome = fail("no_chapters", "This subject has no chapters, so the plan was not changed.")
         await session.flush()
         log.warning("plan %s could not be reflowed: subject has no chapters", plan.id)
+        return outcome
+
+    # As in the draft (task 9.1b): a chapter whose every topic is already taught is
+    # left out, or a syllabus edit would put back chapters the draft skipped (T-084).
+    # Its kept slots are not generated, so they stay untouched either way.
+    covered = (await class_coverage(session, group)).topic_ids
+    chapters = [c for c in chapters if not fully_covered((t.id for t in c.topics), covered)]
+    if not chapters:
+        outcome = fail(
+            "all_taught",
+            "Every chapter of this subject is already taught for this class, so the plan "
+            "was not changed.",
+        )
+        await session.flush()
+        log.warning("plan %s could not be reflowed: every chapter is taught", plan.id)
         return outcome
 
     stored = {
