@@ -13,7 +13,13 @@ test.each([
   expect(suggestTitle(name)).toBe(title);
 });
 
-test.each(["IMG_4021.HEIC", "scan0001.pdf", "Screenshot 2026.png", "12345.pdf", "١٢٣.pdf", "---.pdf"])(
-  "%s says nothing about the paper, so nothing is suggested",
-  (name) => expect(suggestTitle(name)).toBe(""),
+test.each([
+  "IMG_4021.HEIC",
+  "scan0001.pdf",
+  "Screenshot 2026.png",
+  "12345.pdf",
+  "١٢٣.pdf",
+  "---.pdf",
+])("%s says nothing about the paper, so nothing is suggested", (name) =>
+  expect(suggestTitle(name)).toBe(""),
 );

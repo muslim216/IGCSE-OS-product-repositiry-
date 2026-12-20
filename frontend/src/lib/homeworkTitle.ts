@@ -33,8 +33,9 @@ export function suggestTitle(fileName: string): string {
   const copyAt = words.length - (isNumber(words.at(-1) ?? "") ? 2 : 1);
   if (copyAt > 0 && words[copyAt].toLowerCase() === "copy") words.splice(copyAt);
 
-  const first = words[0]?.toLowerCase().replace(/\d+$/, "") ?? "";
-  const rest = words.slice(1);
-  const nothing = (first === "" || SAYS_NOTHING.has(first)) && rest.every(isNumber);
+  const first = words[0] ?? "";
+  const nothing =
+    words.slice(1).every(isNumber) &&
+    (first === "" || isNumber(first) || SAYS_NOTHING.has(first.toLowerCase().replace(/\d+$/, "")));
   return nothing ? "" : words.join(" ").slice(0, 255);
 }
