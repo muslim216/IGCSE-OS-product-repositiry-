@@ -151,10 +151,10 @@ test("three sections in order, material grouped by subject, chapter and class", 
 
   const files = within(section("Files"));
   const chemLink = files.getByRole("link", { name: "Chem Y10" });
-  expect(chemLink).toHaveAttribute("href", "/tutor/groups/1/resources");
+  expect(chemLink).toHaveAttribute("href", "/tutor/groups/1/materials");
   expect(files.getByRole("link", { name: "Phys Y11" })).toHaveAttribute(
     "href",
-    "/tutor/groups/2/resources",
+    "/tutor/groups/2/materials",
   );
   expect(files.getByText("Moles worksheet")).toBeInTheDocument();
 });
@@ -202,10 +202,10 @@ test("each empty state says so and points to where the material is added", async
   expect(cls.getByRole("link", { name: /set homework/ })).toHaveAttribute("href", "/tutor/classes");
   const files = within(section("Files"));
   expect(await files.findByText("No files shared yet.")).toBeInTheDocument();
-  expect(files.getByText(/Resources tab/)).toBeInTheDocument();
+  expect(files.getByText(/Materials tab/)).toBeInTheDocument();
   const recs = within(section("Recordings"));
   expect(await recs.findByText("No recordings shared yet.")).toBeInTheDocument();
-  expect(recs.getByText(/Resources tab/)).toBeInTheDocument();
+  expect(recs.getByText(/Materials tab/)).toBeInTheDocument();
 });
 
 test("one section failing shows its own error and retry; the others still render", async () => {
@@ -308,7 +308,7 @@ test("the cap line shows at exactly 200 rows and not at 199", async () => {
   await screen.findByText("File 0");
   expect(
     screen.getByText(
-      /Showing the 200 most recent\. Older ones are in each class.s Resources tab\./,
+      /Showing the 200 most recent\. Older ones are in each class.s Materials tab\./,
     ),
   ).toBeInTheDocument();
 });

@@ -21,7 +21,7 @@ const ROW = "flex flex-wrap items-center gap-x-3 gap-y-1 py-2";
 const ROW_TEXT = "min-w-0 grow basis-full text-sm text-ink-700 sm:basis-0";
 
 /** Where each class step is done. The teaching plan lives on the class's
- *  Schedule tab, so both plan steps point there. A step this client does not
+ *  Plan tab, so both plan steps point there. A step this client does not
  *  know is still outstanding, because the server counted it. */
 function classStep(group: OnboardingClass): { label: string; to: string } | null {
   // A class that cannot get a plan is finished: its page says why there is none.
@@ -31,13 +31,13 @@ function classStep(group: OnboardingClass): { label: string; to: string } | null
   const base = `/tutor/groups/${group.group_id}`;
   switch (step.key) {
     case "timetable":
-      return { label: "Add a timetable", to: `${base}/schedule?settings=1` };
+      return { label: "Add a timetable", to: `${base}/plan?settings=1` };
     case "taught_before":
-      return { label: "Say where this class is up to", to: `${base}/syllabus#taught-before` };
+      return { label: "Say where this class is up to", to: `${base}/settings#taught-before` };
     case "plan_inputs":
-      return { label: "Enter the plan details", to: `${base}/schedule?settings=1` };
+      return { label: "Enter the plan details", to: `${base}/plan?settings=1` };
     case "plan_accepted":
-      return { label: "Accept the teaching plan", to: `${base}/schedule` };
+      return { label: "Accept the teaching plan", to: `${base}/plan` };
     default:
       return { label: "Finish setting up this class", to: base };
   }

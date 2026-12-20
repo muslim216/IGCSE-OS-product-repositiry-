@@ -28,7 +28,8 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 /** What a paper is called to the tutor. Until the AI has read it a paper has
  *  no name, and several "Untitled paper" rows name none of them — the file is
  *  what the tutor uploaded and will recognise. */
-const nameOf = (p: PaperRow) => (p.title === null && p.paper_name ? p.paper_name : p.display_title);
+export const nameOf = (p: PaperRow) =>
+  p.title === null && p.paper_name ? p.paper_name : p.display_title;
 
 /** The one status line a paper gets — never two.
  *
@@ -52,7 +53,7 @@ const nameOf = (p: PaperRow) => (p.title === null && p.paper_name ? p.paper_name
  * read it again, or swap in a clearer copy, and either way students keep the
  * one paper they already have.
  */
-function statusLine(p: PaperRow): string {
+export function statusLine(p: PaperRow): string {
   if (p.extraction_error)
     return "Couldn't read this paper. Try again, or upload a clearer copy — a clean PDF works best.";
   if (p.question_count > 0) {
@@ -353,8 +354,8 @@ export default function PastPapersPage() {
             </div>
             <p className="text-sm text-ink-500">
               {markScheme
-                ? "Marks that match the scheme and read clearly are finalized for you; the rest come to you to check."
-                : "Without the official mark scheme, no mark is finalized for you — every one comes to you to check before it counts."}{" "}
+                ? "The AI marks against your scheme, and you check every mark before it counts."
+                : "The AI marks better with the official mark scheme. You check every mark before it counts."}{" "}
               Students can open the question paper but never the mark scheme.
             </p>
 

@@ -23090,6 +23090,14 @@
           "week": {
             "$ref": "#/components/schemas/WeekGlance"
           },
+          "week_lessons": {
+            "items": {
+              "$ref": "#/components/schemas/WeekLesson"
+            },
+            "type": "array",
+            "title": "Week Lessons",
+            "default": []
+          },
           "agenda": {
             "items": {
               "$ref": "#/components/schemas/AgendaItem"
@@ -24454,6 +24462,65 @@
         ],
         "title": "WeekGlance",
         "description": "The week-at-a-glance strip. Every figure carries what it was counted from\n(PROD-1) and a missing measurement is null, never 0 (PROD-2)."
+      },
+      "WeekLesson": {
+        "properties": {
+          "group_id": {
+            "type": "integer",
+            "title": "Group Id"
+          },
+          "lesson_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Lesson Date"
+          },
+          "start_time": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Time"
+          },
+          "chapter_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chapter Title"
+          },
+          "slot_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Slot Id"
+          },
+          "recorded": {
+            "type": "boolean",
+            "title": "Recorded",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "group_id",
+          "lesson_date"
+        ],
+        "title": "WeekLesson",
+        "description": "One lesson of the tutor's week, for the week grid: from the accepted plan,\na recorded lesson, or the timetable of a class that has no plan."
       },
       "WeeklySendAudience": {
         "type": "string",

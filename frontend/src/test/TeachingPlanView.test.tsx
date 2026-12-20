@@ -189,8 +189,8 @@ test("slots are grouped by week, hand-edited ones are marked, reasons are on dem
   renderView();
   expect(await screen.findByText("Proposed changes")).toBeInTheDocument();
   expect(screen.getByText("Live plan")).toBeInTheDocument();
-  expect(screen.getByText("Week of 4 Jan")).toBeInTheDocument();
-  expect(screen.getByText("Week of 11 Jan")).toBeInTheDocument();
+  expect(screen.getByText("4 to 10 Jan")).toBeInTheDocument();
+  expect(screen.getByText("11 to 17 Jan")).toBeInTheDocument();
   expect(screen.getAllByText("hand-edited")).toHaveLength(1);
   expect(screen.getByText("Why each chapter got its share")).toBeInTheDocument();
 });

@@ -7,8 +7,7 @@ import { ApiError } from "../api/client";
 import { formatSlot } from "../lib/schedule";
 import { ErrorState, NotFoundState, PageHeader, PageSkeleton } from "../components/page";
 import { Tabs } from "../components/ui";
-import ClassOverviewPanel from "./ClassOverview";
-import { DeleteClass } from "./DeleteClass";
+import { groupColour } from "../lib/groupColour";
 
 interface GroupContext {
   group: GroupDetail;
@@ -94,27 +93,36 @@ export default function GroupLayout() {
 
   const g = group.data;
   const base = `/tutor/groups/${id}`;
-  // The class's bare URL redirects to Homework (App.tsx), so Homework is the
-  // landing tab. Matched on the path, ignoring a trailing slash.
-  const onLandingTab = pathname.replace(/\/+$/, "") === `${base}/homework`;
-
   const tabs = [
+    { id: "plan", label: "Plan" },
     { id: "homework", label: "Homework", badge: g.awaiting_review_count },
+    { id: "tests", label: "Tests" },
+    { id: "materials", label: "Materials" },
+    { id: "past-papers", label: "Past papers" },
     { id: "students", label: "Students" },
-    { id: "syllabus", label: "Syllabus" },
-    { id: "schedule", label: "Schedule" },
-    { id: "resources", label: "Resources" },
-    { id: "analytics", label: "Analytics" },
+    { id: "results", label: "Results" },
+    { id: "settings", label: "Settings" },
   ].map((t) => ({ ...t, to: `${base}/${t.id}` }));
   const onTab = tabs.some((t) => pathname === t.to || pathname.startsWith(`${t.to}/`));
 
   return (
     <div>
-      {/* Changing tab re-shows the header and headline rather than arriving at
-          them, so they hold still and only the tab's own content comes in. */}
+      {/* Changing tab re-shows the header rather than arriving at it, so it holds
+          still and only the tab's own content comes in. */}
       <div className={sameClassAsLastRender ? "avora-still" : undefined}>
         <PageHeader
-          title={g.name}
+          title={
+            <span className="inline-flex items-center gap-2.5">
+              {/* The same colour the group has in the sidebar. */}
+              <span
+                aria-hidden
+                className="h-3 w-3 shrink-0 rounded-[3px]"
+                style={{ backgroundColor: groupColour(id) }}
+              />
+              {g.name}
+            </span>
+          }
+          documentTitle={g.name}
           back={ALL_CLASSES}
           description={`${g.subject.exam_board} ${g.subject.code} · ${g.subject.name}`}
           meta={
@@ -132,14 +140,6 @@ export default function GroupLayout() {
             </>
           }
         />
-
-        {/* The class's headline — verdict, WHY, NEEDS YOU — sits above the tabs so
-          the first thing read answers "how is this class?" rather than "which
-          tab?". It shows on the landing tab only: repeated above every tab it
-          pushed the chosen tab's own content below the fold, so every other
-          tab opens with just the class name line and the tabs. A class nobody
-          has joined renders the empty room instead. */}
-        {onLandingTab && <ClassOverviewPanel groupId={id} />}
       </div>
 
       <MarkOnScreen groupId={id} onTab={onTab} />
@@ -147,7 +147,6 @@ export default function GroupLayout() {
 
       <div className="py-6">
         <Outlet context={{ group: g, groupId: id } satisfies GroupContext} />
-        <DeleteClass groupId={id} name={g.name} />
       </div>
     </div>
   );

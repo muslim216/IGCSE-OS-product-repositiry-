@@ -43,7 +43,7 @@ export default function MockEntryPage() {
         scores,
       });
     },
-    onSuccess: () => navigate(`/tutor/groups/${id}`),
+    onSuccess: () => navigate(`/tutor/groups/${id}/tests`),
     onError: (err) => setError(friendlyError(err, "Couldn't save the marks. Try again.")),
   });
 
@@ -58,7 +58,7 @@ export default function MockEntryPage() {
       {/* Rendered inside the class layout, whose header already carries the
           page's one <h1> — so this screen opens on an <h2>. */}
       <Link
-        to={`/tutor/groups/${id}`}
+        to={`/tutor/groups/${id}/tests`}
         className="inline-flex items-center gap-1 text-sm text-ink-500 transition-colors hover:text-brand-600"
       >
         <ArrowLeft aria-hidden className="h-3.5 w-3.5" />

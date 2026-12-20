@@ -29,7 +29,9 @@ import NeedsYou from "./NeedsYou";
 import SetupChecklist from "./SetupChecklist";
 import TodayAgenda from "./TodayAgenda";
 import WeekGlance from "./WeekGlance";
+import WeekGrid from "./WeekGrid";
 import { longToday } from "../../lib/dates";
+import { dayKeyIn } from "../../lib/timezones";
 
 /**
  * The tutor's Overview: verdict → week at a glance → today's agenda → class
@@ -351,7 +353,7 @@ function DashboardMain({
         <PageHeader
           eyebrow={dayZone ? longToday(dayZone) : undefined}
           title={line1}
-          documentTitle="Overview"
+          documentTitle="Today"
           description={line2 ?? undefined}
           actions={
             <>
@@ -361,13 +363,37 @@ function DashboardMain({
               </Button>
               {view.review_count > 0 && (
                 <Link to="/tutor/review" className={buttonClasses("primary")}>
-                  Review marking
+                  Mark
                 </Link>
               )}
             </>
           }
         />
       </EmbeddedPageContext.Provider>
+
+      {/* Gated on the rows it renders, not on review_count: the count comes from
+        the aggregate and the rows from separate queries, so while those load
+        (or resolve empty) a heading over an empty list is the empty panel
+        UX-29 forbids. */}
+      {attention.isError && (
+        <QuietRetry onRetry={() => attention.refetch()}>Couldn't check what needs you.</QuietRetry>
+      )}
+      <NeedsYou items={attentionItems} remarks={remarks} />
+
+      {overview.isError && (
+        <QuietRetry onRetry={() => overview.refetch()}>
+          Couldn't load this week and today's lessons.
+        </QuietRetry>
+      )}
+      {overview.data && <TodayAgenda items={overview.data.agenda} />}
+      {overview.data && dayZone && (
+        <WeekGrid
+          weekStart={overview.data.week.week_start}
+          lessons={overview.data.week_lessons ?? []}
+          classes={view.classes}
+          today={dayKeyIn(new Date(), dayZone)}
+        />
+      )}
 
       {/* Not in the flow: while a tutor is in it, the flow is the setup path. */}
       {!flow && (
@@ -377,19 +403,8 @@ function DashboardMain({
         />
       )}
 
-      {overview.data ? (
-        <WeekGlance week={overview.data.week} />
-      ) : (
-        overview.isError && (
-          <QuietRetry onRetry={() => overview.refetch()}>
-            Couldn't load this week and today's lessons.
-          </QuietRetry>
-        )
-      )}
-
-      {overview.data && <TodayAgenda items={overview.data.agenda} />}
-
       <ClassCards rows={view.classes} cards={overview.data?.classes} />
+      {overview.data && <WeekGlance week={overview.data.week} />}
 
       {/* Not suppressed on a clear day: it is about next week's preparation, not
         today's backlog, and the lookahead is its whole point. */}
@@ -402,15 +417,6 @@ function DashboardMain({
 
       {/* A link into the stored weekly send, not a copy of it (AV-51). */}
       <WeeklySendLink home="/tutor" />
-
-      {/* Gated on the rows it renders, not on review_count: the count comes from
-        the aggregate and the rows from separate queries, so while those load
-        (or resolve empty) a heading over an empty list is the empty panel
-        UX-29 forbids. */}
-      {attention.isError && (
-        <QuietRetry onRetry={() => attention.refetch()}>Couldn't check what needs you.</QuietRetry>
-      )}
-      <NeedsYou items={attentionItems} remarks={remarks} />
 
       {showSignOff && <p className="text-sm text-ink-500">That's everything. Enjoy your day.</p>}
 

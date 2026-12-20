@@ -308,19 +308,19 @@ test("a class shows only its first undone step, linked to where it is done", asy
   const link = (name: RegExp) => within(card).getByRole("link", { name });
   expect(link(/Add a timetable for Chem A/)).toHaveAttribute(
     "href",
-    "/tutor/groups/11/schedule?settings=1",
+    "/tutor/groups/11/plan?settings=1",
   );
   expect(link(/Say where this class is up to for Chem B/)).toHaveAttribute(
     "href",
-    "/tutor/groups/12/syllabus#taught-before",
+    "/tutor/groups/12/settings#taught-before",
   );
   expect(link(/Enter the plan details for Chem C/)).toHaveAttribute(
     "href",
-    "/tutor/groups/13/schedule?settings=1",
+    "/tutor/groups/13/plan?settings=1",
   );
   expect(link(/Accept the teaching plan for Chem D/)).toHaveAttribute(
     "href",
-    "/tutor/groups/14/schedule",
+    "/tutor/groups/14/plan",
   );
   // One step per class, and a finished class is not listed.
   expect(within(card).getAllByRole("link")).toHaveLength(4);

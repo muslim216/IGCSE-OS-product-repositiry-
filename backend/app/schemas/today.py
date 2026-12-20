@@ -278,8 +278,25 @@ class RemarkItem(BaseModel):
     reason: str | None = None
 
 
+class WeekLesson(BaseModel):
+    """One lesson of the tutor's week, for the week grid: from the accepted plan,
+    a recorded lesson, or the timetable of a class that has no plan."""
+
+    group_id: int
+    lesson_date: date
+    #: Null when nobody has said: unknown, never midnight.
+    start_time: time | None = None
+    #: What the plan says it covers. Null for a lesson no plan accounts for.
+    chapter_title: str | None = None
+    #: The plan's slot, so an unrecorded lesson can be recorded against it.
+    slot_id: int | None = None
+    recorded: bool = False
+
+
 class TodayOverview(BaseModel):
     week: WeekGlance
+    #: Monday to Sunday on the tutor's clock, by date then time.
+    week_lessons: list[WeekLesson] = []
     agenda: list[AgendaItem]
     #: One card per class, in tutor_groups order; the surface re-orders by the
     #: home strip's exceptions-first order.

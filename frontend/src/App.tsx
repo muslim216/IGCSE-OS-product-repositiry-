@@ -25,6 +25,7 @@ import AppShell from "./components/AppShell";
 import LandingPage from "./marketing/LandingPage";
 import PrivacyPolicyPage from "./legal/PrivacyPolicyPage";
 import { NotFoundPage } from "./components/page";
+import RedirectKeepQuery from "./components/RedirectKeepQuery";
 import WeeklySendPage, { WeeklySendRedirect } from "./components/WeeklySendPage";
 import { BrandedLoading } from "./components/brand";
 import GroupsPage from "./tutor/GroupsPage";
@@ -33,14 +34,16 @@ import TutorHomeworkPage from "./tutor/HomeworkPage";
 import TutorStudentsPage from "./tutor/StudentsPage";
 import HomeworkTab from "./tutor/tabs/HomeworkTab";
 import StudentsTab from "./tutor/tabs/StudentsTab";
-import ScheduleTab from "./tutor/tabs/ScheduleTab";
-import SyllabusTab from "./tutor/tabs/SyllabusTab";
-import ResourcesTab from "./tutor/tabs/ResourcesTab";
+import PlanTab from "./tutor/tabs/PlanTab";
+import MaterialsTab from "./tutor/tabs/MaterialsTab";
+import PastPapersTab from "./tutor/tabs/PastPapersTab";
+import ResultsTab from "./tutor/tabs/ResultsTab";
+import SettingsTab from "./tutor/tabs/SettingsTab";
+import TestsTab from "./tutor/tabs/TestsTab";
 import AssignmentCreatePage from "./tutor/AssignmentCreatePage";
 import AssignmentDetailPage from "./tutor/AssignmentDetailPage";
 import SubmissionReviewPage from "./tutor/SubmissionReviewPage";
 import StudentDetailPage from "./tutor/StudentDetailPage";
-import GroupAnalyticsPage from "./tutor/GroupAnalyticsPage";
 import MockEntryPage from "./tutor/MockEntryPage";
 import ClassReadinessPage from "./tutor/ClassReadinessPage";
 import ReportsPage from "./tutor/ReportsPage";
@@ -98,7 +101,7 @@ const STUDENT_NAV: NavItem[] = [
 // menu before it is gone from the menu but not from the app: every route still
 // answers, and each old destination is reached from the page it belongs to
 // (Review from Today, Mocks / Past papers / Booklets from Library, Readiness and
-// the class report from links on a group's Analytics tab, Homework from a group,
+// the class report from links on a group's Results tab, Homework from a group,
 // Classes from the Groups "All" link).
 // Old URLs still land (setup pages redirect into Subject setup, and Settings
 // forwards its moved section hashes there), so no bookmark 404s (edge case 20).
@@ -198,13 +201,24 @@ export default function App() {
           <Route path="/tutor/students" element={<TutorStudentsPage />} />
           {/* Everything belonging to a class renders inside its tabbed layout. */}
           <Route path="/tutor/groups/:groupId" element={<GroupLayout />}>
-            <Route index element={<Navigate to="homework" replace />} />
+            <Route index element={<Navigate to="plan" replace />} />
+            <Route path="plan" element={<PlanTab />} />
             <Route path="homework" element={<HomeworkTab />} />
+            <Route path="tests" element={<TestsTab />} />
+            <Route path="materials" element={<MaterialsTab />} />
+            <Route path="past-papers" element={<PastPapersTab />} />
             <Route path="students" element={<StudentsTab />} />
-            <Route path="syllabus" element={<SyllabusTab />} />
-            <Route path="schedule" element={<ScheduleTab />} />
-            <Route path="resources" element={<ResourcesTab />} />
-            <Route path="analytics" element={<GroupAnalyticsPage />} />
+            <Route path="results" element={<ResultsTab />} />
+            <Route path="settings" element={<SettingsTab />} />
+            {/* The tabs before T-090. Reminders, bookmarks and messages already
+                sent still name them. */}
+            <Route path="schedule" element={<RedirectKeepQuery to="../plan" />} />
+            <Route
+              path="syllabus"
+              element={<RedirectKeepQuery to="../settings" hash="#taught-before" />}
+            />
+            <Route path="resources" element={<RedirectKeepQuery to="../materials" />} />
+            <Route path="analytics" element={<RedirectKeepQuery to="../results" />} />
             <Route path="new-homework" element={<AssignmentCreatePage />} />
             <Route path="mock" element={<MockEntryPage />} />
           </Route>

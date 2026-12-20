@@ -6,7 +6,9 @@ import { useGroupContext } from "../GroupLayout";
 import { EmptyState, SectionCard } from "../../components/ui";
 import { buttonClasses } from "../../components/controls";
 import { ErrorState, SectionSkeleton } from "../../components/page";
+import { useMyTimezone } from "../../auth/AuthContext";
 import { assignmentStatus } from "../../lib/assignmentStatus";
+import { formatDate } from "../../lib/dates";
 
 function StatusBadge({ status, submissionCount }: { status: string; submissionCount: number }) {
   if (status === "published")
@@ -25,6 +27,7 @@ function StatusBadge({ status, submissionCount }: { status: string; submissionCo
 
 export default function HomeworkTab() {
   const { groupId } = useGroupContext();
+  const myZone = useMyTimezone();
   const assignments = useQuery({
     queryKey: ["assignments", groupId],
     queryFn: () => listGroupAssignments(groupId),
@@ -82,7 +85,9 @@ export default function HomeworkTab() {
               <span className="min-w-0">
                 <span className="block truncate font-medium text-ink-900">{a.title}</span>
                 <span className="text-sm text-ink-500">
-                  {a.total_marks} {a.total_marks === 1 ? "mark" : "marks"}
+                  {a.due_at ? `Due ${formatDate(a.due_at, myZone)}` : "No due date"}
+                  {a.total_marks > 0 &&
+                    ` · ${a.total_marks} ${a.total_marks === 1 ? "mark" : "marks"}`}
                 </span>
               </span>
               <span className="flex shrink-0 items-center gap-2">

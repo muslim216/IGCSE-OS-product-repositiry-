@@ -26,15 +26,24 @@ export default function NeedsYou({
   const shownRemarks = remarks.slice(0, SHOWN);
   const shownRest = rest.slice(0, SHOWN - shownRemarks.length);
   return (
-    <section aria-labelledby="needs-you-heading">
-      <h2 id="needs-you-heading" className="avora-label mb-3">
+    <section
+      aria-labelledby="needs-you-heading"
+      className="overflow-hidden rounded-xl border border-line bg-surface"
+    >
+      <h2
+        id="needs-you-heading"
+        className="flex items-center gap-2 px-4 py-3 text-sm font-semibold text-ink-900"
+      >
         Needs you
+        <span className="rounded-full bg-brand-50 px-2 text-xs font-semibold leading-5 text-brand-700">
+          {remarks.length + rest.length}
+        </span>
       </h2>
       <ul className="text-sm">
         {shownRemarks.map((r) => (
           <li
             key={`remark-${r.submission_id}`}
-            className="flex flex-wrap items-center justify-between gap-2 border-t border-line py-2.5"
+            className="flex flex-wrap items-center justify-between gap-2 border-t border-line px-4 py-3"
           >
             <Link
               to={`/tutor/submissions/${r.submission_id}`}
@@ -54,7 +63,7 @@ export default function NeedsYou({
         {shownRest.map((item, i) => (
           <li
             key={i}
-            className="flex flex-wrap items-center justify-between gap-2 border-t border-line py-2.5"
+            className="flex flex-wrap items-center justify-between gap-2 border-t border-line px-4 py-3"
           >
             <Link
               to={attentionHref(item)}
@@ -76,9 +85,9 @@ export default function NeedsYou({
       </ul>
       <Link
         to="/tutor/review"
-        className="mt-3 inline-block text-sm font-medium text-brand-600 hover:text-brand-700"
+        className="block border-t border-line px-4 py-3 text-sm font-medium text-brand-600 hover:bg-surface-muted"
       >
-        Open the review queue →
+        See everything waiting →
       </Link>
     </section>
   );

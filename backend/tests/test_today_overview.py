@@ -164,6 +164,46 @@ async def test_lessons_planned_and_taught_from_slots_and_recorded_lessons(
     assert (week.lessons_planned, week.lessons_taught) == (4, 2)
 
 
+async def test_the_week_lists_each_lesson_once_wherever_it_came_from(client, tutor, group, subject):
+    ch = await make_chapters(subject)
+    _plan, slots = await make_plan(
+        group,
+        tutor,
+        [
+            (ch["c1"], MON, time(9, 0)),  # recorded, an hour late
+            (ch["c1"], THU, time(9, 0)),  # cancelled: not a lesson
+            (ch["c2"], FRI, None),  # no time anywhere: unknown, not midnight
+        ],
+    )
+    mon_lesson = await _lesson(group["id"], MON, start=time(10, 0))
+    await _lesson(group["id"], TUE, start=time(17, 0))  # outside the plan
+    # A planned class ignores its timetable: the plan is what it follows.
+    await add_timetable(group, WED.weekday(), time(8, 0))
+    async with async_session() as s:
+        await s.execute(
+            update(PlanSlot).where(PlanSlot.id == slots[0]).values(lesson_id=mon_lesson)
+        )
+        await s.execute(update(PlanSlot).where(PlanSlot.id == slots[1]).values(cancelled_at=NOW))
+        await s.commit()
+
+    rows = (await _overview(tutor)).week_lessons
+    assert [(r.lesson_date, r.start_time, r.slot_id, r.recorded) for r in rows] == [
+        (MON, time(10, 0), slots[0], True),
+        (TUE, time(17, 0), None, True),
+        (FRI, None, slots[2], False),
+    ]
+    assert rows[1].chapter_title is None
+
+
+async def test_the_week_of_a_class_without_a_plan_is_its_timetable(client, tutor, group):
+    await add_timetable(group, MON.weekday(), time(9, 0))
+    await add_timetable(group, FRI.weekday(), time(9, 0))
+    await _lesson(group["id"], MON, start=time(9, 0))
+    rows = (await _overview(tutor)).week_lessons
+    # Monday's lesson was recorded, so it is one row and not two.
+    assert [(r.lesson_date, r.recorded) for r in rows] == [(MON, True), (FRI, False)]
+
+
 async def test_another_tutors_class_is_excluded_from_every_aggregate(
     client, tutor, group, student, subject
 ):
@@ -184,6 +224,7 @@ async def test_another_tutors_class_is_excluded_from_every_aggregate(
     ov = await _overview(tutor)
     assert [c.group_id for c in ov.classes] == [group["id"]]
     assert ov.agenda == []
+    assert ov.week_lessons == []
     assert (ov.week.lessons_planned, ov.week.lessons_taught) == (0, 0)
     assert ov.week.attendance_not_taken == 0
 

@@ -53,7 +53,7 @@ export default function RecordLessonForm({
 }: {
   groupId: number;
   subjectId: number;
-  /** When the form is opened on demand (the Schedule tab): called after a save
+  /** When the form is opened on demand (the Plan tab): called after a save
    *  (`true`) and on Cancel (`false`), so the host can close it and say which. */
   onClose?: (saved: boolean) => void;
   /** After a save the `?slot=`/`?date=` link is spent. A host with a router

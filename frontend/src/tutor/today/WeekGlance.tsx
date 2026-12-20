@@ -57,7 +57,7 @@ export default function WeekGlance({ week }: { week: Week }) {
   return (
     <section aria-labelledby="week-heading">
       <h2 id="week-heading" className="avora-label mb-3">
-        This week
+        This week in numbers
       </h2>
       <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Figure

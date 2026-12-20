@@ -218,7 +218,7 @@ export default function TaughtBeforeEditor({
 }) {
   const queryClient = useQueryClient();
   const helpId = useId();
-  // Same key as the Syllabus tab's own read: one request between them.
+  // Same key as the Results tab's own read: one request between them.
   const topics = useQuery({
     queryKey: ["topics", subjectId],
     queryFn: () => listTopics(subjectId),

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
@@ -60,6 +60,7 @@ const EMPTY_OVERVIEW: TodayOverview = {
     readiness_compared_count: 0,
     readiness_drop_threshold: 5,
   },
+  week_lessons: [],
   agenda: [],
   classes: [],
   remarks: [],
@@ -578,7 +579,7 @@ test("today's agenda: a lesson about to start shows its plan, Review and Cancel"
   expect(screen.getByText("Plan: Chapter 2 · Bonding — Ionic bonding")).toBeInTheDocument();
   expect(screen.getByRole("link", { name: "Review the Physics A lesson" })).toHaveAttribute(
     "href",
-    "/tutor/groups/5/schedule?slot=7&date=2026-10-07",
+    "/tutor/groups/5/plan?slot=7&date=2026-10-07",
   );
   expect(screen.queryByRole("link", { name: /Record/ })).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Cancel the Physics A lesson" }));
@@ -605,7 +606,7 @@ test("a lesson that has ended and was not recorded offers Record, dated today", 
     name: "Record the Physics A lesson, dated today",
   });
   // Today's date AND that slot — not the plan's next (future) slot.
-  expect(record).toHaveAttribute("href", "/tutor/groups/5/schedule?slot=7&date=2026-10-07");
+  expect(record).toHaveAttribute("href", "/tutor/groups/5/plan?slot=7&date=2026-10-07");
   expect(screen.queryByRole("button", { name: /Cancel/ })).not.toBeInTheDocument();
   expect(screen.queryByRole("link", { name: /Review the/ })).not.toBeInTheDocument();
 });
@@ -632,7 +633,7 @@ test("a recorded lesson says Recorded and offers attendance", async () => {
   expect(await screen.findByText("Recorded")).toBeInTheDocument();
   expect(
     screen.getByRole("link", { name: "Take attendance for the Physics A lesson" }),
-  ).toHaveAttribute("href", "/tutor/groups/5/schedule");
+  ).toHaveAttribute("href", "/tutor/groups/5/plan");
   expect(screen.queryByRole("link", { name: /Record the/ })).not.toBeInTheDocument();
 });
 
@@ -712,7 +713,7 @@ test("a class card carries plan position, readiness, attendance, homework and th
   expect(screen.getByText(/Sara, Omar below 50% on 1\.3 Ionic bonding/)).toBeInTheDocument();
   expect(screen.getByRole("link", { name: "Open topic →" })).toHaveAttribute(
     "href",
-    "/tutor/groups/5/analytics",
+    "/tutor/groups/5/results",
   );
   // Never a bare "needs a look".
   expect(screen.queryByText(/needs a look/i)).not.toBeInTheDocument();
@@ -880,7 +881,7 @@ test("the behind-plan line links to the class schedule whichever item the card s
   renderDashboard();
   expect(await screen.findByRole("link", { name: "2 lessons behind →" })).toHaveAttribute(
     "href",
-    "/tutor/groups/5/schedule",
+    "/tutor/groups/5/plan",
   );
 });
 
@@ -942,4 +943,65 @@ test("with the agenda unavailable the line claims no lesson count (T-083)", asyn
   renderDashboard();
   expect(await screen.findByText(/your classes|classes are running well/i)).toBeInTheDocument();
   expect(screen.queryByText("One lesson today")).not.toBeInTheDocument();
+});
+
+/* T-090: what needs you first, then today, then the week by class. */
+
+test("the week grid puts each lesson under its day and asks about one nobody recorded", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-10-07T12:00:00Z"));
+  try {
+    const lesson = (over: object) => ({
+      group_id: 5,
+      lesson_date: "2026-10-05",
+      start_time: "16:00:00",
+      chapter_title: "Bonding",
+      slot_id: 1,
+      recorded: true,
+      ...over,
+    });
+    stubFetch(
+      ONE_CLASS,
+      null,
+      [],
+      overviewWith({
+        week: { ...EMPTY_OVERVIEW.week, week_start: "2026-10-05", week_end: "2026-10-11" },
+        week_lessons: [
+          lesson({}),
+          lesson({ lesson_date: "2026-10-06", slot_id: 2, recorded: false }),
+          lesson({ lesson_date: "2026-10-09", slot_id: 3, recorded: false, start_time: null }),
+        ],
+      }),
+    );
+    renderDashboard();
+    const table = await screen.findByRole("table");
+    const cells = within(table).getAllByRole("cell").slice(-7);
+    expect(cells[0]).toHaveTextContent("16:00Bondingrecorded");
+    // Yesterday's, not recorded: the one thing on the grid to act on.
+    expect(within(table).getAllByRole("link", { name: "How did it go?" })).toHaveLength(1);
+    expect(within(cells[1]).getByRole("link", { name: "How did it go?" })).toHaveAttribute(
+      "href",
+      "/tutor/groups/5/plan?slot=2&date=2026-10-06",
+    );
+    // A lesson with no known time says none, and never midnight.
+    expect(cells[4].textContent).toBe("Bonding");
+    expect(within(table).getByRole("columnheader", { name: /^Today/ })).toHaveTextContent("7");
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("what needs the tutor comes before today's lessons and the classes", async () => {
+  stubFetch(ONE_CLASS);
+  renderDashboard();
+  const order = ["Needs you", "Today", "The week", "Classes", "This week in numbers"];
+  const headings = await waitFor(() => {
+    const found = screen
+      .getAllByRole("heading", { level: 2 })
+      .map((h) => h.textContent?.replace(/\d+$/, ""))
+      .filter((t) => order.includes(t ?? ""));
+    expect(found).toHaveLength(order.length);
+    return found;
+  });
+  expect(headings).toEqual(order);
 });

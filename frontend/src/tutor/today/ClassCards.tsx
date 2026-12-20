@@ -47,13 +47,13 @@ function lastLessonLine(card: ClassCard): string {
 export function attentionLink(groupId: number, a: ClassAttention): { to: string; label: string } {
   switch (a.kind) {
     case "weak_topic":
-      return { to: `/tutor/groups/${groupId}/analytics`, label: "Open topic →" };
+      return { to: `/tutor/groups/${groupId}/results`, label: "Open topic →" };
     case "readiness_drop":
       return a.student_ids.length === 1
         ? { to: `/tutor/students/${a.student_ids[0]}`, label: "Open student →" }
         : { to: `/tutor/groups/${groupId}/students`, label: "See students →" };
     case "behind_plan":
-      return { to: `/tutor/groups/${groupId}/schedule`, label: "Review the plan →" };
+      return { to: `/tutor/groups/${groupId}/plan`, label: "Review the plan →" };
     default:
       return { to: "/tutor/review", label: "Review marking →" };
   }
@@ -92,7 +92,7 @@ function Card({ row, card }: { row: ClassStripRow; card: ClassCard | undefined }
               // The re-plan lives on the class's schedule tab, whichever
               // attention item the card is showing.
               <Link
-                to={`/tutor/groups/${row.group_id}/schedule`}
+                to={`/tutor/groups/${row.group_id}/plan`}
                 className="relative z-10 font-medium text-brand-600 hover:text-brand-700"
               >
                 {planLine(card)} →

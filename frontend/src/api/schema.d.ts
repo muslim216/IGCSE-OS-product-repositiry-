@@ -7963,6 +7963,11 @@ export interface components {
         /** TodayOverview */
         TodayOverview: {
             week: components["schemas"]["WeekGlance"];
+            /**
+             * Week Lessons
+             * @default []
+             */
+            week_lessons: components["schemas"]["WeekLesson"][];
             /** Agenda */
             agenda: components["schemas"]["AgendaItem"][];
             /** Classes */
@@ -8487,6 +8492,31 @@ export interface components {
             readiness_compared_count: number;
             /** Readiness Drop Threshold */
             readiness_drop_threshold: number;
+        };
+        /**
+         * WeekLesson
+         * @description One lesson of the tutor's week, for the week grid: from the accepted plan,
+         *     a recorded lesson, or the timetable of a class that has no plan.
+         */
+        WeekLesson: {
+            /** Group Id */
+            group_id: number;
+            /**
+             * Lesson Date
+             * Format: date
+             */
+            lesson_date: string;
+            /** Start Time */
+            start_time?: string | null;
+            /** Chapter Title */
+            chapter_title?: string | null;
+            /** Slot Id */
+            slot_id?: number | null;
+            /**
+             * Recorded
+             * @default false
+             */
+            recorded: boolean;
         };
         /**
          * WeeklySendAudience
