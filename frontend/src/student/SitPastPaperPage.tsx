@@ -12,22 +12,9 @@ import { ErrorState, NotFoundState, PageHeader, PageSkeleton } from "../componen
 import { SectionCard } from "../components/ui";
 import { friendlyError } from "../lib/errors";
 import { useMarkingRefetchInterval } from "../lib/markingPoll";
+import { formatCalendarDate } from "../lib/dates";
 
 const BACK = { to: "/student/past-papers", label: "Past papers" };
-
-/** "14 Sep 2026" for a `YYYY-MM-DD` the student typed. Formatted in UTC
-    because it is a calendar date, not an instant — read in a zone west of
-    Greenwich, midnight UTC would otherwise show as the day before. */
-function formatAttemptDate(day: string): string {
-  const at = new Date(`${day}T00:00:00Z`);
-  if (Number.isNaN(at.getTime())) return day;
-  return at.toLocaleDateString(undefined, {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    timeZone: "UTC",
-  });
-}
 
 export default function SitPastPaperPage() {
   const { pastPaperId } = useParams();
@@ -144,7 +131,7 @@ export default function SitPastPaperPage() {
               platform did not observe the date, the conditions or the time
               taken — so it is labelled as theirs (PROD-8, UX-20). */}
           <p className="mt-2 text-sm text-ink-500">
-            As you logged it: {a.attempted_at ? `sat ${formatAttemptDate(a.attempted_at)}, ` : ""}
+            As you logged it: {a.attempted_at ? `sat ${formatCalendarDate(a.attempted_at)}, ` : ""}
             {a.timed ? "under timed conditions" : "untimed"}
             {a.time_taken_minutes ? `, took ${a.time_taken_minutes} minutes` : ""}.
           </p>

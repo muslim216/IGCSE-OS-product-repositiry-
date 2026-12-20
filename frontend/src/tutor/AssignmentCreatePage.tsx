@@ -12,6 +12,7 @@ import {
 } from "../api/homework";
 import { listChapters } from "../api/syllabus";
 import { friendlyError } from "../lib/errors";
+import { suggestTitle } from "../lib/homeworkTitle";
 import {
   Button,
   Field,
@@ -26,8 +27,8 @@ import { Reveal } from "../components/ui";
 const ACCEPT = "application/pdf,image/*,.heic,.heif";
 
 /**
- * Setting homework is one action: drop the paper in. The title falls back to
- * the file name, extraction publishes automatically, and everything else is
+ * Setting homework is one action: drop the paper in. The title is suggested from
+ * the file's name, extraction publishes automatically, and everything else is
  * optional detail behind a disclosure.
  */
 export default function AssignmentCreatePage() {
@@ -59,6 +60,8 @@ export default function AssignmentCreatePage() {
   const [reuseId, setReuseId] = useState<number | "">("");
   const [showDetails, setShowDetails] = useState(false);
   const [markScheme, setMarkScheme] = useState<File | null>(null);
+  // The title this page put in the box itself, so a later paper may replace it.
+  const [suggested, setSuggested] = useState("");
   const [form, setForm] = useState({ title: "", instructions: "", due_at: "", question_range: "" });
   // The classified's chapter and its marking notes (AV-20, AV-21). They describe
   // the paper, not this piece of homework, so on the reuse path they are the
@@ -98,7 +101,7 @@ export default function AssignmentCreatePage() {
           group_id: gid,
           file,
           mark_scheme: markScheme,
-          title: form.title || undefined,
+          title: form.title.trim(),
           instructions,
           due_at,
           question_range,
@@ -122,7 +125,7 @@ export default function AssignmentCreatePage() {
         return createAssignment({
           group_id: gid,
           classified_id: reuseId as number,
-          title: form.title || reused?.title || "Homework",
+          title: form.title.trim() || reused?.title || "Homework",
           instructions,
           due_at,
           question_range,
@@ -131,7 +134,7 @@ export default function AssignmentCreatePage() {
       // No paper at all: an empty assignment the tutor fills in by hand.
       return createAssignment({
         group_id: gid,
-        title: form.title || "Homework",
+        title: form.title.trim() || "Homework",
         instructions,
         due_at,
         question_range: null,
@@ -149,6 +152,13 @@ export default function AssignmentCreatePage() {
   });
 
   function pick(next: File | null) {
+    // A new paper brings its own suggestion, unless the tutor has typed a title.
+    const typed = form.title !== "" && form.title !== suggested;
+    if (!typed) {
+      const title = next ? suggestTitle(next.name) : "";
+      setSuggested(title);
+      setForm((f) => ({ ...f, title }));
+    }
     setFile(next);
     if (next) setReuseId("");
     // The mark-scheme input only renders while a paper is chosen, so a leftover
@@ -177,7 +187,12 @@ export default function AssignmentCreatePage() {
     create.mutate();
   }
 
-  const canSubmit = file !== null || reuseId !== "" || form.title.trim() !== "";
+  const canSubmit = reuseId !== "" || form.title.trim() !== "";
+
+  let titleHint: string | undefined;
+  if (reuseId !== "") titleHint = "Leave it empty to use that paper's title.";
+  else if (file && form.title.trim() === "")
+    titleHint = "Students see this title, so give the paper a name.";
 
   return (
     <div className="max-w-2xl">
@@ -258,6 +273,18 @@ export default function AssignmentCreatePage() {
           </Field>
         )}
 
+        {/* Always in view: students see this title, and it used to be the file's
+            raw name unless the tutor opened the details to change it. */}
+        <Field label="Title" hint={titleHint} optional={reuseId !== ""}>
+          <Input
+            placeholder="e.g. Atomic structure homework"
+            maxLength={255}
+            value={form.title}
+            onChange={(e) => setForm({ ...form, title: e.target.value })}
+            required={reuseId === ""}
+          />
+        </Field>
+
         <div className="rounded-xl border border-line bg-surface">
           <button
             type="button"
@@ -310,28 +337,6 @@ export default function AssignmentCreatePage() {
                     />
                   </Field>
                 )}
-                {/* Optional only when there is something to name the homework
-                  after — the file, or the reused paper's own title. With
-                  neither, the title is all an empty assignment has, and
-                  `canSubmit` already requires it. */}
-                <Field
-                  label="Title"
-                  optional={file !== null || reuseId !== ""}
-                  hint={
-                    file
-                      ? "Leave it empty to use the file name."
-                      : reuseId !== ""
-                        ? "Leave it empty to use that paper's title."
-                        : undefined
-                  }
-                >
-                  <Input
-                    placeholder="e.g. HW3 — Atomic structure"
-                    value={form.title}
-                    onChange={(e) => setForm({ ...form, title: e.target.value })}
-                    required={file === null && reuseId === ""}
-                  />
-                </Field>
                 {file && (
                   <Field
                     label="Mark scheme"
@@ -379,8 +384,7 @@ export default function AssignmentCreatePage() {
 
         {!file && reuseId === "" && (
           <p className="text-sm text-ink-500">
-            No paper? Give it a title under “Optional details” and an empty assignment is created
-            for you to type the questions into.
+            No paper? Give it a title and type the questions in yourself.
           </p>
         )}
         {error && (

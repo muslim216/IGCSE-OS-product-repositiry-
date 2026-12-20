@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, expect, test, vi } from "vitest";
 import HomeworkPage from "../tutor/HomeworkPage";
 import StudentsPage from "../tutor/StudentsPage";
-import { formatDayMonth } from "../lib/timezones";
+import { formatDate } from "../lib/dates";
 
 /* The cross-class Homework and Students lists (9.3c). What has to hold: a failed
    load never reads as "none yet", absent data is worded rather than shown as 0,
@@ -162,8 +162,8 @@ test("a long unbroken class name wraps instead of overflowing", async () => {
 test("the due date is read in the organization's zone, near midnight", async () => {
   // 23:30 UTC on the 12th is already the 13th in Dubai (UTC+4).
   const due = "2026-10-12T23:30:00Z";
-  const inDubai = formatDayMonth(new Date(due), "Asia/Dubai");
-  const inUtc = formatDayMonth(new Date(due), "UTC");
+  const inDubai = formatDate(due, "Asia/Dubai");
+  const inUtc = formatDate(due, "UTC");
   expect(inDubai).not.toEqual(inUtc);
   serve("/api/v1/assignments", list([homework({ due_at: due })]), {
     "/api/v1/me/organization": { id: 1, name: "Org", timezone: "Asia/Dubai" },

@@ -9,6 +9,7 @@ import { ABSENT, sourceLabel } from "../../lib/labels";
 import { EmptyState, SectionCard } from "../../components/ui";
 import { Button } from "../../components/controls";
 import { SectionSkeleton } from "../../components/page";
+import { formatDate } from "../../lib/dates";
 
 export default function ProgressTab({
   studentId: sid,
@@ -150,9 +151,7 @@ function EvidenceBody({ evidence }: Readonly<{ evidence: UseQueryResult<TopicEvi
             </span>
             <span className="flex shrink-0 items-center gap-3 tabular-nums">
               <span className="text-ink-900">{Math.round(e.score_pct)}%</span>
-              <span className="text-xs text-ink-500">
-                {new Date(e.occurred_at).toLocaleDateString()}
-              </span>
+              <span className="text-xs text-ink-500">{formatDate(e.occurred_at)}</span>
             </span>
           </li>
         ))}

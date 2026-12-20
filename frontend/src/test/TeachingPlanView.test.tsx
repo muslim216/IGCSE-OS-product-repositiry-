@@ -189,8 +189,8 @@ test("slots are grouped by week, hand-edited ones are marked, reasons are on dem
   renderView();
   expect(await screen.findByText("Proposed changes")).toBeInTheDocument();
   expect(screen.getByText("Live plan")).toBeInTheDocument();
-  expect(screen.getByText("Week of 4 Jan 2027")).toBeInTheDocument();
-  expect(screen.getByText("Week of 11 Jan 2027")).toBeInTheDocument();
+  expect(screen.getByText("Week of 4 Jan")).toBeInTheDocument();
+  expect(screen.getByText("Week of 11 Jan")).toBeInTheDocument();
   expect(screen.getAllByText("hand-edited")).toHaveLength(1);
   expect(screen.getByText("Why each chapter got its share")).toBeInTheDocument();
 });
@@ -200,7 +200,7 @@ test("editing a lesson PATCHes the new date and chapter", async () => {
     accepted: plan({ id: 2, slots: [slot(10, "2027-01-04")] }),
   });
   renderView();
-  fireEvent.click(await screen.findByRole("button", { name: "Edit, 4 Jan 2027, C1 Atoms" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Edit, 4 Jan, C1 Atoms" }));
   fireEvent.change(screen.getByLabelText("Lesson date"), { target: { value: "2027-02-02" } });
   await screen.findByRole("option", { name: "C2 Bonding" });
   fireEvent.change(screen.getByLabelText("Lesson chapter"), { target: { value: "2" } });

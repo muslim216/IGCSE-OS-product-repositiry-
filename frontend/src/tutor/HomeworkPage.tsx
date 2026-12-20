@@ -7,7 +7,7 @@ import { useMyTimezone } from "../auth/AuthContext";
 import { ErrorState, PageHeader, SectionSkeleton } from "../components/page";
 import { EmptyState, SectionCard } from "../components/ui";
 import { assignmentStatus } from "../lib/assignmentStatus";
-import { formatDayMonth } from "../lib/timezones";
+import { formatDate } from "../lib/dates";
 
 const linkClass = "font-medium text-brand-600 hover:text-brand-700";
 
@@ -15,7 +15,7 @@ const linkClass = "font-medium text-brand-600 hover:text-brand-700";
  *  the tutor's own, else the organization's (the order the Overview uses). */
 function dueLabel(dueAt: string | null, timeZone: string | null): string {
   if (!dueAt) return "No due date";
-  return `Due ${formatDayMonth(new Date(dueAt), timeZone)}`;
+  return `Due ${formatDate(dueAt, timeZone)}`;
 }
 
 /** Hand-ins only mean something once students could have submitted: a draft is

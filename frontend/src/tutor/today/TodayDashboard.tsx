@@ -29,6 +29,7 @@ import NeedsYou from "./NeedsYou";
 import SetupChecklist from "./SetupChecklist";
 import TodayAgenda from "./TodayAgenda";
 import WeekGlance from "./WeekGlance";
+import { longToday } from "../../lib/dates";
 
 /**
  * The tutor's Overview: verdict → week at a glance → today's agenda → class
@@ -127,7 +128,13 @@ export default function TodayDashboard() {
     queryFn: myOrganization,
     enabled: !myZone && dashboardEnabled,
   });
-  const dayZone = myZone || (org.isSuccess ? org.data.timezone || "UTC" : null);
+  // Data first, then the error: a refetch that fails must not blank a zone
+  // already known, and a first load that fails falls back to UTC, as the server
+  // does, rather than leaving the page without its date.
+  let orgZone: string | null = null;
+  if (org.data) orgZone = org.data.timezone || "UTC";
+  else if (org.isError) orgZone = "UTC";
+  const dayZone = myZone || orgZone;
 
   const body = renderBody({
     onboarding,
@@ -342,7 +349,7 @@ function DashboardMain({
         guide it is a section heading: the guide holds the page's one h1. */}
       <EmbeddedPageContext.Provider value={flow ? "overview-verdict" : false}>
         <PageHeader
-          eyebrow={dayZone ? todayLabel(dayZone) : undefined}
+          eyebrow={dayZone ? longToday(dayZone) : undefined}
           title={line1}
           documentTitle="Overview"
           description={line2 ?? undefined}
@@ -418,20 +425,4 @@ function DashboardMain({
       {toast}
     </div>
   );
-}
-
-/** "Thursday 2 October" — the day this page is about, in the reader's locale.
- *
- * Dated in the zone the lessons below were chosen in, not the browser's: a
- * tutor whose device clock and organization disagree across midnight was shown
- * one day's date over another day's lessons. Until that zone is known the
- * eyebrow is left out rather than guessed. A zone the browser cannot load
- * falls back to UTC, which is what the server does with it too (`now_in`). */
-function todayLabel(timeZone: string): string {
-  const options: Intl.DateTimeFormatOptions = { weekday: "long", day: "numeric", month: "long" };
-  try {
-    return new Date().toLocaleDateString(undefined, { ...options, timeZone });
-  } catch {
-    return new Date().toLocaleDateString(undefined, { ...options, timeZone: "UTC" });
-  }
 }
