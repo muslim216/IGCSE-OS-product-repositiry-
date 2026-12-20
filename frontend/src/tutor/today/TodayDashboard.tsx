@@ -356,12 +356,10 @@ function DashboardMain({
           documentTitle="Today"
           description={line2 ?? undefined}
           actions={
-            <>
-              <Button variant="secondary" onClick={() => setCreateOpen(true)}>
-                <CalendarPlus aria-hidden className="h-4 w-4" />
-                Schedule a lesson
-              </Button>
-            </>
+            <Button variant="secondary" onClick={() => setCreateOpen(true)}>
+              <CalendarPlus aria-hidden className="h-4 w-4" />
+              Schedule a lesson
+            </Button>
           }
         />
       </EmbeddedPageContext.Provider>
@@ -381,10 +379,12 @@ function DashboardMain({
         </QuietRetry>
       )}
       {overview.data && <TodayAgenda items={overview.data.agenda} />}
-      {overview.data && dayZone && (
+      {/* Nothing at all from a server that does not send the week yet (the two are
+          released apart): "no lessons this week" would be a claim (PROD-2). */}
+      {overview.data?.week_lessons && dayZone && (
         <WeekGrid
           weekStart={overview.data.week.week_start}
-          lessons={overview.data.week_lessons ?? []}
+          lessons={overview.data.week_lessons}
           classes={view.classes}
           today={dayKeyIn(new Date(), dayZone)}
         />

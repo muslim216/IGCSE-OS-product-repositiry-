@@ -370,13 +370,9 @@ function SlotRow({
       )}
       <span className="min-w-0 text-sm text-ink-700">
         <span
-          className={
-            slot.cancelled
-              ? "text-ink-500 line-through"
-              : taught
-                ? "text-ink-500"
-                : "font-medium text-ink-900"
-          }
+          className={`${slot.cancelled ? "line-through" : ""} ${
+            quiet ? "text-ink-500" : "font-medium text-ink-900"
+          }`}
         >
           {slot.chapter_code} {slot.chapter_title}
         </span>

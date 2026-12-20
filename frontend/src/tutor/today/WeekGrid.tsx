@@ -5,14 +5,13 @@ import { shortDay } from "../../lib/dates";
 import { groupColour } from "../../lib/groupColour";
 import { addDays } from "../plan/planWeeks";
 
+const lessonKey = (l: WeekLesson) =>
+  [l.group_id, l.slot_id, l.lesson_id, l.start_time].map((v) => v ?? "x").join("-");
+
 /** One lesson in its day: when, what it covers, and whether it is recorded. One
  *  that is over and is not asks how it went, which is what keeps the plan true. */
 function Lesson({ lesson, today }: Readonly<{ lesson: WeekLesson; today: string }>) {
-  // Without a slot there is nothing to record it against by link, so the class's
-  // plan opens on the form for that day instead.
-  const record = `/tutor/groups/${lesson.group_id}/plan?${
-    lesson.slot_id == null ? "" : `slot=${lesson.slot_id}&`
-  }date=${lesson.lesson_date}`;
+  const record = `/tutor/groups/${lesson.group_id}/plan?slot=${lesson.slot_id}&date=${lesson.lesson_date}`;
   return (
     <div className="text-sm leading-snug">
       {lesson.start_time && (
@@ -32,7 +31,9 @@ function Lesson({ lesson, today }: Readonly<{ lesson: WeekLesson; today: string 
           <span className="sr-only">recorded</span>
         </span>
       )}
-      {!lesson.recorded && lesson.lesson_date < today && (
+      {/* Only for a lesson the plan is counting on. A class that only has a
+          timetable may have met on another day, and has no plan to fall behind. */}
+      {!lesson.recorded && lesson.slot_id != null && lesson.lesson_date < today && (
         <Link to={record} className="mt-0.5 block font-medium text-brand-600 hover:text-brand-700">
           How did it go?
         </Link>
@@ -66,7 +67,7 @@ function WeekList({
             </span>
             <div className="min-w-0 flex-1 space-y-3">
               {here.map((l) => (
-                <div key={`${l.group_id}-${l.slot_id ?? "x"}-${l.start_time ?? "x"}`}>
+                <div key={lessonKey(l)}>
                   <span className="flex items-center gap-2 text-xs text-ink-500">
                     <span
                       aria-hidden
@@ -111,17 +112,14 @@ export default function WeekGrid({
       ) : (
         <>
           <WeekList days={days} lessons={lessons} classes={classes} today={today} />
-          {/* Focusable, so the scroll on a narrow screen is reachable by keyboard. */}
-          <div
-            role="region"
-            aria-label="The week, day by day"
-            tabIndex={0}
-            className="overflow-x-auto rounded-xl border border-line bg-surface max-md:hidden"
-          >
+          {/* Each row holds links, so a keyboard scrolls it by moving through them. */}
+          <div className="overflow-x-auto rounded-xl border border-line bg-surface max-md:hidden">
             <table className="w-full min-w-[56rem] table-fixed border-collapse text-left">
               <thead>
                 <tr>
-                  <td className="w-44" />
+                  <th scope="col" className="w-44">
+                    <span className="sr-only">Class</span>
+                  </th>
                   {days.map((day) => (
                     <th
                       key={day}
@@ -169,11 +167,7 @@ export default function WeekGrid({
                         {lessons
                           .filter((l) => l.group_id === c.group_id && l.lesson_date === day)
                           .map((l) => (
-                            <Lesson
-                              key={`${l.slot_id ?? "x"}-${l.start_time ?? "x"}`}
-                              lesson={l}
-                              today={today}
-                            />
+                            <Lesson key={lessonKey(l)} lesson={l} today={today} />
                           ))}
                       </td>
                     ))}

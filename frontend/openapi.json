@@ -24508,6 +24508,17 @@
             ],
             "title": "Slot Id"
           },
+          "lesson_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lesson Id"
+          },
           "recorded": {
             "type": "boolean",
             "title": "Recorded",
