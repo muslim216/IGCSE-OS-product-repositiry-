@@ -336,22 +336,22 @@ test("the last item finalizes to a terminal state, not a blank page", async () =
   stubSubmission([mark({ question_id: 1, final_marks: 8 })], [1]);
   renderPage("/tutor/submissions/1?queue=review");
   // Last in the queue: the button says so rather than promising a next item.
-  fireEvent.click(await screen.findByRole("button", { name: "Finalize & finish" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Return and finish" }));
   // The end of the queue lands on the queue itself, never on an empty page.
   expect(await screen.findByText("Review queue page")).toBeInTheDocument();
 });
 
-test("a mid-queue item offers Finalize & next and advances to it", async () => {
+test("a mid-queue item offers Return and next and advances to it", async () => {
   stubSubmission([mark({ question_id: 1, final_marks: 8 })], [1, 2]);
   renderPage("/tutor/submissions/1?queue=review");
-  fireEvent.click(await screen.findByRole("button", { name: "Finalize & next" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Return and next" }));
   expect(await screen.findByText("Reviewing 2 of 2")).toBeInTheDocument();
 });
 
 test("an already-finalized item still lets the tutor move on", async () => {
   stubSubmission([mark({ question_id: 1, final_marks: 8 })], [1, 2], "finalized");
   renderPage("/tutor/submissions/1?queue=review");
-  fireEvent.click(await screen.findByRole("button", { name: "Next →" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Next" }));
   expect(await screen.findByText("Reviewing 2 of 2")).toBeInTheDocument();
 });
 
@@ -389,9 +389,7 @@ test("a mark the tutor's rule took off the mark scheme says so, and still counts
   // have to be asserted or a conflict quietly entering the review queue passes
   // this test (cubic).
   expect(screen.getByText("Counted")).toBeTruthy();
-  expect(
-    screen.getByText(/Every mark was made confidently — nothing needs your decision/),
-  ).toBeTruthy();
+  expect(screen.getByText(/Nothing here is waiting for you/)).toBeTruthy();
 });
 
 test("an ordinary mark says nothing about the mark scheme", async () => {
@@ -801,4 +799,60 @@ test("an AI mark still waiting for the tutor's sign-off is not shown as counted"
 
   await screen.findByText("Needs your review");
   expect(screen.queryByText("Counted")).toBeNull();
+});
+
+/* Marking by tapping (T-090). */
+
+test("a question worth up to ten is marked with one tap, and the total follows", async () => {
+  stubSubmission([mark({ question_id: 1, max_marks: 3, ai_marks: 2, final_marks: 2 })]);
+  renderPage();
+  expect(await screen.findByText("2/3")).toBeInTheDocument();
+  expect(screen.getByText(/the AI gave 2/)).toBeInTheDocument();
+  const two = screen.getByRole("button", { name: "Question 1: 2 of 3" });
+  expect(two).toHaveAttribute("aria-pressed", "true");
+
+  fireEvent.click(screen.getByRole("button", { name: "Question 1: 0 of 3" }));
+  expect(screen.getByText("0/3")).toBeInTheDocument();
+  expect(two).toHaveAttribute("aria-pressed", "false");
+  // Nothing past the question's worth can be given.
+  expect(screen.queryByRole("button", { name: "Question 1: 4 of 3" })).not.toBeInTheDocument();
+});
+
+test("a question nobody has marked shows no mark chosen", async () => {
+  stubSubmission([mark({ question_id: 1, max_marks: 2 })]);
+  renderPage();
+  const buttons = await screen.findAllByRole("button", { name: /^Question 1: / });
+  expect(buttons).toHaveLength(3);
+  for (const b of buttons) expect(b).toHaveAttribute("aria-pressed", "false");
+});
+
+test("a longer question keeps the number box, and the AI's mark is one press away", async () => {
+  stubSubmission([mark({ question_id: 1, max_marks: 25, ai_marks: 18, final_marks: 4 })]);
+  renderPage();
+  const box = await screen.findByRole("spinbutton", { name: "Marks" });
+  expect(box).toHaveValue(4);
+  fireEvent.click(screen.getByRole("button", { name: "Use the AI's mark (18/25)" }));
+  expect(box).toHaveValue(18);
+});
+
+test("returned work cannot be re-marked by a stray tap", async () => {
+  stubSubmission([mark({ question_id: 1, max_marks: 2, final_marks: 1 })], [], "finalized");
+  renderPage();
+  const other = await screen.findByRole("button", { name: "Question 1: 2 of 2" });
+  expect(other).toBeDisabled();
+  expect(screen.queryByRole("button", { name: "Return marks" })).not.toBeInTheDocument();
+});
+
+test("closing the tab asks first only when a mark has not been saved", async () => {
+  stubSubmission([mark({ question_id: 1, max_marks: 2, final_marks: 1 })]);
+  renderPage();
+  const pick = await screen.findByRole("button", { name: "Question 1: 2 of 2" });
+  const closing = () => {
+    const event = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(event);
+    return event.defaultPrevented;
+  };
+  expect(closing()).toBe(false);
+  fireEvent.click(pick);
+  expect(closing()).toBe(true);
 });
