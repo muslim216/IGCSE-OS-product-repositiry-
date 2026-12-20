@@ -1,0 +1,280 @@
+import { useRef, useState, type FormEvent } from "react";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import {
+  WEEKDAYS,
+  createGroup,
+  createLesson,
+  createSubject,
+  listSubjects,
+  type NewSubject,
+} from "../../api/groups";
+import { uploadSyllabus } from "../../api/syllabusUpload";
+import { Button, Field, FileInput, Input, Select } from "../../components/controls";
+import { PageHeader } from "../../components/page";
+import { friendlyError } from "../../lib/errors";
+import { KNOWN_SUBJECTS, subjectLabel } from "../../lib/knownSubjects";
+import { DURATION_OPTIONS, TIME_OPTIONS } from "../../lib/schedule";
+
+const OTHER = "other";
+const BLANK: NewSubject = {
+  name: "",
+  exam_board: "",
+  code: "",
+  level: "igcse",
+  grade_scale: "",
+};
+const SCALES = ["A*-G", "9-1", "A*-E"];
+
+/** Step 1. Makes the subject if it is new, then the class, then its weekly
+ *  lessons: one press for the tutor, several requests for the server. What has
+ *  been made is remembered, so pressing again after a failure carries on from
+ *  there and never makes a second class. */
+export default function ClassStep({
+  onMade,
+}: Readonly<{ onMade: (groupId: number, problem: string | null) => void }>) {
+  const subjects = useQuery({ queryKey: ["subjects"], queryFn: listSubjects });
+  const [name, setName] = useState("");
+  const [choice, setChoice] = useState("");
+  const [typed, setTyped] = useState<NewSubject>(BLANK);
+  const [days, setDays] = useState<number[]>([]);
+  const [time, setTime] = useState("17:00");
+  const [minutes, setMinutes] = useState(90);
+  const [syllabus, setSyllabus] = useState<File | null>(null);
+
+  const mine = subjects.data ?? [];
+  const isMine = (s: NewSubject) =>
+    mine.some((m) => m.exam_board === s.exam_board && m.code === s.code);
+  const boards = [...new Set(KNOWN_SUBJECTS.map((s) => s.exam_board))];
+  const chosen: NewSubject | null =
+    choice === OTHER ? typed : (KNOWN_SUBJECTS.find((s) => `new-${s.code}` === choice) ?? null);
+  const subjectReady =
+    choice.startsWith("mine-") ||
+    (chosen !== null &&
+      [chosen.name, chosen.exam_board, chosen.code, chosen.grade_scale].every((v) => v.trim()));
+  const ready = name.trim() !== "" && subjectReady && days.length > 0;
+
+  const made = useRef<{ subjectId?: number; groupId?: number; days: Set<number> }>({
+    days: new Set(),
+  });
+  const create = useMutation({
+    mutationFn: async () => {
+      const so = made.current;
+      so.subjectId ??= choice.startsWith("mine-")
+        ? Number(choice.slice("mine-".length))
+        : (await createSubject(chosen!)).id;
+      so.groupId ??= (await createGroup(name.trim(), so.subjectId)).id;
+      for (const weekday of days) {
+        if (so.days.has(weekday)) continue;
+        await createLesson(so.groupId, {
+          weekday,
+          start_time: time,
+          duration_min: minutes,
+          title: null,
+        });
+        so.days.add(weekday);
+      }
+      // The class stands without it, so a syllabus that fails to upload is said
+      // on the next step rather than holding the tutor here.
+      let problem: string | null = null;
+      if (syllabus)
+        await uploadSyllabus(syllabus.name.replace(/\.pdf$/i, ""), syllabus).catch((err) => {
+          problem = `Your class is ready, but the syllabus didn't upload. ${friendlyError(err, "")} You can add it later from Subjects.`;
+        });
+      return { groupId: so.groupId, problem };
+    },
+    onSuccess: ({ groupId, problem }) => onMade(groupId, problem),
+  });
+
+  function onSubmit(e: FormEvent) {
+    e.preventDefault();
+    if (ready && !create.isPending) create.mutate();
+  }
+  // Once the class exists its name and subject are settled; only the rest of the
+  // request is being tried again.
+  const settled = create.isError && made.current.groupId !== undefined;
+
+  return (
+    <form onSubmit={onSubmit} className="space-y-5">
+      <PageHeader
+        title="Your class"
+        description="Just the basics. You can add a teaching plan, past papers and the rest later."
+      />
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label="Class name">
+          <Input
+            value={name}
+            maxLength={120}
+            disabled={settled}
+            placeholder="e.g. Year 10 Chemistry"
+            onChange={(e) => setName(e.target.value)}
+          />
+        </Field>
+        <Field label="Subject">
+          <Select value={choice} disabled={settled} onChange={(e) => setChoice(e.target.value)}>
+            <option value="" disabled>
+              Choose a subject
+            </option>
+            {mine.length > 0 && (
+              <optgroup label="Your subjects">
+                {mine.map((s) => (
+                  <option key={s.id} value={`mine-${s.id}`}>
+                    {subjectLabel(s)}
+                  </option>
+                ))}
+              </optgroup>
+            )}
+            {boards.map((board) => (
+              <optgroup key={board} label={board}>
+                {KNOWN_SUBJECTS.filter((s) => s.exam_board === board && !isMine(s)).map((s) => (
+                  <option key={s.code} value={`new-${s.code}`}>
+                    {s.name} ({s.code})
+                  </option>
+                ))}
+              </optgroup>
+            ))}
+            <option value={OTHER}>Something else</option>
+          </Select>
+        </Field>
+      </div>
+
+      {choice === OTHER && (
+        <fieldset className="grid gap-4 rounded-xl border border-line p-4 sm:grid-cols-2">
+          <legend className="px-1 text-sm font-medium text-ink-900">Your subject</legend>
+          <Field label="Subject name">
+            <Input
+              value={typed.name}
+              maxLength={128}
+              placeholder="e.g. Geography"
+              onChange={(e) => setTyped({ ...typed, name: e.target.value })}
+            />
+          </Field>
+          <Field label="Exam board">
+            <Input
+              value={typed.exam_board}
+              maxLength={64}
+              placeholder="e.g. Cambridge IGCSE"
+              onChange={(e) => setTyped({ ...typed, exam_board: e.target.value })}
+            />
+          </Field>
+          <Field label="Syllabus code" hint="On the front of the syllabus.">
+            <Input
+              value={typed.code}
+              maxLength={16}
+              placeholder="e.g. 0460"
+              onChange={(e) => setTyped({ ...typed, code: e.target.value })}
+            />
+          </Field>
+          <div className="grid grid-cols-2 gap-4">
+            <Field label="Level">
+              <Select
+                value={typed.level}
+                onChange={(e) =>
+                  setTyped({ ...typed, level: e.target.value as NewSubject["level"] })
+                }
+              >
+                <option value="igcse">IGCSE</option>
+                <option value="o_level">O Level</option>
+                <option value="a_level">A Level</option>
+              </Select>
+            </Field>
+            <Field label="Grades">
+              <Select
+                value={typed.grade_scale}
+                onChange={(e) => setTyped({ ...typed, grade_scale: e.target.value })}
+              >
+                <option value="" disabled>
+                  Choose
+                </option>
+                {SCALES.map((s) => (
+                  <option key={s} value={s}>
+                    {s.replace("-", " to ")}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          </div>
+        </fieldset>
+      )}
+
+      <fieldset>
+        <legend className="text-sm font-medium text-ink-900">Lesson days</legend>
+        <div className="mt-2 flex flex-wrap gap-2">
+          {WEEKDAYS.map((day, weekday) => {
+            const on = days.includes(weekday);
+            return (
+              <button
+                key={day}
+                type="button"
+                aria-pressed={on}
+                aria-label={day}
+                onClick={() =>
+                  setDays(on ? days.filter((d) => d !== weekday) : [...days, weekday].sort())
+                }
+                className={`min-h-10 min-w-14 rounded-lg border px-3 text-sm font-medium transition ${
+                  on
+                    ? "border-brand-600 bg-brand-600 text-white"
+                    : "border-line-control text-ink-900 hover:border-brand-600"
+                }`}
+              >
+                {day.slice(0, 3)}
+              </button>
+            );
+          })}
+        </div>
+      </fieldset>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label="Time">
+          <Select value={time} onChange={(e) => setTime(e.target.value)}>
+            {TIME_OPTIONS.map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.label}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field label="Lesson length">
+          <Select value={minutes} onChange={(e) => setMinutes(Number(e.target.value))}>
+            {DURATION_OPTIONS.map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.label}
+              </option>
+            ))}
+          </Select>
+        </Field>
+      </div>
+      <Field
+        label="Syllabus"
+        optional
+        hint="Avora uses it to link each mark to a topic. You can add it later."
+      >
+        <FileInput
+          accept="application/pdf"
+          prompt="Choose the syllabus PDF"
+          onFiles={(files) => setSyllabus(files[0] ?? null)}
+        />
+      </Field>
+
+      {create.isError && (
+        <p role="alert" className="text-sm text-risk-600">
+          {friendlyError(create.error, "Your class isn't finished yet. Try again.")}
+        </p>
+      )}
+      <div className="flex flex-wrap items-center justify-end gap-3 border-t border-line pt-5">
+        {!ready && (
+          <p id="class-needs" className="text-sm text-ink-500">
+            Needs a name, a subject and at least one lesson day.
+          </p>
+        )}
+        <Button
+          type="submit"
+          size="lg"
+          disabled={!ready}
+          loading={create.isPending}
+          aria-describedby={ready ? undefined : "class-needs"}
+        >
+          Continue
+        </Button>
+      </div>
+    </form>
+  );
+}

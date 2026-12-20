@@ -1,0 +1,263 @@
+import { useState } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Check } from "lucide-react";
+import { getGroup } from "../../api/groups";
+import { Button, buttonClasses } from "../../components/controls";
+import { ErrorState, PageHeader, PageSkeleton } from "../../components/page";
+import { SectionCard } from "../../components/ui";
+import { useDismissals } from "../../lib/dismissals";
+import { formatDate } from "../../lib/dates";
+import ClassStep from "./ClassStep";
+import HomeworkStep, { type SetHomework } from "./HomeworkStep";
+import StudentsStep from "./StudentsStep";
+
+/** Kept from the guide this replaced: what "Finish later" is remembered under. */
+export const START_KEY = "setup_guide";
+
+const STEPS = ["Your class", "Students", "First homework"] as const;
+const LATER = ["Syllabus", "Teaching plan", "Past papers", "Grade boundaries", "Parent updates"];
+
+function Rail({ step }: Readonly<{ step: number }>) {
+  return (
+    <aside className="text-sm max-lg:hidden">
+      <h2 className="px-3 text-xs font-medium text-ink-500">Three steps</h2>
+      <ol className="mt-2 space-y-0.5">
+        {STEPS.map((label, i) => {
+          const done = i + 1 < step;
+          const now = i + 1 === step;
+          return (
+            <li
+              key={label}
+              aria-current={now ? "step" : undefined}
+              className={`flex items-center gap-3 rounded-lg px-3 py-2 ${
+                now ? "bg-brand-50 font-medium text-ink-900" : "text-ink-700"
+              }`}
+            >
+              <span
+                className={`grid h-6 w-6 shrink-0 place-items-center rounded-full text-xs font-semibold ${
+                  done
+                    ? "bg-ok-100 text-ok-700"
+                    : now
+                      ? "bg-brand-600 text-white"
+                      : "bg-surface-muted text-ink-700"
+                }`}
+              >
+                {done ? <Check aria-hidden className="h-3.5 w-3.5" /> : i + 1}
+              </span>
+              {label}
+              {done && <span className="sr-only">, done</span>}
+            </li>
+          );
+        })}
+      </ol>
+      <h2 className="mt-6 px-3 text-xs font-medium text-ink-500">Later, when you want</h2>
+      <ul className="mt-2 space-y-1 px-3 text-ink-500">
+        {LATER.map((l) => (
+          <li key={l}>{l}</li>
+        ))}
+      </ul>
+    </aside>
+  );
+}
+
+function Ready({
+  groupId,
+  name,
+  homework,
+  onAnother,
+}: Readonly<{
+  groupId: number;
+  name: string;
+  homework: SetHomework | null;
+  onAnother: () => void;
+}>) {
+  const next = [
+    {
+      title: "See how Avora works",
+      note: "A two-minute look round, on a sample class",
+      action: (
+        <Link to="/tutor/tour" className={buttonClasses("secondary", "sm")}>
+          Take the tour
+        </Link>
+      ),
+    },
+    {
+      title: "Build a teaching plan",
+      note: "Avora plans the year around your exam dates. It needs your syllabus.",
+      action: (
+        <Link
+          to={`/tutor/groups/${groupId}/plan?settings=1`}
+          className={buttonClasses("secondary", "sm")}
+        >
+          Start
+        </Link>
+      ),
+    },
+    {
+      title: "Add another class",
+      note: "The same three steps",
+      action: (
+        <Button variant="secondary" size="sm" onClick={onAnother}>
+          Add
+        </Button>
+      ),
+    },
+  ];
+  return (
+    <div className="mx-auto max-w-xl space-y-6 py-8">
+      <PageHeader
+        title={`${name} is ready`}
+        description={
+          homework
+            ? `${homework.title} is set${homework.dueAt ? `, due ${formatDate(homework.dueAt)}` : ""}. When students hand in, Avora marks it and puts it on your Today page for you to check.`
+            : "You can set homework whenever you like, from the class's Homework tab."
+        }
+      />
+      <ul className="divide-y divide-line rounded-xl border border-line bg-surface">
+        {next.map((n) => (
+          <li key={n.title} className="flex items-center justify-between gap-4 px-4 py-3">
+            <span>
+              <span className="block font-medium text-ink-900">{n.title}</span>
+              <span className="text-sm text-ink-500">{n.note}</span>
+            </span>
+            {n.action}
+          </li>
+        ))}
+      </ul>
+      <Link to="/tutor" className={buttonClasses("primary", "lg")}>
+        Go to Today
+      </Link>
+    </div>
+  );
+}
+
+/**
+ * How every tutor starts: a class, its students, the first homework (T-094,
+ * owner 12 December 2026). Nothing else is asked for here, now or later; the
+ * rest waits on Today and where it is first used.
+ *
+ * The class and the step are in the address, so a refresh, or coming back from
+ * the class's chat with the link copied, lands on the same step.
+ */
+export default function StartPage() {
+  const [params, setParams] = useSearchParams();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const dismissals = useDismissals();
+  const [homework, setHomework] = useState<SetHomework | null>(null);
+  // Said on the next step, since the class itself was made and nothing is lost.
+  const [warning, setWarning] = useState<string | null>(null);
+
+  const groupId = Number(params.get("class")) || null;
+  const step = groupId === null ? 1 : Math.min(Math.max(Number(params.get("step")) || 2, 2), 4);
+  const group = useQuery({
+    queryKey: ["group", groupId],
+    queryFn: () => getGroup(groupId!),
+    enabled: groupId !== null,
+    // While the link is being shared, so each student appears as they join.
+    refetchInterval: step === 2 ? 5000 : false,
+  });
+
+  const go = (to: number, id = groupId) =>
+    setParams(to === 1 ? {} : { class: String(id), step: String(to) });
+
+  if (step > 1 && group.isLoading) return <PageSkeleton label="Loading your class" />;
+  if (step > 1 && !group.data)
+    return (
+      <ErrorState
+        title="That class didn't load"
+        error={group.error}
+        onRetry={() => group.refetch()}
+      />
+    );
+
+  if (step === 4 && group.data)
+    return (
+      <Ready
+        groupId={group.data.id}
+        name={group.data.name}
+        homework={homework}
+        onAnother={() => {
+          setHomework(null);
+          go(1);
+        }}
+      />
+    );
+
+  return (
+    <div>
+      <div className="mb-6 flex items-center justify-between gap-4 border-b border-line pb-4">
+        <p className="text-sm text-ink-500">
+          Step {step} of 3<span className="lg:hidden"> · {STEPS[step - 1]}</span>
+        </p>
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => {
+            // Remembered only while there is no class: with one, Today is a
+            // working page and there is nothing to keep out of its way.
+            if (groupId === null) dismissals.hide(START_KEY, "setting up your first class");
+            navigate("/tutor", { state: { later: true } });
+          }}
+        >
+          Finish later
+        </Button>
+      </div>
+      <div className="grid gap-10 lg:grid-cols-[14rem_minmax(0,38rem)]">
+        <Rail step={step} />
+        <div>
+          {warning && step > 1 && (
+            <p
+              role="status"
+              className="mb-5 rounded-lg bg-warn-100 px-4 py-3 text-sm text-warn-700"
+            >
+              {warning}
+            </p>
+          )}
+          {step === 1 && (
+            <ClassStep
+              onMade={(id, problem) => {
+                setWarning(problem);
+                for (const key of ["groups", "subjects", "today", "today-overview", "onboarding"])
+                  void queryClient.invalidateQueries({ queryKey: [key] });
+                go(2, id);
+              }}
+            />
+          )}
+          {step === 2 && group.data && <StudentsStep group={group.data} onNext={() => go(3)} />}
+          {step === 3 && group.data && (
+            <HomeworkStep
+              group={group.data}
+              onBack={() => go(2)}
+              onSkip={() => go(4)}
+              onSet={(set) => {
+                setHomework(set);
+                for (const key of ["homework", "assignments", "classifieds", "today-overview"])
+                  void queryClient.invalidateQueries({ queryKey: [key] });
+                go(4);
+              }}
+            />
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Today for a tutor with no class who chose to finish later. */
+export function StartCard() {
+  return (
+    <SectionCard className="flex flex-wrap items-center justify-between gap-4">
+      <div>
+        <h1 className="text-lg font-semibold text-ink-900">Set up your first class</h1>
+        <p className="mt-1 text-sm text-ink-500">
+          Three steps: the class, its students, and their first homework.
+        </p>
+      </div>
+      <Link to="/tutor/start" className={buttonClasses("primary")}>
+        Start
+      </Link>
+    </SectionCard>
+  );
+}
