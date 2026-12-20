@@ -69,7 +69,7 @@ function Card({ row, card }: { row: ClassStripRow; card: ClassCard | undefined }
         {/* The stretched link makes the whole card open the class while the
             attention link below stays its own, separate link. */}
         <Link
-          to={`/tutor/groups/${row.group_id}/students`}
+          to={`/tutor/groups/${row.group_id}`}
           className="font-medium text-ink-900 after:absolute after:inset-0 hover:text-brand-600"
         >
           {row.name}

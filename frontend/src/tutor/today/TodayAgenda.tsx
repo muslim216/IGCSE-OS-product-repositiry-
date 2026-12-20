@@ -122,7 +122,7 @@ function Row({
             {item.start_time ? item.start_time.slice(0, 5) : "Time not set"}
           </span>{" "}
           <Link
-            to={`/tutor/groups/${item.group_id}/students`}
+            to={`/tutor/groups/${item.group_id}`}
             className="font-medium text-ink-900 hover:text-brand-600"
           >
             {item.group_name}

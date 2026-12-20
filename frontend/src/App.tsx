@@ -25,6 +25,7 @@ import AppShell from "./components/AppShell";
 import LandingPage from "./marketing/LandingPage";
 import PrivacyPolicyPage from "./legal/PrivacyPolicyPage";
 import { NotFoundPage } from "./components/page";
+import { usePageScroll } from "./lib/scroll";
 import RedirectKeepQuery from "./components/RedirectKeepQuery";
 import WeeklySendPage, { WeeklySendRedirect } from "./components/WeeklySendPage";
 import { BrandedLoading } from "./components/brand";
@@ -145,6 +146,7 @@ const TUTOR_NAV: NavItem[] = [
 ];
 
 export default function App() {
+  usePageScroll();
   return (
     <Routes>
       <Route path="/" element={<Home />} />

@@ -20,9 +20,12 @@ function Lesson({ lesson, today }: Readonly<{ lesson: WeekLesson; today: string 
           {lesson.start_time.slice(0, 5)}
         </span>
       )}
-      <span className={lesson.recorded ? "text-ink-500" : "font-medium text-ink-900"}>
+      <Link
+        to={`/tutor/groups/${lesson.group_id}/plan`}
+        className={`hover:text-brand-600 ${lesson.recorded ? "text-ink-500" : "font-medium text-ink-900"}`}
+      >
         {lesson.chapter_title ?? "Lesson"}
-      </span>
+      </Link>
       {lesson.recorded && (
         <span className="ml-1 inline-flex align-middle text-ok-700">
           <Check aria-hidden className="h-3.5 w-3.5" />
@@ -35,6 +38,51 @@ function Lesson({ lesson, today }: Readonly<{ lesson: WeekLesson; today: string 
         </Link>
       )}
     </div>
+  );
+}
+
+/** The same week on a phone: the days that have lessons, one under another, as a
+ *  phone's own calendar shows them. Seven columns would hide today off the edge. */
+function WeekList({
+  days,
+  lessons,
+  classes,
+  today,
+}: Readonly<{ days: string[]; lessons: WeekLesson[]; classes: ClassStripRow[]; today: string }>) {
+  const names = new Map(classes.map((c) => [c.group_id, c.name]));
+  return (
+    <ul className="rounded-xl border border-line bg-surface md:hidden">
+      {days.map((day) => {
+        const here = lessons.filter((l) => l.lesson_date === day);
+        if (here.length === 0) return null;
+        return (
+          <li key={day} className="flex gap-4 border-line px-4 py-3 not-first:border-t">
+            <span
+              className={`w-14 shrink-0 text-sm font-medium ${
+                day === today ? "text-brand-700" : "text-ink-500"
+              }`}
+            >
+              {day === today ? "Today" : shortDay(day).split(" ").slice(0, 2).join(" ")}
+            </span>
+            <div className="min-w-0 flex-1 space-y-3">
+              {here.map((l) => (
+                <div key={`${l.group_id}-${l.slot_id ?? "x"}-${l.start_time ?? "x"}`}>
+                  <span className="flex items-center gap-2 text-xs text-ink-500">
+                    <span
+                      aria-hidden
+                      className="h-2 w-2 shrink-0 rounded-[3px]"
+                      style={{ backgroundColor: groupColour(l.group_id) }}
+                    />
+                    {names.get(l.group_id)}
+                  </span>
+                  <Lesson lesson={l} today={today} />
+                </div>
+              ))}
+            </div>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 
@@ -61,77 +109,80 @@ export default function WeekGrid({
       {lessons.length === 0 ? (
         <p className="text-sm text-ink-500">No lessons this week.</p>
       ) : (
-        // Focusable, so the scroll on a narrow screen is reachable by keyboard.
-        <div
-          role="region"
-          aria-label="The week, day by day"
-          tabIndex={0}
-          className="overflow-x-auto rounded-xl border border-line bg-surface"
-        >
-          <table className="w-full min-w-[56rem] table-fixed border-collapse text-left">
-            <thead>
-              <tr>
-                <td className="w-44" />
-                {days.map((day) => (
-                  <th
-                    key={day}
-                    scope="col"
-                    aria-current={day === today ? "date" : undefined}
-                    className={`border-l border-line px-3 py-2 text-xs font-medium ${
-                      day === today ? "bg-brand-50 text-brand-700" : "text-ink-500"
-                    }`}
-                  >
-                    {day === today ? "Today" : shortDay(day).split(" ")[0]}
-                    <span
-                      className={`block text-base font-semibold tabular-nums ${
-                        day === today ? "text-brand-700" : "text-ink-900"
-                      }`}
-                    >
-                      {Number(day.slice(8))}
-                    </span>
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {classes.map((c) => (
-                <tr key={c.group_id} className="border-t border-line align-top">
-                  <th scope="row" className="px-3 py-3 text-sm font-medium">
-                    <Link
-                      to={`/tutor/groups/${c.group_id}/plan`}
-                      className="flex items-baseline gap-2 text-ink-900 hover:text-brand-600"
-                    >
-                      <span
-                        aria-hidden
-                        className="h-2.5 w-2.5 shrink-0 rounded-[3px]"
-                        style={{ backgroundColor: groupColour(c.group_id) }}
-                      />
-                      {c.name}
-                    </Link>
-                  </th>
+        <>
+          <WeekList days={days} lessons={lessons} classes={classes} today={today} />
+          {/* Focusable, so the scroll on a narrow screen is reachable by keyboard. */}
+          <div
+            role="region"
+            aria-label="The week, day by day"
+            tabIndex={0}
+            className="overflow-x-auto rounded-xl border border-line bg-surface max-md:hidden"
+          >
+            <table className="w-full min-w-[56rem] table-fixed border-collapse text-left">
+              <thead>
+                <tr>
+                  <td className="w-44" />
                   {days.map((day) => (
-                    <td
+                    <th
                       key={day}
-                      className={`space-y-2 border-l border-line px-3 py-3 ${
-                        day === today ? "bg-brand-50/50" : ""
+                      scope="col"
+                      aria-current={day === today ? "date" : undefined}
+                      className={`border-l border-line px-3 py-2 text-xs font-medium ${
+                        day === today ? "bg-brand-50 text-brand-700" : "text-ink-500"
                       }`}
                     >
-                      {lessons
-                        .filter((l) => l.group_id === c.group_id && l.lesson_date === day)
-                        .map((l) => (
-                          <Lesson
-                            key={`${l.slot_id ?? "x"}-${l.start_time ?? "x"}`}
-                            lesson={l}
-                            today={today}
-                          />
-                        ))}
-                    </td>
+                      {day === today ? "Today" : shortDay(day).split(" ")[0]}
+                      <span
+                        className={`block text-base font-semibold tabular-nums ${
+                          day === today ? "text-brand-700" : "text-ink-900"
+                        }`}
+                      >
+                        {Number(day.slice(8))}
+                      </span>
+                    </th>
                   ))}
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {classes.map((c) => (
+                  <tr key={c.group_id} className="border-t border-line align-top">
+                    <th scope="row" className="px-3 py-3 text-sm font-medium">
+                      <Link
+                        to={`/tutor/groups/${c.group_id}/plan`}
+                        className="flex items-baseline gap-2 text-ink-900 hover:text-brand-600"
+                      >
+                        <span
+                          aria-hidden
+                          className="h-2.5 w-2.5 shrink-0 rounded-[3px]"
+                          style={{ backgroundColor: groupColour(c.group_id) }}
+                        />
+                        {c.name}
+                      </Link>
+                    </th>
+                    {days.map((day) => (
+                      <td
+                        key={day}
+                        className={`space-y-2 border-l border-line px-3 py-3 ${
+                          day === today ? "bg-brand-50/50" : ""
+                        }`}
+                      >
+                        {lessons
+                          .filter((l) => l.group_id === c.group_id && l.lesson_date === day)
+                          .map((l) => (
+                            <Lesson
+                              key={`${l.slot_id ?? "x"}-${l.start_time ?? "x"}`}
+                              lesson={l}
+                              today={today}
+                            />
+                          ))}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
       )}
     </section>
   );
