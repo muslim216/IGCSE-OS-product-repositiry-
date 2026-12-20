@@ -26,6 +26,7 @@ from app.schemas.syllabus import (
 )
 from app.services import storage
 from app.services.plan_reflow import enqueue_reflow_for_subject
+from app.services.subjects import subject_for_syllabus
 from app.services.syllabus_extraction import DraftNotValid, check_draft, tidy_for_save
 from app.workers.jobs import enqueue
 
@@ -264,13 +265,7 @@ async def apply_syllabus(upload_id: int, db: DbSession, user: CurrentUser) -> Sy
         # it would block every A*-G subject.
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, CHOOSE_GRADE_SCALE_MESSAGE)
 
-    subject = await db.scalar(
-        select(Subject).where(
-            Subject.organization_id == user.organization_id,
-            Subject.exam_board == draft.exam_board,
-            Subject.code == draft.code,
-        )
-    )
+    subject = await subject_for_syllabus(db, user.organization_id, draft.exam_board, draft.code)
     if subject is None:
         subject = Subject(
             organization_id=user.organization_id,
@@ -278,6 +273,10 @@ async def apply_syllabus(upload_id: int, db: DbSession, user: CurrentUser) -> Sy
             code=draft.code,
         )
         db.add(subject)
+    # What the tutor has just checked on the review page wins over what they typed
+    # when they named the subject.
+    subject.exam_board = draft.exam_board
+    subject.code = draft.code
     subject.level = draft.level
     subject.name = draft.name
     subject.grade_scale = draft.grade_scale

@@ -9251,6 +9251,51 @@
             "HTTPBearer": []
           }
         ]
+      },
+      "post": {
+        "tags": [
+          "subjects"
+        ],
+        "summary": "Add Subject",
+        "description": "A subject by its name, so a tutor can start a class before they have the\nsyllabus to hand (T-093). It has no chapters or topics until one is uploaded,\nso marks count and are returned as usual but feed no topic yet. 200, with the\nsubject as it stands, when the workspace already has this board and code.",
+        "operationId": "add_subject_api_v1_subjects_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubjectCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubjectOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
       }
     },
     "/api/v1/subjects/{subject_id}/topics": {
@@ -21972,6 +22017,47 @@
           "marks"
         ],
         "title": "StudentSubmissionView"
+      },
+      "SubjectCreate": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "exam_board": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Exam Board"
+          },
+          "code": {
+            "type": "string",
+            "maxLength": 16,
+            "minLength": 1,
+            "title": "Code"
+          },
+          "level": {
+            "$ref": "#/components/schemas/SubjectLevel"
+          },
+          "grade_scale": {
+            "type": "string",
+            "maxLength": 16,
+            "minLength": 1,
+            "title": "Grade Scale"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "exam_board",
+          "code",
+          "level",
+          "grade_scale"
+        ],
+        "title": "SubjectCreate",
+        "description": "A subject a tutor names themselves, before any syllabus (T-093).\n\nThe same limits an applied syllabus is held to, so the two can never disagree\nabout what a subject's details may be. Everything is asked for and nothing\nassumed: no level or grade scale is guessed for them (AV-7, PROD-2)."
       },
       "SubjectLevel": {
         "type": "string",

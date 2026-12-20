@@ -6,9 +6,107 @@ created them, and "owned" does not answer the question on its own, because the
 three roles reach a subject by different routes.
 """
 
-from sqlalchemy import select
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models import Group, GroupMember, ParentLink, Subject, User, UserRole
+from app.models import (
+    Chapter,
+    Group,
+    GroupMember,
+    Organization,
+    ParentLink,
+    Subject,
+    User,
+    UserRole,
+)
+from app.schemas.syllabus import SubjectCreate
+from app.services.grade_boundaries import normalise_grade_scale
+
+#: Far more than anyone teaches. It only stops a script filling the table.
+SUBJECTS_MAX = 60
+
+
+class TooManySubjects(Exception):
+    """The workspace already holds `SUBJECTS_MAX` subjects."""
+
+
+async def lock_workspace(db: AsyncSession, organization_id: int) -> None:
+    """Hold the organization row until the caller commits, so two requests from
+    one workspace take turns.
+
+    FOR NO KEY UPDATE rather than FOR UPDATE, which is enough to make two of
+    these wait for each other but does not hold up inserts into tables that
+    point at the organization. That holds on Postgres; SQLite drops the clause."""
+    await db.execute(
+        select(Organization.id)
+        .where(Organization.id == organization_id)
+        .with_for_update(key_share=True)
+    )
+
+
+async def subject_for_syllabus(
+    db: AsyncSession, organization_id: int, exam_board: str, code: str
+) -> Subject | None:
+    """The workspace's own subject a syllabus belongs to, if it has one already.
+
+    The same board and code is that subject (its identity since task 2.2). Failing
+    that, one with the same code that has no chapters yet: the tutor named it
+    before they had the syllabus (T-093), and the board's name as printed on the
+    document is rarely word for word what they typed. A subject that already has
+    chapters is never taken over by a code alone.
+    """
+    mine = list(
+        await db.scalars(
+            select(Subject)
+            .where(
+                Subject.organization_id == organization_id,
+                func.lower(Subject.code) == code.lower(),
+            )
+            .order_by(Subject.id)
+        )
+    )
+    for subject in mine:
+        if subject.exam_board == exam_board and subject.code == code:
+            return subject
+    for subject in mine:
+        if not await db.scalar(select(Chapter.id).where(Chapter.subject_id == subject.id).limit(1)):
+            return subject
+    return None
+
+
+async def create_subject(db: AsyncSession, user: User, body: SubjectCreate) -> tuple[Subject, bool]:
+    """The tutor's subject with these details, and whether it is new.
+
+    Asking for one they already have returns it unchanged: pressing the button
+    twice, or naming a subject whose syllabus is already in, must never make a
+    second one or touch the first. Commits."""
+    await lock_workspace(db, user.organization_id)
+    existing = await db.scalar(
+        select(Subject).where(
+            Subject.organization_id == user.organization_id,
+            func.lower(Subject.exam_board) == body.exam_board.lower(),
+            func.lower(Subject.code) == body.code.lower(),
+        )
+    )
+    if existing is not None:
+        await db.commit()
+        return existing, False
+    held = await db.scalar(
+        select(func.count(Subject.id)).where(Subject.organization_id == user.organization_id)
+    )
+    if (held or 0) >= SUBJECTS_MAX:
+        raise TooManySubjects
+    subject = Subject(
+        organization_id=user.organization_id,
+        name=body.name,
+        exam_board=body.exam_board,
+        code=body.code,
+        level=body.level,
+        grade_scale=normalise_grade_scale(body.grade_scale) or body.grade_scale,
+    )
+    db.add(subject)
+    await db.commit()
+    return subject, True
 
 
 async def visible_subject_ids(db, user: User) -> set[int]:

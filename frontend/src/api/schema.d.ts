@@ -3117,7 +3117,14 @@ export interface paths {
         /** List Subjects */
         get: operations["list_subjects_api_v1_subjects_get"];
         put?: never;
-        post?: never;
+        /**
+         * Add Subject
+         * @description A subject by its name, so a tutor can start a class before they have the
+         *     syllabus to hand (T-093). It has no chapters or topics until one is uploaded,
+         *     so marks count and are returned as usual but feed no topic yet. 200, with the
+         *     subject as it stands, when the workspace already has this board and code.
+         */
+        post: operations["add_subject_api_v1_subjects_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -7570,6 +7577,25 @@ export interface components {
             total_max: number;
             /** Marks */
             marks: components["schemas"]["StudentMarkRow"][];
+        };
+        /**
+         * SubjectCreate
+         * @description A subject a tutor names themselves, before any syllabus (T-093).
+         *
+         *     The same limits an applied syllabus is held to, so the two can never disagree
+         *     about what a subject's details may be. Everything is asked for and nothing
+         *     assumed: no level or grade scale is guessed for them (AV-7, PROD-2).
+         */
+        SubjectCreate: {
+            /** Name */
+            name: string;
+            /** Exam Board */
+            exam_board: string;
+            /** Code */
+            code: string;
+            level: components["schemas"]["SubjectLevel"];
+            /** Grade Scale */
+            grade_scale: string;
         };
         /**
          * SubjectLevel
@@ -14435,6 +14461,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SubjectOut"][];
+                };
+            };
+        };
+    };
+    add_subject_api_v1_subjects_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SubjectCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubjectOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
