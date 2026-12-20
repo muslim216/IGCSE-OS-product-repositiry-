@@ -16,6 +16,7 @@ from app.models import (
     Organization,
     ParentLink,
     Subject,
+    SubjectLevel,
     User,
     UserRole,
 )
@@ -45,15 +46,19 @@ async def lock_workspace(db: AsyncSession, organization_id: int) -> None:
 
 
 async def subject_for_syllabus(
-    db: AsyncSession, organization_id: int, exam_board: str, code: str
+    db: AsyncSession, organization_id: int, exam_board: str, code: str, level: SubjectLevel
 ) -> Subject | None:
     """The workspace's own subject a syllabus belongs to, if it has one already.
 
-    The same board and code is that subject (its identity since task 2.2). Failing
-    that, one with the same code that has no chapters yet: the tutor named it
-    before they had the syllabus (T-093), and the board's name as printed on the
-    document is rarely word for word what they typed. A subject that already has
-    chapters is never taken over by a code alone.
+    The same board and code is that subject (its identity since task 2.2), however
+    it is capitalised. Failing that, the one subject with this code and level that
+    has no chapters yet: the tutor named it before they had the syllabus (T-093),
+    and the board's name as printed on the document is rarely word for word what
+    they typed. Only when there is exactly one, since choosing between two would be
+    a guess about which class it changes; and never one that has chapters.
+
+    Call with the workspace locked (`lock_workspace`): what it finds missing, the
+    caller inserts.
     """
     mine = list(
         await db.scalars(
@@ -65,13 +70,17 @@ async def subject_for_syllabus(
             .order_by(Subject.id)
         )
     )
-    for subject in mine:
-        if subject.exam_board == exam_board and subject.code == code:
-            return subject
-    for subject in mine:
-        if not await db.scalar(select(Chapter.id).where(Chapter.subject_id == subject.id).limit(1)):
-            return subject
-    return None
+    same = [s for s in mine if s.exam_board.lower() == exam_board.lower()]
+    if same:
+        # Exact first: two rows may differ only by case, from before this.
+        return next((s for s in same if (s.exam_board, s.code) == (exam_board, code)), same[0])
+    with_chapters = set(
+        await db.scalars(
+            select(Chapter.subject_id).where(Chapter.subject_id.in_([s.id for s in mine]))
+        )
+    )
+    named = [s for s in mine if s.id not in with_chapters and s.level == level]
+    return named[0] if len(named) == 1 else None
 
 
 async def create_subject(db: AsyncSession, user: User, body: SubjectCreate) -> tuple[Subject, bool]:

@@ -26,7 +26,7 @@ from app.schemas.syllabus import (
 )
 from app.services import storage
 from app.services.plan_reflow import enqueue_reflow_for_subject
-from app.services.subjects import subject_for_syllabus
+from app.services.subjects import lock_workspace, subject_for_syllabus
 from app.services.syllabus_extraction import DraftNotValid, check_draft, tidy_for_save
 from app.workers.jobs import enqueue
 
@@ -265,7 +265,12 @@ async def apply_syllabus(upload_id: int, db: DbSession, user: CurrentUser) -> Sy
         # it would block every A*-G subject.
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, CHOOSE_GRADE_SCALE_MESSAGE)
 
-    subject = await subject_for_syllabus(db, user.organization_id, draft.exam_board, draft.code)
+    # Two requests that both find no subject would both insert it, and the second
+    # would fail on the unique constraint. They take turns instead.
+    await lock_workspace(db, user.organization_id)
+    subject = await subject_for_syllabus(
+        db, user.organization_id, draft.exam_board, draft.code, draft.level
+    )
     if subject is None:
         subject = Subject(
             organization_id=user.organization_id,

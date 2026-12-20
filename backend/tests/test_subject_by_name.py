@@ -5,6 +5,9 @@ set up a class. What must hold: it is theirs alone (`SEC-7`), asking twice makes
 one, and the syllabus they upload later fills it rather than making a second.
 """
 
+import asyncio
+import os
+
 import pytest
 from sqlalchemy import func, select
 
@@ -163,6 +166,32 @@ async def test_a_later_syllabus_fills_the_subject_the_tutor_named(client, tutor)
     assert [c["title"] for c in chapters.json()] == ["States of matter"]
 
 
+async def test_two_named_subjects_with_one_code_are_never_guessed_between(client, tutor):
+    """Filling one would rename the class it is on, perhaps the wrong class."""
+    made = [
+        (await client.post(API, json={**CHEM, "exam_board": b}, headers=tutor["headers"])).json()
+        for b in ("Board one", "Board two")
+    ]
+    assert await _apply(client, tutor, exam_board="Board 2") not in [m["id"] for m in made]
+    async with async_session() as s:
+        assert [(await s.get(Subject, m["id"])).exam_board for m in made] == [
+            "Board one",
+            "Board two",
+        ]
+
+
+async def test_a_named_subject_at_another_level_is_not_filled(client, tutor):
+    named = (
+        await client.post(API, json={**CHEM, "level": "a_level"}, headers=tutor["headers"])
+    ).json()
+    assert await _apply(client, tutor, exam_board="Printed differently") != named["id"]
+
+
+async def test_the_board_s_capitals_do_not_make_a_second_subject(client, tutor):
+    first = await _apply(client, tutor)
+    assert await _apply(client, tutor, exam_board="CAMBRIDGE IGCSE") == first
+
+
 async def test_a_subject_that_has_its_syllabus_is_never_taken_over_by_code_alone(client, tutor):
     first = await _apply(client, tutor)
     second = await _apply(client, tutor, exam_board="Another board", name="Chemistry B")
@@ -218,3 +247,16 @@ async def test_homework_can_be_set_on_a_subject_with_no_topics(client, tutor, mo
     read = await client.get(f"/api/v1/assignments/{made.json()['id']}", headers=tutor["headers"])
     assert read.json()["status"] == "published", read.json()
     assert [q["topics"] for q in read.json()["questions"]] == [[]]
+
+
+@pytest.mark.skipif(
+    not os.environ.get("TEST_DATABASE_URL", "").startswith("postgresql"),
+    reason="needs a real row lock: on SQLite the two would race with no lock at all",
+)
+async def test_naming_and_applying_at_the_same_moment_make_one(client, tutor):
+    """Two writers of one unique key: without the lock the second is a 500."""
+    named, applied = await asyncio.gather(
+        client.post(API, json=CHEM, headers=tutor["headers"]), _apply(client, tutor)
+    )
+    assert named.status_code in (200, 201), named.text
+    assert applied == named.json()["id"]

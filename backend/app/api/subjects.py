@@ -29,7 +29,7 @@ async def list_subjects(db: DbSession, user: CurrentUser) -> list[SubjectOut]:
     return [SubjectOut.model_validate(s) for s in subjects]
 
 
-@router.post("", response_model=SubjectOut, status_code=status.HTTP_201_CREATED)
+@router.post("", status_code=status.HTTP_201_CREATED)
 async def add_subject(
     body: SubjectCreate, db: DbSession, user: TutorUser, response: Response
 ) -> SubjectOut:
