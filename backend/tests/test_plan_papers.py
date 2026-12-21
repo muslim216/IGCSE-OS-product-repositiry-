@@ -1,12 +1,12 @@
 """T-076: a plan has 1-6 papers, each with its own date, and a revision start date."""
 
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 
 import pytest
 from sqlalchemy import select
 
 from app.db import async_session
-from app.models import TeachingPlan, TeachingPlanPaper
+from app.models import TeachingPlan, TeachingPlanPaper, TeachingPlanStatus
 from tests.factories import server_today
 from tests.plan_world import make_chapters, make_plan
 
@@ -260,3 +260,76 @@ async def test_replanning_once_revision_has_started_says_so(client, tutor, group
             match="Revision has already started, so there is nothing left to re-plan",
         ):
             await replan(s, group=g, today=server_today())
+
+
+async def _make_live(draft_id, tutor, revision_start_date=None):
+    async with async_session() as s:
+        plan = await s.get(TeachingPlan, draft_id)
+        plan.status = TeachingPlanStatus.accepted
+        plan.accepted_at = datetime.now(timezone.utc)
+        plan.accepted_by_id = tutor["user"]["id"]
+        if revision_start_date is not None:
+            plan.revision_start_date = revision_start_date
+        await s.commit()
+
+
+async def test_an_old_tab_with_only_a_live_plan_keeps_its_papers_and_revision(client, tutor, group):
+    first = await _put(
+        client,
+        tutor,
+        group,
+        papers=[_paper("Paper 1", 120), _paper("Paper 2", 130)],
+        revision_start_date=_day(90),
+    )
+    await _make_live(first.json()["draft"]["id"], tutor)
+    # No draft now: the old bundle sends only the exam date.
+    resp = await _put(client, tutor, group, exam_date=_day(125))
+    assert resp.status_code == 200, resp.text
+    draft = resp.json()["draft"]
+    assert draft["id"] != first.json()["draft"]["id"]
+    assert [(p["name"], p["exam_date"]) for p in draft["papers"]] == [
+        ("Paper 1", _day(125)),
+        ("Paper 2", _day(130)),
+    ]
+    assert draft["revision_start_date"] == _day(90)
+
+
+async def test_a_live_plan_whose_revision_has_started_does_not_block_an_old_tab(
+    client, tutor, group
+):
+    first = await _put(client, tutor, group, papers=[_paper("A", 120)])
+    await _make_live(
+        first.json()["draft"]["id"], tutor, revision_start_date=server_today() - timedelta(days=1)
+    )
+    resp = await _put(client, tutor, group, exam_date=_day(125))
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["draft"]["revision_start_date"] is None
+
+
+async def test_kept_values_are_read_from_the_locked_row_not_an_older_copy(client, tutor, group):
+    from app.services.teaching_plan import draft_plan_for_group, save_plan_inputs
+
+    first = await _put(
+        client, tutor, group, papers=[_paper("A", 120)], revision_start_date=_day(90)
+    )
+    plan_id = first.json()["draft"]["id"]
+    async with async_session() as s:
+        # This session holds an older copy of the draft...
+        stale = await draft_plan_for_group(s, group["id"])
+        assert stale is not None
+        async with async_session() as other:
+            # ...while another save moves the revision date.
+            row = await other.get(TeachingPlan, plan_id)
+            row.revision_start_date = server_today() + timedelta(days=95)
+            await other.commit()
+        saved = await save_plan_inputs(
+            s,
+            organization_id=stale.organization_id,
+            group_id=group["id"],
+            lessons_per_week=2,
+            lesson_minutes=60,
+            past_paper_start_date=None,
+            today=server_today(),
+            exam_date=server_today() + timedelta(days=125),
+        )
+        assert saved.revision_start_date == server_today() + timedelta(days=95)

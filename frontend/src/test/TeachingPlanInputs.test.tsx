@@ -249,3 +249,12 @@ test("clearing the revision date is sent, not left out", async () => {
   await waitFor(() => expect(calls.some((c) => c.method === "PUT")).toBe(true));
   expect(calls.find((c) => c.method === "PUT")!.body).toHaveProperty("revision_start_date", null);
 });
+
+test("a draft from before papers existed opens as one Exam paper instead of failing", async () => {
+  const { papers: _papers, ...older } = DRAFT;
+  stub({ lessons_per_week: null, lesson_minutes: null }, older);
+  renderForm();
+
+  expect(await screen.findByLabelText("Paper 1 name")).toHaveValue("Exam");
+  expect(screen.getByLabelText("Paper 1 exam date")).toHaveValue("2027-05-10");
+});

@@ -35,13 +35,18 @@ const FROM_TIMETABLE = "From your timetable";
 
 /** Where a blank form starts: the saved draft, else the timetable's numbers.
  *  A missing value stays an empty string, never 0 (`PROD-2`). */
+function savedPapers(saved: PlanOverview["draft"]): Paper[] {
+  if (!saved) return [NO_PAPER];
+  // An API from before papers existed sends only the exam date: read it as one paper.
+  const papers = saved.papers ?? [{ name: "Exam", exam_date: saved.exam_date }];
+  return papers.map((p, id) => ({ id, name: p.name, exam_date: p.exam_date }));
+}
+
 function startingValues(plan: PlanOverview): Draft {
   const saved = plan.draft;
   const defaults = plan.timetable_defaults;
   return {
-    papers: saved?.papers.map((p, id) => ({ id, name: p.name, exam_date: p.exam_date })) ?? [
-      NO_PAPER,
-    ],
+    papers: savedPapers(saved),
     revision_start_date: saved?.revision_start_date ?? "",
     lessons_per_week: String(saved?.lessons_per_week ?? defaults.lessons_per_week ?? ""),
     lesson_minutes: String(saved?.lesson_minutes ?? defaults.lesson_minutes ?? ""),

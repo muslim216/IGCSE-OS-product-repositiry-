@@ -406,6 +406,42 @@ async def _create_draft(
     return plan
 
 
+@dataclass(frozen=True)
+class _PlanInputs:
+    papers: Sequence[Mapping[str, Any]] | None
+    exam_date: date | None
+    revision_start_date: date | None | _KeepType
+    lessons_per_week: int
+    lesson_minutes: int
+
+
+def _settle_inputs(
+    base: TeachingPlan | None,
+    inputs: _PlanInputs,
+    past_paper_start_date: date | None,
+    today: date,
+) -> tuple[list[PaperSpec], date | None]:
+    """The papers and revision date to save, filling what the request left out from
+    `base` (the locked draft, else the accepted plan), then checked."""
+    revision = inputs.revision_start_date
+    if isinstance(revision, _KeepType):
+        kept = base.revision_start_date if base is not None else None
+        # A revision date that has already arrived cannot be saved again.
+        revision = kept if kept is not None and kept > today else None
+    specs = normalise_papers(
+        inputs.papers, inputs.exam_date, plan_papers(base) if base is not None else ()
+    )
+    validate_inputs(
+        specs[0].exam_date,
+        inputs.lessons_per_week,
+        inputs.lesson_minutes,
+        past_paper_start_date,
+        today=today,
+        revision_start_date=revision,
+    )
+    return specs, revision
+
+
 async def save_plan_inputs(
     session: AsyncSession,
     *,
@@ -426,40 +462,30 @@ async def save_plan_inputs(
     `exam_date`. The plan's `exam_date` becomes the earliest paper's. A save that
     omits `papers` keeps the draft's papers, and one that omits `revision_start_date`
     (the default) keeps its revision date; an explicit None clears it."""
-    current = await draft_plan_for_group(session, group_id)
-    if isinstance(revision_start_date, _KeepType):
-        revision_start_date = current.revision_start_date if current is not None else None
-    specs = normalise_papers(
-        papers,
-        exam_date,
-        [PaperSpec(p.name, p.exam_date) for p in current.papers] if current else (),
-    )
-    first = specs[0].exam_date
-    validate_inputs(
-        first,
-        lessons_per_week,
-        lesson_minutes,
-        past_paper_start_date,
-        today=today,
-        revision_start_date=revision_start_date,
-    )
-    plan = current
+    # Lock the draft before reading what to keep from it, so a concurrent save or
+    # accept cannot change it between the read and the write. A plan that is no
+    # longer a draft is "no draft", and a new one is made beside the accepted plan.
+    plan = await draft_plan_for_group(session, group_id)
     if plan is not None:
-        # The read above can be stale by the time we write: an accept that
-        # promoted this very row in between would otherwise have its inputs
-        # overwritten here. Lock and re-read; a plan that is no longer a draft
-        # is "no draft", so a new one is made beside the accepted plan.
         plan = await _relock_draft(session, plan)
+    # With no draft, an old page saving only `exam_date` keeps the live plan's
+    # papers and revision date rather than collapsing them to one paper.
+    base = plan if plan is not None else await accepted_plan_for_group(session, group_id)
+    inputs = _PlanInputs(papers, exam_date, revision_start_date, lessons_per_week, lesson_minutes)
+    specs, revision = _settle_inputs(base, inputs, past_paper_start_date, today)
     if plan is None:
         plan = await _create_draft(
             session,
             organization_id=organization_id,
             group_id=group_id,
-            exam_date=first,
+            exam_date=specs[0].exam_date,
             lessons_per_week=lessons_per_week,
             lesson_minutes=lesson_minutes,
             past_paper_start_date=past_paper_start_date,
         )
+        if plan.papers:
+            # A concurrent save made the draft first: keep what it holds instead.
+            specs, revision = _settle_inputs(plan, inputs, past_paper_start_date, today)
     return await _apply_and_commit(
         session,
         plan,
@@ -467,7 +493,7 @@ async def save_plan_inputs(
         lessons_per_week,
         lesson_minutes,
         past_paper_start_date,
-        revision_start_date,
+        revision,
     )
 
 
