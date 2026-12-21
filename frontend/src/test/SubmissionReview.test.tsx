@@ -930,6 +930,11 @@ test("a link inside the app asks before dropping changed marks", async () => {
   fireEvent.click(screen.getByRole("link", { name: "Fix this" }));
   expect(confirm).toHaveBeenCalled();
   expect(screen.getByRole("heading", { name: "Marks" })).toBeInTheDocument();
+
+  // Opening it in a new tab leaves this page as it is, so nothing is asked.
+  confirm.mockClear();
+  fireEvent.click(screen.getByRole("link", { name: "Fix this" }), { metaKey: true });
+  expect(confirm).not.toHaveBeenCalled();
 });
 
 test("the number box keeps a typed mark to a whole number the question can give", async () => {

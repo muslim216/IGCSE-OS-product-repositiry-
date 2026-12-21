@@ -252,8 +252,11 @@ export default function SubmissionReviewPage() {
     // Capture on the document runs before the router's own click handler, so a
     // "Stay" stops the link before it navigates.
     const onLink = (e: MouseEvent) => {
+      // A new tab or a download leaves this page where it is: nothing to ask.
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey) return;
       const link = (e.target as Element | null)?.closest?.("a[href]");
-      if (!link || link.getAttribute("target") === "_blank") return;
+      if (!link || link.getAttribute("target") === "_blank" || link.hasAttribute("download"))
+        return;
       if (!window.confirm(LEAVE_QUESTION)) {
         e.preventDefault();
         e.stopPropagation();
