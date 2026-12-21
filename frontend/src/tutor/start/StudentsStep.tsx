@@ -45,8 +45,8 @@ export default function StudentsStep({
       <div>
         <p className="text-sm font-medium text-ink-900">Join link for {group.name}</p>
         {link ? (
-          <div className="mt-2 flex items-center gap-3 rounded-lg border border-line bg-surface-muted px-3 py-2">
-            <code className="min-w-0 flex-1 break-all text-sm text-ink-900">{link}</code>
+          <div className="mt-2 flex flex-wrap items-center gap-3 rounded-lg border border-line bg-surface-muted px-3 py-2">
+            <code className="min-w-0 flex-1 basis-56 break-all text-sm text-ink-900">{link}</code>
             {canShare && (
               <Button
                 size="sm"
@@ -64,10 +64,14 @@ export default function StudentsStep({
               variant="secondary"
               size="sm"
               onClick={() =>
-                navigator.clipboard.writeText(link).then(
-                  () => setCopied("yes"),
-                  () => setCopied("no"),
-                )
+                // Inside a promise, so a browser with no clipboard says "no"
+                // rather than throwing before anything can catch it.
+                Promise.resolve()
+                  .then(() => navigator.clipboard.writeText(link))
+                  .then(
+                    () => setCopied("yes"),
+                    () => setCopied("no"),
+                  )
               }
             >
               {copied === "yes" ? "Copied" : "Copy link"}

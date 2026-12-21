@@ -59,9 +59,11 @@ export default function ClassStep({
   const create = useMutation({
     mutationFn: async () => {
       const so = made.current;
-      so.subjectId ??= choice.startsWith("mine-")
-        ? Number(choice.slice("mine-".length))
-        : (await createSubject(chosen!)).id;
+      if (so.subjectId === undefined) {
+        if (choice.startsWith("mine-")) so.subjectId = Number(choice.slice("mine-".length));
+        else if (chosen) so.subjectId = (await createSubject(chosen)).id;
+        else throw new Error("Choose a subject first.");
+      }
       so.groupId ??= (await createGroup(name.trim(), so.subjectId)).id;
       for (const weekday of days) {
         if (so.days.has(weekday)) continue;
@@ -75,12 +77,7 @@ export default function ClassStep({
       }
       // The class stands without it, so a syllabus that fails to upload is said
       // on the next step rather than holding the tutor here.
-      let problem: string | null = null;
-      if (syllabus)
-        await uploadSyllabus(syllabus.name.replace(/\.pdf$/i, ""), syllabus).catch((err) => {
-          problem = `Your class is ready, but the syllabus didn't upload. ${friendlyError(err, "")} You can add it later from Subjects.`;
-        });
-      return { groupId: so.groupId, problem };
+      return { groupId: so.groupId, problem: syllabus ? await syllabusProblem(syllabus) : null };
     },
     onSuccess: ({ groupId, problem }) => onMade(groupId, problem),
   });
@@ -89,9 +86,11 @@ export default function ClassStep({
     e.preventDefault();
     if (ready && !create.isPending) create.mutate();
   }
-  // Once the class exists its name and subject are settled; only the rest of the
-  // request is being tried again.
+  // What a failed press already made is settled: pressing again carries on from
+  // there, so a change to it would be quietly ignored. Lock it instead.
+  const subjectSettled = create.isError && made.current.subjectId !== undefined;
   const settled = create.isError && made.current.groupId !== undefined;
+  const timesSettled = create.isError && made.current.days.size > 0;
 
   return (
     <form onSubmit={onSubmit} className="space-y-5">
@@ -110,7 +109,11 @@ export default function ClassStep({
           />
         </Field>
         <Field label="Subject">
-          <Select value={choice} disabled={settled} onChange={(e) => setChoice(e.target.value)}>
+          <Select
+            value={choice}
+            disabled={subjectSettled}
+            onChange={(e) => setChoice(e.target.value)}
+          >
             <option value="" disabled>
               Choose a subject
             </option>
@@ -138,7 +141,10 @@ export default function ClassStep({
       </div>
 
       {choice === OTHER && (
-        <fieldset className="grid gap-4 rounded-xl border border-line p-4 sm:grid-cols-2">
+        <fieldset
+          disabled={subjectSettled}
+          className="grid gap-4 rounded-xl border border-line p-4 sm:grid-cols-2"
+        >
           <legend className="px-1 text-sm font-medium text-ink-900">Your subject</legend>
           <Field label="Subject name">
             <Input
@@ -228,7 +234,7 @@ export default function ClassStep({
       </fieldset>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Time">
-          <Select value={time} onChange={(e) => setTime(e.target.value)}>
+          <Select value={time} disabled={timesSettled} onChange={(e) => setTime(e.target.value)}>
             {TIME_OPTIONS.map((o) => (
               <option key={o.value} value={o.value}>
                 {o.label}
@@ -237,7 +243,11 @@ export default function ClassStep({
           </Select>
         </Field>
         <Field label="Lesson length">
-          <Select value={minutes} onChange={(e) => setMinutes(Number(e.target.value))}>
+          <Select
+            value={minutes}
+            disabled={timesSettled}
+            onChange={(e) => setMinutes(Number(e.target.value))}
+          >
             {DURATION_OPTIONS.map((o) => (
               <option key={o.value} value={o.value}>
                 {o.label}
@@ -281,4 +291,13 @@ export default function ClassStep({
       </div>
     </form>
   );
+}
+
+async function syllabusProblem(file: File): Promise<string | null> {
+  try {
+    await uploadSyllabus(file.name.replace(/\.pdf$/i, ""), file);
+    return null;
+  } catch (err) {
+    return `Your class is ready, but the syllabus didn't upload. ${friendlyError(err, "")} You can add it later from Subjects.`;
+  }
 }

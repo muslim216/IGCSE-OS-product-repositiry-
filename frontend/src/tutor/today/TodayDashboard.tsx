@@ -61,7 +61,12 @@ export default function TodayDashboard() {
   const later = (state as { later?: boolean } | null)?.later === true;
   // Asked again before sending anyone to the first step: the answer already held
   // may be from before they made the class they have just come from.
-  const deciding = starting && !later && (!dismissals.settled || onboarding.isFetching);
+  // Only while the steps could still be shown: for a tutor who put them aside,
+  // a refetch on returning to the tab must not swap the page for a skeleton.
+  const deciding =
+    starting &&
+    !later &&
+    (!dismissals.settled || (onboarding.isFetching && !dismissals.isHidden(START_KEY)));
   const start = starting && !later && !deciding && !dismissals.isHidden(START_KEY);
 
   // Skeleton on the first answer only. A failed read is retried when the Setup

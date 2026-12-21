@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check } from "lucide-react";
@@ -21,7 +21,8 @@ const LATER = ["Syllabus", "Teaching plan", "Past papers", "Grade boundaries", "
 function Rail({ step }: Readonly<{ step: number }>) {
   return (
     <aside className="text-sm max-lg:hidden">
-      <h2 className="px-3 text-xs font-medium text-ink-500">Three steps</h2>
+      {/* Labels, not headings: the step's own title is the page's first heading. */}
+      <p className="px-3 text-xs font-medium text-ink-500">Three steps</p>
       <ol className="mt-2 space-y-0.5">
         {STEPS.map((label, i) => {
           const done = i + 1 < step;
@@ -51,7 +52,7 @@ function Rail({ step }: Readonly<{ step: number }>) {
           );
         })}
       </ol>
-      <h2 className="mt-6 px-3 text-xs font-medium text-ink-500">Later, when you want</h2>
+      <p className="mt-6 px-3 text-xs font-medium text-ink-500">Later, when you want</p>
       <ul className="mt-2 space-y-1 px-3 text-ink-500">
         {LATER.map((l) => (
           <li key={l}>{l}</li>
@@ -158,6 +159,16 @@ export default function StartPage() {
     // While the link is being shared, so each student appears as they join.
     refetchInterval: step === 2 ? 5000 : false,
   });
+
+  // A new step is a new page: focus its title, as moving to a new page would, so
+  // a keyboard or screen reader carries on from the top and not from nowhere.
+  const shownStep = group.data || step === 1 ? step : null;
+  const lastStep = useRef(shownStep);
+  useEffect(() => {
+    if (shownStep === null || shownStep === lastStep.current) return;
+    lastStep.current = shownStep;
+    document.querySelector<HTMLElement>("main h1, h1")?.focus();
+  }, [shownStep]);
 
   const go = (to: number, id = groupId) =>
     setParams(to === 1 ? {} : { class: String(id), step: String(to) });

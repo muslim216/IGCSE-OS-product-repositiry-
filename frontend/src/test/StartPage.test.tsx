@@ -191,6 +191,26 @@ test("after a failure part way, trying again carries on and never makes a second
   expect(made("/groups")).toHaveLength(1);
 });
 
+test("what a failed press already made is locked, so a change to it is never ignored", async () => {
+  failLessons = 1;
+  open("/tutor/start");
+  await fillClass();
+  next();
+  expect(await screen.findByRole("alert")).toBeInTheDocument();
+  // The subject and class exist and a lesson may too: pressing again carries on
+  // from there, so they can no longer be changed here.
+  expect(screen.getByLabelText("Subject")).toBeDisabled();
+  expect(screen.getByLabelText("Class name")).toBeDisabled();
+});
+
+test("each new step's title takes focus, as a new page would", async () => {
+  open("/tutor/start");
+  await fillClass();
+  next();
+  const title = await screen.findByRole("heading", { level: 1, name: "Add your students" });
+  await waitFor(() => expect(title).toHaveFocus());
+});
+
 test("a syllabus that fails to upload does not hold the tutor back, and is said", async () => {
   failSyllabus = true;
   open("/tutor/start");
