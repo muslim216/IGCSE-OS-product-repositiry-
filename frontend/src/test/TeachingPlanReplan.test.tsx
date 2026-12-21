@@ -109,7 +109,7 @@ test("a class with unrecorded lessons gets a plain banner and a Re-plan button",
   renderView();
   const banner = await screen.findByText(/3 planned lessons haven't been recorded since/);
   expect(banner).toHaveTextContent("Tue 6 Oct");
-  expect(banner).toHaveTextContent("record them, or re-plan from today");
+  expect(banner).toHaveTextContent("Record them, or re-plan from today");
   expect(banner.textContent).not.toMatch(/missed|behind|late/i);
 
   fireEvent.click(screen.getByRole("button", { name: "Re-plan" }));

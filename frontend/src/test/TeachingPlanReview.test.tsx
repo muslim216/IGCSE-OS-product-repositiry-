@@ -52,7 +52,7 @@ test("hand-edited and cancelled are visible plain words; Recorded from the plan 
     ]),
   });
   renderView();
-  await screen.findByText("Week of 11 Jan");
+  await screen.findByText("11 to 17 Jan");
   expect(screen.getByText("hand-edited")).not.toHaveClass("sr-only");
   expect(screen.getByText("hand-edited")).toHaveClass("text-xs", "text-ink-500");
   expect(screen.getByText("cancelled")).not.toHaveClass("sr-only");
@@ -65,9 +65,9 @@ test("hand-edited and cancelled are visible plain words; Recorded from the plan 
 test("a plan wholly in the past still opens on its last week", async () => {
   stub({ accepted: plan([slot(1, "2026-11-02"), slot(2, "2026-11-09")]) });
   renderView();
-  expect(await screen.findByText("Week of 9 Nov 2026")).toBeInTheDocument();
+  expect(await screen.findByText("9 to 15 Nov 2026")).toBeInTheDocument();
   expect(screen.getByText("Earlier: 1 week")).toBeInTheDocument();
-  expect(screen.queryByText("Week of 2 Nov 2026")).toBeNull();
+  expect(screen.queryByText("2 to 8 Nov 2026")).toBeNull();
 });
 
 test("the draft's note stays in the draft section and the cancel note shows with it", async () => {
@@ -106,14 +106,14 @@ test("Re-plan stays reachable while the draft has a note, and while a notice sho
 test("the notice region is mounted before there is anything to say", async () => {
   stub({ accepted: plan([slot(1, "2027-01-14")]) });
   renderView();
-  await screen.findByText("Week of 11 Jan");
+  await screen.findByText("11 to 17 Jan");
   expect(screen.getAllByRole("status").some((el) => el.textContent === "")).toBe(true);
 });
 
 test("row actions are not hidden for a touch laptop: hiding is only for a fine hovering pointer", async () => {
   stub({ accepted: plan([slot(1, "2027-01-14")]) });
   renderView();
-  await screen.findByText("Week of 11 Jan");
+  await screen.findByText("11 to 17 Jan");
   const edit = screen.getByRole("button", { name: /^Edit, 14 Jan/ });
   const group = edit.parentElement as HTMLElement;
   expect(group.className).not.toMatch(/(^|\s)md:opacity-0/);
@@ -132,7 +132,7 @@ test("row actions are not hidden for a touch laptop: hiding is only for a fine h
 test("the actions close after one is used", async () => {
   stub({ accepted: plan([slot(1, "2027-01-14")]) });
   renderView();
-  await screen.findByText("Week of 11 Jan");
+  await screen.findByText("11 to 17 Jan");
   const more = screen.getByRole("button", { name: /^More actions/ });
   fireEvent.click(more);
   expect(more).toHaveAttribute("aria-expanded", "true");
@@ -152,7 +152,7 @@ test("action names contain their visible text and tell rows on one date apart", 
     ]),
   });
   renderView();
-  await screen.findByText("Week of 11 Jan");
+  await screen.findByText("11 to 17 Jan");
   expect(
     screen.getByRole("button", { name: "Cancel lesson, 14 Jan at 09:00, C1 Atoms" }),
   ).toBeInTheDocument();
@@ -164,7 +164,7 @@ test("action names contain their visible text and tell rows on one date apart", 
 test("editing focuses the date, and Cancel or Save returns focus to the row's Edit button", async () => {
   stub({ accepted: plan([slot(1, "2027-01-14")]) });
   renderView();
-  await screen.findByText("Week of 11 Jan");
+  await screen.findByText("11 to 17 Jan");
   fireEvent.click(screen.getByRole("button", { name: /^Edit, 14 Jan/ }));
   expect(screen.getByLabelText("Lesson date")).toHaveFocus();
   fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
@@ -188,7 +188,7 @@ test("'today' for the fold is the tutor's own zone, not the browser's", async ()
   zone.value = "Pacific/Kiritimati";
   stub({ accepted: plan(WEEKS) });
   renderView();
-  expect(await screen.findByText("Week of 18 Jan")).toBeInTheDocument();
-  expect(screen.queryByText("Week of 11 Jan")).toBeNull();
+  expect(await screen.findByText("18 to 24 Jan")).toBeInTheDocument();
+  expect(screen.queryByText("11 to 17 Jan")).toBeNull();
   expect(screen.getByText("Earlier: 3 weeks")).toBeInTheDocument();
 });

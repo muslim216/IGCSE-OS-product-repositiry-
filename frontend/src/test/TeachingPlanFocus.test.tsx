@@ -64,7 +64,7 @@ test("an error from accepting lands in an alert region that was mounted before i
     failAccept: true,
   });
   renderView();
-  await screen.findByText("Week of 11 Jan");
+  await screen.findByText("11 to 17 Jan");
   const region = screen.getByRole("alert");
   expect(region.textContent).toBe("");
   fireEvent.click(screen.getByRole("button", { name: "Accept plan" }));

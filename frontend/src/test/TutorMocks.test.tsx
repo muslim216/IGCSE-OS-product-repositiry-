@@ -137,7 +137,7 @@ test("the upload form sends its fields and never a class", async () => {
     target: { files: [new File(["x"], "paper.pdf", { type: "application/pdf" })] },
   });
   // No scheme chosen: the form says what that costs rather than blocking.
-  expect(screen.getByText(/every one waits for you to check/)).toBeInTheDocument();
+  expect(screen.getByText(/You check every mark before it counts/)).toBeInTheDocument();
   await waitFor(() => expect(add).toBeEnabled());
   fireEvent.click(add);
 

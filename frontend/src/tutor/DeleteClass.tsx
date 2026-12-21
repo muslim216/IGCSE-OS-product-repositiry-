@@ -43,8 +43,7 @@ const LIST_KEYS = [
 ] as const;
 
 /**
- * "Delete class", kept quiet with the class's own settings at the foot of the
- * page. It asks first, in words, because the app has no way back: the data is
+ * "Delete class", kept quiet at the foot of the class's Settings tab. It asks first, in words, because the app has no way back: the data is
  * kept, but nothing here brings the class back.
  */
 export function DeleteClass({ groupId, name }: Readonly<{ groupId: number; name: string }>) {
@@ -74,9 +73,9 @@ export function DeleteClass({ groupId, name }: Readonly<{ groupId: number; name:
   });
 
   return (
-    <section aria-labelledby="class-settings" className="mt-10 border-t border-line pt-6">
-      <h2 id="class-settings" className="text-sm font-medium text-ink-700">
-        Class settings
+    <section aria-labelledby="class-delete" className="border-t border-line pt-6">
+      <h2 id="class-delete" className="text-sm font-medium text-ink-700">
+        Delete this class
       </h2>
       <div className="mt-3">
         <Button

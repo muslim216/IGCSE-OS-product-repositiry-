@@ -7,8 +7,9 @@ import {
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
+  type RefObject,
 } from "react";
-import { NavLink } from "react-router-dom";
+import { NavLink, useLocation } from "react-router-dom";
 import { createPortal } from "react-dom";
 import { usePresence } from "../lib/motion";
 
@@ -100,6 +101,42 @@ function TabBadge({ count }: Readonly<{ count: number }>) {
   );
 }
 
+/** On a phone the bar is wider than the screen, so the tab you are on can be out of
+ *  sight. Only the bar moves, never the page, and only when the tab changes: moving
+ *  it on every render would fight a finger on it. */
+function useTabInView(barRef: RefObject<HTMLElement>, open: string | undefined) {
+  useEffect(() => {
+    const bar = barRef.current;
+    const tab = bar?.querySelector<HTMLElement>('[aria-current="page"], [aria-selected="true"]');
+    if (!bar || !tab || bar.scrollWidth <= bar.clientWidth) return;
+    bar.scrollLeft = tab.offsetLeft - bar.offsetLeft - (bar.clientWidth - tab.offsetWidth) / 2;
+  }, [barRef, open]);
+}
+
+/** Its own component because only a bar of links may ask the router where it is. */
+function LinkTabs({
+  label,
+  items,
+  bar,
+}: Readonly<{ label: string; items: TabItem[]; bar: string }>) {
+  const barRef = useRef<HTMLElement>(null);
+  useTabInView(barRef, useLocation().pathname);
+  return (
+    <nav ref={barRef} aria-label={label} className={bar}>
+      {items.map((t) => (
+        <NavLink
+          key={t.id}
+          to={t.to as string}
+          className={({ isActive }) => `${TAB_BASE} ${tabTone(isActive)}`}
+        >
+          {t.label}
+          {t.badge ? <TabBadge count={t.badge} /> : null}
+        </NavLink>
+      ))}
+    </nav>
+  );
+}
+
 /**
  * The page's section tabs. Items with `to` are links to routes (a nav landmark,
  * `aria-current` on the open one); without it they are buttons in a tablist
@@ -124,28 +161,15 @@ export function Tabs({
   className?: string;
 }>) {
   const refs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const barRef = useRef<HTMLDivElement>(null);
+  useTabInView(barRef, selected);
   // No negative margin on the tabs: inside an overflow container it made the bar
   // scroll by 1px and clipped the underline. Each tab's own 2px underline sits
   // directly on the bar's rule instead.
   // On a phone the bar scrolls: the fade at its right edge is the hint that more
   // tabs are there, and the padding keeps the last one clear of it.
   const bar = `flex gap-6 overflow-x-auto border-b border-line max-sm:pr-8 max-sm:[mask-image:linear-gradient(to_right,black_calc(100%-2rem),transparent)] ${className}`;
-  if (items.every((t) => t.to)) {
-    return (
-      <nav aria-label={label} className={bar}>
-        {items.map((t) => (
-          <NavLink
-            key={t.id}
-            to={t.to as string}
-            className={({ isActive }) => `${TAB_BASE} ${tabTone(isActive)}`}
-          >
-            {t.label}
-            {t.badge ? <TabBadge count={t.badge} /> : null}
-          </NavLink>
-        ))}
-      </nav>
-    );
-  }
+  if (items.every((t) => t.to)) return <LinkTabs label={label} items={items} bar={bar} />;
   function onKey(e: ReactKeyboardEvent<HTMLButtonElement>, i: number) {
     const to = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: items.length - 1 }[e.key];
     if (to === undefined) return;
@@ -153,7 +177,7 @@ export function Tabs({
     refs.current[items[(to + items.length) % items.length].id]?.focus();
   }
   return (
-    <div role="tablist" aria-label={label} className={bar}>
+    <div ref={barRef} role="tablist" aria-label={label} className={bar}>
       {items.map((t, i) => {
         const on = selected === t.id;
         return (
@@ -517,6 +541,11 @@ export function Modal({
   );
 }
 
+/** Long enough to read: four seconds, and one more for every fifteen words past
+    ten. */
+export const toastMs = (message: string) =>
+  4000 + (Math.max(0, message.split(/\s+/).length - 10) / 15) * 1000;
+
 /** Subtle success confirmation: a small self-dismissing toast, never a banner. */
 export function useToast(): { toast: ReactNode; showToast: (message: string) => void } {
   const [message, setMessage] = useState<string | null>(null);
@@ -525,7 +554,7 @@ export function useToast(): { toast: ReactNode; showToast: (message: string) => 
   const showToast = useCallback((next: string) => {
     setMessage(next);
     clearTimeout(timer.current);
-    timer.current = setTimeout(() => setMessage(null), 3500);
+    timer.current = setTimeout(() => setMessage(null), toastMs(next));
   }, []);
 
   useEffect(() => () => clearTimeout(timer.current), []);
@@ -538,7 +567,7 @@ export function useToast(): { toast: ReactNode; showToast: (message: string) => 
     <div
       aria-live="polite"
       data-live-region
-      className="pointer-events-none fixed inset-x-0 bottom-6 z-50 flex justify-center"
+      className="pointer-events-none fixed inset-x-0 bottom-6 z-50 flex justify-center px-4 max-md:bottom-[calc(5rem+env(safe-area-inset-bottom))]"
     >
       {mounted && (
         <p

@@ -30,7 +30,7 @@ import { formatDate } from "../lib/dates";
  * filled with the classifieds and the shared files and recordings, and that
  * settings and syllabus setup stay out of it. So this page only reads: adding
  * and removing stay where they are (a classified from "Set homework", a file or
- * recording from the class's Resources tab), and a sentence under the header points
+ * recording from the class's Materials tab), and a sentence under the header points
  * at where syllabuses went so nobody who remembers them here is stranded.
  *
  * Each section is its own query, so one failing shows its own error with a retry
@@ -272,7 +272,7 @@ function ByClass({ rows }: { rows: LibraryResource[] }) {
       {[...byClass.entries()].map(([groupId, g]) => (
         <div key={groupId}>
           <h3 className="font-medium text-ink-900">
-            <Link to={`/tutor/groups/${groupId}/resources`} className={linkClass}>
+            <Link to={`/tutor/groups/${groupId}/materials`} className={linkClass}>
               {g.name}
             </Link>
           </h3>
@@ -314,7 +314,7 @@ function ResourcesSection({
           empty={
             <EmptyState
               title={emptyTitle}
-              hint="Add one from a class's Resources tab."
+              hint="Add one from a class's Materials tab."
               action={
                 <Link to="/tutor/classes" className={linkClass}>
                   Choose a class
@@ -328,7 +328,7 @@ function ResourcesSection({
         {resources.data?.length === LIBRARY_RESOURCE_LIMIT && (
           <p className="mt-3 text-xs text-ink-500">
             Showing the {LIBRARY_RESOURCE_LIMIT} most recent. Older ones are in each class&apos;s
-            Resources tab.
+            Materials tab.
           </p>
         )}
       </div>

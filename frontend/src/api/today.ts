@@ -47,6 +47,7 @@ export const todayView = () => api<TodayView>("/api/v1/today");
     (coherence B). Every absent measurement is null, never 0 (PROD-2). */
 export type TodayOverview = components["schemas"]["TodayOverview"];
 export type WeekGlance = components["schemas"]["WeekGlance"];
+export type WeekLesson = components["schemas"]["WeekLesson"];
 export type AgendaItem = components["schemas"]["AgendaItem"];
 export type ClassCard = components["schemas"]["ClassCard"];
 export type ClassAttention = components["schemas"]["ClassAttention"];

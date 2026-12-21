@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   getPastPaper,
@@ -11,7 +11,7 @@ import {
   retryPastPaper,
   uploadPastPaper,
 } from "../api/pastPapers";
-import { listSubjects } from "../api/groups";
+import { listSubjects, type Subject } from "../api/groups";
 import { AuthFileLink } from "../components/AuthFile";
 import { Button, Field, FileInput, Input, Select } from "../components/controls";
 import { ConfirmDialog, ErrorState, PageHeader, SectionSkeleton } from "../components/page";
@@ -28,7 +28,8 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 /** What a paper is called to the tutor. Until the AI has read it a paper has
  *  no name, and several "Untitled paper" rows name none of them — the file is
  *  what the tutor uploaded and will recognise. */
-const nameOf = (p: PaperRow) => (p.title === null && p.paper_name ? p.paper_name : p.display_title);
+export const nameOf = (p: PaperRow) =>
+  p.title === null && p.paper_name ? p.paper_name : p.display_title;
 
 /** The one status line a paper gets — never two.
  *
@@ -52,7 +53,7 @@ const nameOf = (p: PaperRow) => (p.title === null && p.paper_name ? p.paper_name
  * read it again, or swap in a clearer copy, and either way students keep the
  * one paper they already have.
  */
-function statusLine(p: PaperRow): string {
+export function statusLine(p: PaperRow): string {
   if (p.extraction_error)
     return "Couldn't read this paper. Try again, or upload a clearer copy — a clean PDF works best.";
   if (p.question_count > 0) {
@@ -129,6 +130,10 @@ function PaperQuestions({ paperId, name }: { paperId: number; name: string }) {
   );
 }
 
+/** The subject an address asks for, if it is one of the tutor's own. */
+const linkedSubject = (subjects: Subject[] | undefined, asked: string | null) =>
+  subjects?.find((s) => String(s.id) === asked) ? asked! : "";
+
 export default function PastPapersPage() {
   const queryClient = useQueryClient();
   const { hash } = useLocation();
@@ -145,6 +150,7 @@ export default function PastPapersPage() {
 
   const [subjectId, setSubjectId] = useState("");
   const [subjectTouched, setSubjectTouched] = useState(false);
+  const [params] = useSearchParams();
 
   // A paper waiting on a fix leads the list: it is the one row asking something
   // of the tutor. Otherwise newest first, as the API sends them.
@@ -161,7 +167,11 @@ export default function PastPapersPage() {
   // tutor working in one subject is not asked to say it twice. Derived rather
   // than copied into state, and only until the tutor touches the form's own
   // select: after that its value wins, an empty choice included.
-  const formSubjectId = subjectTouched ? subjectId : picked;
+  // A class with no papers yet links here with its subject too: the list has
+  // nothing to show for it, but the form is the reason for coming.
+  const formSubjectId = subjectTouched
+    ? subjectId
+    : picked || linkedSubject(subjects.data, params.get("subject"));
 
   const [duration, setDuration] = useState("");
   const [paper, setPaper] = useState<File | null>(null);
@@ -353,8 +363,8 @@ export default function PastPapersPage() {
             </div>
             <p className="text-sm text-ink-500">
               {markScheme
-                ? "Marks that match the scheme and read clearly are finalized for you; the rest come to you to check."
-                : "Without the official mark scheme, no mark is finalized for you — every one comes to you to check before it counts."}{" "}
+                ? "The AI marks against your scheme, and you check every mark before it counts."
+                : "The AI marks better with the official mark scheme. You check every mark before it counts."}{" "}
               Students can open the question paper but never the mark scheme.
             </p>
 

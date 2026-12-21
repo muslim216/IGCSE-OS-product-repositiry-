@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { listLessons } from "../../api/groups";
+import { listGroupAssignments } from "../../api/homework";
 import { getPlan } from "../../api/teachingPlan";
 import { Button } from "../../components/controls";
 import { useGroupContext } from "../GroupLayout";
@@ -11,8 +12,9 @@ import TeachingPlanInputs from "../TeachingPlanInputs";
 import TeachingPlanView from "../TeachingPlanView";
 import TimetableEditor from "../TimetableEditor";
 
-/** The plan first; recording and settings are one button each. */
-export default function ScheduleTab() {
+/** The class's landing tab: the plan first; recording and settings are one
+ *  button each. */
+export default function PlanTab() {
   const { group, groupId } = useGroupContext();
   const [params, setParams] = useSearchParams();
 
@@ -52,6 +54,13 @@ export default function ScheduleTab() {
     setSettingsOpen(true);
   }
 
+  // Shown beside the week it is due in. Without it the plan simply says nothing
+  // about homework, so a failed load needs no words here: the Homework tab has them.
+  const homework = useQuery({
+    queryKey: ["assignments", groupId],
+    queryFn: () => listGroupAssignments(groupId),
+  });
+
   function closeRecording(saved: boolean) {
     setRecording(false);
     if (saved) setRecordedNote("Lesson recorded.");
@@ -61,6 +70,17 @@ export default function ScheduleTab() {
 
   return (
     <div className="space-y-6">
+      {group.member_count === 0 && (
+        <p className="rounded-lg bg-surface-muted px-4 py-3 text-sm text-ink-700">
+          No students have joined yet.{" "}
+          <Link
+            to={`/tutor/groups/${groupId}/students`}
+            className="font-medium text-brand-600 hover:text-brand-700"
+          >
+            Share the join link
+          </Link>
+        </p>
+      )}
       <div className="flex flex-wrap items-center gap-3">
         <div className="flex items-center">
           <Button
@@ -120,7 +140,12 @@ export default function ScheduleTab() {
         <TeachingPlanInputs key={groupId} groupId={groupId} />
       </section>
 
-      <TeachingPlanView key={`view-${groupId}`} groupId={groupId} subjectId={group.subject.id} />
+      <TeachingPlanView
+        key={`view-${groupId}`}
+        groupId={groupId}
+        subjectId={group.subject.id}
+        homework={homework.data}
+      />
       <RecordedLessons key={`recorded-${groupId}`} groupId={groupId} />
     </div>
   );

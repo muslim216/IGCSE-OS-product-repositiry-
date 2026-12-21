@@ -59,7 +59,7 @@ afterEach(() => {
 });
 
 test("?slot= pre-fills from that planned lesson, not the earliest unstarted one", async () => {
-  window.history.pushState({}, "", "/tutor/groups/5/schedule?slot=9");
+  window.history.pushState({}, "", "/tutor/groups/5/plan?slot=9");
   const urls = stub(true);
   renderForm();
   await waitFor(() => expect(screen.getByRole("checkbox", { name: /Bonding/ })).toBeChecked());
@@ -68,7 +68,7 @@ test("?slot= pre-fills from that planned lesson, not the earliest unstarted one"
 });
 
 test("a slot that is no longer open says so and does not borrow another lesson's topics", async () => {
-  window.history.pushState({}, "", "/tutor/groups/5/schedule?slot=9");
+  window.history.pushState({}, "", "/tutor/groups/5/plan?slot=9");
   stub(false);
   renderForm();
   expect(
@@ -82,7 +82,7 @@ test("a slot that is no longer open says so and does not borrow another lesson's
 });
 
 test("a junk slot parameter is ignored", async () => {
-  window.history.pushState({}, "", "/tutor/groups/5/schedule?slot=abc");
+  window.history.pushState({}, "", "/tutor/groups/5/plan?slot=abc");
   const urls = stub(true);
   renderForm();
   await waitFor(() => expect(screen.getByRole("checkbox", { name: /Atoms/ })).toBeChecked());
@@ -90,7 +90,7 @@ test("a junk slot parameter is ignored", async () => {
 });
 
 test("after a successful save the ?slot= override is cleared so the next lesson prefills", async () => {
-  window.history.pushState({}, "", "/tutor/groups/5/schedule?slot=9");
+  window.history.pushState({}, "", "/tutor/groups/5/plan?slot=9");
   const urls = stub(true);
   const fetchMock = globalThis.fetch as unknown as ReturnType<typeof vi.fn>;
   const inner = fetchMock.getMockImplementation()!;
@@ -112,7 +112,7 @@ test("after a successful save the ?slot= override is cleared so the next lesson 
 });
 
 test("?date= dates the lesson that day, not the slot's own date (Record on today's agenda)", async () => {
-  window.history.pushState({}, "", "/tutor/groups/5/schedule?slot=9&date=2026-10-07");
+  window.history.pushState({}, "", "/tutor/groups/5/plan?slot=9&date=2026-10-07");
   stub(true);
   renderForm();
   await waitFor(() => expect(screen.getByRole("checkbox", { name: /Bonding/ })).toBeChecked());
@@ -120,7 +120,7 @@ test("?date= dates the lesson that day, not the slot's own date (Record on today
 });
 
 test("a malformed ?date= is ignored and the slot's date is used", async () => {
-  window.history.pushState({}, "", "/tutor/groups/5/schedule?slot=9&date=tomorrow");
+  window.history.pushState({}, "", "/tutor/groups/5/plan?slot=9&date=tomorrow");
   stub(true);
   renderForm();
   await waitFor(() => expect(screen.getByRole("checkbox", { name: /Bonding/ })).toBeChecked());
@@ -128,7 +128,7 @@ test("a malformed ?date= is ignored and the slot's date is used", async () => {
 });
 
 test("an impossible calendar date is rejected with a notice, not silently replaced", async () => {
-  window.history.pushState({}, "", "/tutor/groups/5/schedule?slot=9&date=2026-02-30");
+  window.history.pushState({}, "", "/tutor/groups/5/plan?slot=9&date=2026-02-30");
   stub(true);
   renderForm();
   expect(await screen.findByText(/wasn't a real date/)).toBeInTheDocument();
@@ -136,14 +136,14 @@ test("an impossible calendar date is rejected with a notice, not silently replac
 });
 
 test("a junk slot parameter is said so", async () => {
-  window.history.pushState({}, "", "/tutor/groups/5/schedule?slot=abc");
+  window.history.pushState({}, "", "/tutor/groups/5/plan?slot=abc");
   stub(true);
   renderForm();
   expect(await screen.findByText(/couldn't be identified/)).toBeInTheDocument();
 });
 
 test("a valid ?date= still prefills when the plan has no suggestion", async () => {
-  window.history.pushState({}, "", "/tutor/groups/5/schedule?date=2026-10-07");
+  window.history.pushState({}, "", "/tutor/groups/5/plan?date=2026-10-07");
   stub(true);
   const fetchMock = globalThis.fetch as unknown as ReturnType<typeof vi.fn>;
   const inner = fetchMock.getMockImplementation()!;

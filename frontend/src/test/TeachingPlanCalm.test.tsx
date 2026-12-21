@@ -29,22 +29,22 @@ pinTodayToWednesday();
 test("this week and the next three are open; earlier and later weeks are folded and not rendered", async () => {
   stub({ accepted: plan(WEEKS) });
   renderView();
-  expect(await screen.findByText("Week of 11 Jan")).toBeInTheDocument();
-  expect(screen.getByText("Week of 1 Feb")).toBeInTheDocument();
+  expect(await screen.findByText("11 to 17 Jan")).toBeInTheDocument();
+  expect(screen.getByText("1 to 7 Feb")).toBeInTheDocument();
   expect(screen.getByText("Earlier: 2 weeks")).toBeInTheDocument();
   expect(screen.getByText("Later: 2 weeks")).toBeInTheDocument();
   // Folded rows are not in the page at all until opened.
-  expect(screen.queryByText("Week of 8 Feb")).toBeNull();
-  expect(screen.queryByText("Week of 4 Jan")).toBeNull();
+  expect(screen.queryByText("8 to 14 Feb")).toBeNull();
+  expect(screen.queryByText("4 to 10 Jan")).toBeNull();
   fireEvent.click(screen.getByText("Later: 2 weeks"));
-  expect(await screen.findByText("Week of 8 Feb")).toBeInTheDocument();
-  expect(screen.getByText("Week of 15 Feb")).toBeInTheDocument();
+  expect(await screen.findByText("8 to 14 Feb")).toBeInTheDocument();
+  expect(screen.getByText("15 to 21 Feb")).toBeInTheDocument();
 });
 
 test("a plan wholly in the future still opens on its first weeks", async () => {
   stub({ accepted: plan([slot(1, "2027-03-01"), slot(2, "2027-03-08")]) });
   renderView();
-  expect(await screen.findByText("Week of 1 Mar")).toBeInTheDocument();
+  expect(await screen.findByText("1 to 7 Mar")).toBeInTheDocument();
   expect(screen.queryByText(/Earlier:/)).toBeNull();
 });
 
@@ -56,8 +56,8 @@ test("a taught lesson shows one tick with text for screen readers, an untaught o
     ]),
   });
   renderView();
-  await screen.findByText("Week of 11 Jan");
-  const rows = screen.getAllByRole("listitem");
+  await screen.findByText("11 to 17 Jan");
+  const rows = Array.from(document.querySelectorAll<HTMLElement>("li[data-slot-id]"));
   const taught = within(rows[0]);
   expect(taught.getByText("taught")).toHaveClass("sr-only");
   expect(rows[0].querySelector("svg")).not.toBeNull();
@@ -69,7 +69,7 @@ test("a taught lesson shows one tick with text for screen readers, an untaught o
 test("Edit and Cancel are focusable controls revealed by focus, and a labelled ... button opens them on touch", async () => {
   stub({ accepted: plan([slot(1, "2027-01-14")]) });
   renderView();
-  await screen.findByText("Week of 11 Jan");
+  await screen.findByText("11 to 17 Jan");
   const edit = screen.getByRole("button", { name: "Edit, 14 Jan, C1 Atoms" });
   const group = edit.parentElement as HTMLElement;
   // Hover or focus reveals them on a wide screen; they are never mouse-only.

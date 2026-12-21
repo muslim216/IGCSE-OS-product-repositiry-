@@ -2,12 +2,12 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { afterEach, expect, test, vi } from "vitest";
-import ScheduleTab from "../tutor/tabs/ScheduleTab";
+import PlanTab from "../tutor/tabs/PlanTab";
 
 /* T-078: the plan first, "Record a lesson" one button, settings behind one button. */
 
 vi.mock("../tutor/GroupLayout", () => ({
-  useGroupContext: () => ({ group: { subject: { id: 3 } }, groupId: 5 }),
+  useGroupContext: () => ({ group: { subject: { id: 3 }, member_count: 4 }, groupId: 5 }),
 }));
 
 const PLAN_BODY = { id: 1, exam_date: "2027-05-10", breaks: [], slots: [] };
@@ -49,7 +49,7 @@ function renderTab(entry = "/") {
   return render(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[entry]}>
-        <ScheduleTab />
+        <PlanTab />
       </MemoryRouter>
     </QueryClientProvider>,
   );
@@ -184,7 +184,7 @@ test("saving a lesson clears ?slot= and ?date= through the router", async () => 
   render(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={["/?date=2027-01-05&settings=0"]}>
-        <ScheduleTab />
+        <PlanTab />
         <Where />
       </MemoryRouter>
     </QueryClientProvider>,

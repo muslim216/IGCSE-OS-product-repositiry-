@@ -22,7 +22,7 @@ const KIND_LABEL: Record<Resource["kind"], string> = {
 
 /**
  * Keyed by class, so everything below starts over with each one. Moving from
- * one class's Resources tab to another's can keep this mounted — same route
+ * one class's Materials tab to another's can keep this mounted — same route
  * element, and a class already in the cache never drops the layout to its
  * skeleton — and an open "Remove …?" dialog then carried over: confirming it
  * would delete a file from the class the tutor had just left.

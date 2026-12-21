@@ -263,8 +263,8 @@ export default function MarkedMocks() {
           </div>
           <p className="text-sm text-ink-500">
             {markScheme
-              ? "Marks that match the scheme and read clearly are finalized for you; the rest come to you to check."
-              : "Without a mark scheme, no mark is finalized for you — every one waits for you to check it before it counts."}
+              ? "The AI marks against your scheme, and you check every mark before it counts."
+              : "The AI marks better with a mark scheme. You check every mark before it counts."}
           </p>
           {error && (
             <p role="alert" className="text-sm text-risk-600">

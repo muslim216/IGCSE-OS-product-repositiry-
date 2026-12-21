@@ -79,7 +79,7 @@ test("the tutor upload form has nothing to type but the subject and files", asyn
   expect(button).toBeDisabled();
   // The mark scheme is optional now, and the form says what skipping it costs
   // rather than blocking the upload.
-  expect(screen.getByText(/no mark is finalized for you/)).toBeInTheDocument();
+  expect(screen.getByText(/You check every mark before it counts/)).toBeInTheDocument();
   expect(screen.queryByPlaceholderText(/Session/)).not.toBeInTheDocument();
   expect(screen.queryByPlaceholderText(/Paper, e.g./)).not.toBeInTheDocument();
 });
