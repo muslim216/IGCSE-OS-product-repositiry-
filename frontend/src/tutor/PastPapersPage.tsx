@@ -11,7 +11,7 @@ import {
   retryPastPaper,
   uploadPastPaper,
 } from "../api/pastPapers";
-import { listSubjects } from "../api/groups";
+import { listSubjects, type Subject } from "../api/groups";
 import { AuthFileLink } from "../components/AuthFile";
 import { Button, Field, FileInput, Input, Select } from "../components/controls";
 import { ConfirmDialog, ErrorState, PageHeader, SectionSkeleton } from "../components/page";
@@ -130,6 +130,10 @@ function PaperQuestions({ paperId, name }: { paperId: number; name: string }) {
   );
 }
 
+/** The subject an address asks for, if it is one of the tutor's own. */
+const linkedSubject = (subjects: Subject[] | undefined, asked: string | null) =>
+  subjects?.find((s) => String(s.id) === asked) ? asked! : "";
+
 export default function PastPapersPage() {
   const queryClient = useQueryClient();
   const { hash } = useLocation();
@@ -165,9 +169,9 @@ export default function PastPapersPage() {
   // select: after that its value wins, an empty choice included.
   // A class with no papers yet links here with its subject too: the list has
   // nothing to show for it, but the form is the reason for coming.
-  const asked = params.get("subject") ?? "";
-  const linked = subjects.data?.some((s) => String(s.id) === asked) ? asked : "";
-  const formSubjectId = subjectTouched ? subjectId : picked || linked;
+  const formSubjectId = subjectTouched
+    ? subjectId
+    : picked || linkedSubject(subjects.data, params.get("subject"));
 
   const [duration, setDuration] = useState("");
   const [paper, setPaper] = useState<File | null>(null);

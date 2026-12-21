@@ -24,7 +24,7 @@ function buildTree(topics: Topic[]): TopicNode[] {
   return roots;
 }
 
-function TopicRow({ node, scores }: { node: TopicNode; scores: Map<string, number> }) {
+function TopicRow({ node, scores }: Readonly<{ node: TopicNode; scores: Map<string, number> }>) {
   const score = scores.get(node.code);
   return (
     <li>

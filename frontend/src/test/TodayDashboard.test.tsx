@@ -1005,7 +1005,7 @@ test("what needs the tutor comes before today's lessons and the classes", async 
   const headings = await waitFor(() => {
     const found = screen
       .getAllByRole("heading", { level: 2 })
-      .map((h) => h.textContent?.replace(/\d+$/, ""))
+      .map((h) => h.textContent?.replace(/\s*\d+$/, ""))
       .filter((t) => order.includes(t ?? ""));
     expect(found).toHaveLength(order.length);
     return found;

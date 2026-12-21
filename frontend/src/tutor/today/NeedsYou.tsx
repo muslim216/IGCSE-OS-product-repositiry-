@@ -62,7 +62,7 @@ export default function NeedsYou({
         id="needs-you-heading"
         className="flex items-center gap-2 px-4 py-3 text-sm font-semibold text-ink-900"
       >
-        Needs you
+        Needs you{" "}
         <span className="rounded-full bg-brand-50 px-2 text-xs font-semibold leading-5 text-brand-700">
           {waiting}
         </span>
@@ -74,7 +74,7 @@ export default function NeedsYou({
             to={`/tutor/submissions/${r.submission_id}`}
             title={r.assignment_title}
             detail={`${r.student_name} · ${r.group_name}`}
-            why={`Asked for a re-mark${r.reason ? `: “${r.reason}”` : ""}`}
+            why={r.reason ? `Asked for a re-mark: “${r.reason}”` : "Asked for a re-mark"}
           />
         ))}
         {shownRest.map((item) => (

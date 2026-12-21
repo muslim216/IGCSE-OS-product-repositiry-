@@ -622,6 +622,34 @@ async def build_overview(
     )
 
 
+def _timetable_rows(
+    group_id: int, by_weekday: dict[int, time], week_start: date, made_on: date
+) -> list[WeekLesson]:
+    days = [(week_start + timedelta(days=weekday), start) for weekday, start in by_weekday.items()]
+    return [
+        WeekLesson(group_id=group_id, lesson_date=day, start_time=start)
+        for day, start in days
+        if day >= made_on
+    ]
+
+
+def _slot_lesson(
+    s: SlotRow, lesson: Lesson | None, timetables: dict[int, dict[int, time]]
+) -> WeekLesson:
+    # A recorded lesson's own day and time win: it is what happened.
+    day = lesson.date if lesson else s.scheduled_date
+    planned = effective_start_time(s.start_time, timetables.get(s.group_id, {}), day)
+    return WeekLesson(
+        group_id=s.group_id,
+        lesson_date=day,
+        start_time=(lesson.start_time if lesson else None) or planned,
+        chapter_title=s.chapter_title,
+        slot_id=s.slot_id,
+        lesson_id=s.lesson_id,
+        recorded=s.lesson_id is not None or s.started,
+    )
+
+
 def _week_lessons(
     slots: list[SlotRow],
     lessons: list[Lesson],
@@ -638,20 +666,7 @@ def _week_lessons(
     rows: list[WeekLesson] = []
     for s in slots:
         lesson = recorded.pop(s.lesson_id, None) if s.lesson_id is not None else None
-        # A recorded lesson's own day and time win: it is what happened.
-        day = lesson.date if lesson else s.scheduled_date
-        planned = effective_start_time(s.start_time, timetables.get(s.group_id, {}), day)
-        rows.append(
-            WeekLesson(
-                group_id=s.group_id,
-                lesson_date=day,
-                start_time=(lesson.start_time if lesson else None) or planned,
-                chapter_title=s.chapter_title,
-                slot_id=s.slot_id,
-                lesson_id=s.lesson_id,
-                recorded=s.lesson_id is not None or s.started,
-            )
-        )
+        rows.append(_slot_lesson(s, lesson, timetables))
     for lesson in recorded.values():
         rows.append(
             WeekLesson(
@@ -664,12 +679,12 @@ def _week_lessons(
         )
     taught_days = {(lesson.group_id, lesson.date) for lesson in lessons}
     for group_id, by_weekday in timetables.items():
-        if group_id in plan_groups:
-            continue
-        for weekday, start in by_weekday.items():
-            day = week_start + timedelta(days=weekday)
-            if day >= made_on[group_id] and (group_id, day) not in taught_days:
-                rows.append(WeekLesson(group_id=group_id, lesson_date=day, start_time=start))
+        if group_id not in plan_groups:
+            rows += [
+                row
+                for row in _timetable_rows(group_id, by_weekday, week_start, made_on[group_id])
+                if (group_id, row.lesson_date) not in taught_days
+            ]
     rows.sort(key=lambda r: (r.lesson_date, r.start_time or time.max, r.group_id, r.slot_id or 0))
     return rows
 

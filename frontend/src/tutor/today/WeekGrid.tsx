@@ -112,13 +112,8 @@ export default function WeekGrid({
       ) : (
         <>
           <WeekList days={days} lessons={lessons} classes={classes} today={today} />
-          {/* Focusable, so the scroll on a narrow screen is reachable by keyboard. */}
-          <div
-            role="region"
-            aria-label="The week, day by day"
-            tabIndex={0}
-            className="overflow-x-auto rounded-xl border border-line bg-surface max-md:hidden"
-          >
+          {/* Each row holds links, so a keyboard scrolls it by moving through them. */}
+          <div className="overflow-x-auto rounded-xl border border-line bg-surface max-md:hidden">
             <table className="w-full min-w-[56rem] table-fixed border-collapse text-left">
               <thead>
                 <tr>
