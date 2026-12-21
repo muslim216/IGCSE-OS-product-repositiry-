@@ -191,6 +191,26 @@ test("after a failure part way, trying again carries on and never makes a second
   expect(made("/groups")).toHaveLength(1);
 });
 
+test("a lesson day already made stays ticked after a failure part way", async () => {
+  open("/tutor/start");
+  await fillClass();
+  // Monday's lesson goes through; Wednesday's fails.
+  let first = true;
+  const original = globalThis.fetch as typeof fetch;
+  vi.stubGlobal("fetch", async (...args: Parameters<typeof fetch>) => {
+    const url = String(args[0]);
+    if (url.includes("/groups/5/lessons") && !first)
+      return new Response(JSON.stringify({ detail: "Down" }), { status: 500 });
+    if (url.includes("/groups/5/lessons")) first = false;
+    return original(...args);
+  });
+  next();
+  expect(await screen.findByRole("alert")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Monday" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Wednesday" })).toBeEnabled();
+  expect(screen.getByLabelText("Time")).toBeDisabled();
+});
+
 test("what a failed press already made is locked, so a change to it is never ignored", async () => {
   failLessons = 1;
   open("/tutor/start");

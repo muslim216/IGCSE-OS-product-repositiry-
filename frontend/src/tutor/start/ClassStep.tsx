@@ -207,10 +207,13 @@ export default function ClassStep({
         <div className="mt-2 flex flex-wrap gap-2">
           {WEEKDAYS.map((day, weekday) => {
             const on = days.includes(weekday);
+            // A lesson already made on this day stays, so un-ticking it can't be offered.
+            const kept = create.isError && made.current.days.has(weekday);
             return (
               <button
                 key={day}
                 type="button"
+                disabled={kept}
                 aria-pressed={on}
                 aria-label={day}
                 onClick={() =>
@@ -224,7 +227,7 @@ export default function ClassStep({
                   on
                     ? "border-brand-600 bg-brand-600 text-white"
                     : "border-line-control text-ink-900 hover:border-brand-600"
-                }`}
+                } disabled:cursor-not-allowed disabled:opacity-60`}
               >
                 {day.slice(0, 3)}
               </button>
