@@ -856,3 +856,92 @@ test("closing the tab asks first only when a mark has not been saved", async () 
   fireEvent.click(pick);
   expect(closing()).toBe(true);
 });
+
+const closingAsks = () => {
+  const event = new Event("beforeunload", { cancelable: true });
+  window.dispatchEvent(event);
+  return event.defaultPrevented;
+};
+
+test("marks hold still while a save is on its way, and a finished save clears the warning", async () => {
+  stubSubmission([mark({ question_id: 1, max_marks: 2, final_marks: 1 })]);
+  const original = globalThis.fetch as typeof fetch;
+  let release: () => void = () => {};
+  const gate = new Promise<void>((r) => (release = r));
+  vi.stubGlobal("fetch", async (...args: Parameters<typeof fetch>) => {
+    if ((args[1]?.method ?? "GET") === "PUT") await gate;
+    return original(...args);
+  });
+  renderPage();
+  fireEvent.click(await screen.findByRole("button", { name: "Question 1: 2 of 2" }));
+  fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
+
+  // A tap now would miss the save, so none can land, and Return waits too.
+  await waitFor(() =>
+    expect(screen.getByRole("button", { name: "Question 1: 0 of 2" })).toBeDisabled(),
+  );
+  expect(screen.getByRole("button", { name: "Return marks" })).toBeDisabled();
+  expect(closingAsks()).toBe(true);
+
+  release();
+  await waitFor(() =>
+    expect(screen.getByRole("button", { name: "Question 1: 0 of 2" })).toBeEnabled(),
+  );
+  expect(closingAsks()).toBe(false);
+});
+
+test("Skip asks before dropping marks that were changed, and stays on a no", async () => {
+  stubSubmission([mark({ question_id: 1, max_marks: 2, final_marks: 1 })], [1, 2]);
+  const confirm = vi.fn(() => false);
+  vi.stubGlobal("confirm", confirm);
+  renderPage("/tutor/submissions/1?queue=review");
+  fireEvent.click(await screen.findByRole("button", { name: "Question 1: 2 of 2" }));
+  fireEvent.click(screen.getByRole("button", { name: "Skip" }));
+  expect(confirm).toHaveBeenCalledWith("Leave without saving the marks you changed?");
+  expect(screen.getByText("Reviewing 1 of 2")).toBeInTheDocument();
+
+  confirm.mockReturnValue(true);
+  fireEvent.click(screen.getByRole("button", { name: "Skip" }));
+  expect(await screen.findByText("Reviewing 2 of 2")).toBeInTheDocument();
+});
+
+test("Skip with nothing changed moves on without asking", async () => {
+  stubSubmission([mark({ question_id: 1, max_marks: 2, final_marks: 1 })], [1, 2]);
+  const confirm = vi.fn(() => false);
+  vi.stubGlobal("confirm", confirm);
+  renderPage("/tutor/submissions/1?queue=review");
+  fireEvent.click(await screen.findByRole("button", { name: "Skip" }));
+  expect(await screen.findByText("Reviewing 2 of 2")).toBeInTheDocument();
+  expect(confirm).not.toHaveBeenCalled();
+});
+
+test("a link inside the app asks before dropping changed marks", async () => {
+  stubSubmission(
+    [mark({ question_id: 1, max_marks: 2, final_marks: 1 })],
+    [],
+    "needs_review",
+    null,
+    1,
+  );
+  const confirm = vi.fn(() => false);
+  vi.stubGlobal("confirm", confirm);
+  renderPage();
+  fireEvent.click(await screen.findByRole("button", { name: "Question 1: 2 of 2" }));
+  fireEvent.click(screen.getByRole("link", { name: "Fix this" }));
+  expect(confirm).toHaveBeenCalled();
+  expect(screen.getByRole("heading", { name: "Marks" })).toBeInTheDocument();
+});
+
+test("the number box keeps a typed mark to a whole number the question can give", async () => {
+  stubSubmission([mark({ question_id: 1, max_marks: 25, final_marks: 4 })]);
+  renderPage();
+  const box = await screen.findByRole("spinbutton", { name: "Marks" });
+  fireEvent.change(box, { target: { value: "30" } });
+  expect(box).toHaveValue(25);
+  fireEvent.change(box, { target: { value: "-2" } });
+  expect(box).toHaveValue(0);
+  fireEvent.change(box, { target: { value: "7.6" } });
+  expect(box).toHaveValue(8);
+  fireEvent.change(box, { target: { value: "" } });
+  expect(box).toHaveValue(null);
+});

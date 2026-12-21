@@ -242,15 +242,34 @@ export default function SubmissionReviewPage() {
 
   const [drafts, setDrafts] = useState<Record<number, Draft>>({});
   const [error, setError] = useState<string | null>(null);
-  // Marks chosen here and not stored yet. Closing the tab would lose them without
-  // a word, so the browser is asked to check first, as any form would.
+  // Marks chosen here and not stored yet. Leaving would lose them without a word,
+  // so the tutor is asked first, as any form would: the browser asks on closing
+  // the tab, and a link inside the app asks here.
   const [unsaved, setUnsaved] = useState(false);
   useEffect(() => {
     if (!unsaved) return;
     const ask = (e: BeforeUnloadEvent) => e.preventDefault();
+    // Capture on the document runs before the router's own click handler, so a
+    // "Stay" stops the link before it navigates.
+    const onLink = (e: MouseEvent) => {
+      const link = (e.target as Element | null)?.closest?.("a[href]");
+      if (!link || link.getAttribute("target") === "_blank") return;
+      if (!window.confirm(LEAVE_QUESTION)) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    };
     window.addEventListener("beforeunload", ask);
-    return () => window.removeEventListener("beforeunload", ask);
+    document.addEventListener("click", onLink, true);
+    return () => {
+      window.removeEventListener("beforeunload", ask);
+      document.removeEventListener("click", onLink, true);
+    };
   }, [unsaved]);
+  const skip = () => {
+    if (unsaved && !window.confirm(LEAVE_QUESTION)) return;
+    goNext();
+  };
 
   /* Seeded once per submission, not on every change to `submission.data`.
      This used to re-seed — and so discard every unsaved edit — whenever that
@@ -324,6 +343,9 @@ export default function SubmissionReviewPage() {
     },
     onError: (err) => setError(friendlyError(err)),
   });
+  // While a save is on its way the marks hold still: a tap now would miss the
+  // save and then be marked as saved, or be returned without it.
+  const busy = save.isPending || finalize.isPending;
 
   /* Sends work the AI couldn't mark back to it. The answer is the submission
      as it now stands (`submitted`, no error), so it replaces the cached copy
@@ -607,25 +629,28 @@ export default function SubmissionReviewPage() {
               ? `${reviewCount} of ${s.marks.length} marks are waiting for you`
               : "Nothing here is waiting for you"}
           </p>
-          {s.marks.map((m) => (
-            <QuestionCard
-              key={m.question_id}
-              submissionId={id}
-              mark={m}
-              draft={drafts[m.question_id]}
-              readOnly={finalized}
-              categories={liveCategories}
-              categoryState={categoryState}
-              mistakesAnalysed={s.mistakes_analysed}
-              onChange={(patch) => {
-                setUnsaved(true);
-                setDrafts((prev) => ({
-                  ...prev,
-                  [m.question_id]: { ...prev[m.question_id], ...patch },
-                }));
-              }}
-            />
-          ))}
+          <fieldset disabled={busy} className="min-w-0 space-y-3">
+            <legend className="sr-only">Marks for each question</legend>
+            {s.marks.map((m) => (
+              <QuestionCard
+                key={m.question_id}
+                submissionId={id}
+                mark={m}
+                draft={drafts[m.question_id]}
+                readOnly={finalized}
+                categories={liveCategories}
+                categoryState={categoryState}
+                mistakesAnalysed={s.mistakes_analysed}
+                onChange={(patch) => {
+                  setUnsaved(true);
+                  setDrafts((prev) => ({
+                    ...prev,
+                    [m.question_id]: { ...prev[m.question_id], ...patch },
+                  }));
+                }}
+              />
+            ))}
+          </fieldset>
         </section>
       </div>
 
@@ -654,14 +679,23 @@ export default function SubmissionReviewPage() {
               {inQueue && (
                 // Skip leaves the marks exactly as they are: it is "not now",
                 // never a decision, so it must not write anything.
-                <Button variant="ghost" onClick={goNext}>
+                <Button variant="ghost" disabled={busy} onClick={skip}>
                   Skip
                 </Button>
               )}
-              <Button variant="secondary" loading={save.isPending} onClick={() => save.mutate()}>
+              <Button
+                variant="secondary"
+                loading={save.isPending}
+                disabled={busy}
+                onClick={() => save.mutate()}
+              >
                 Save draft
               </Button>
-              <Button loading={finalize.isPending} onClick={() => finalize.mutate(inQueue)}>
+              <Button
+                loading={finalize.isPending}
+                disabled={busy}
+                onClick={() => finalize.mutate(inQueue)}
+              >
                 {inQueue ? (next ? "Return and next" : "Return and finish") : "Return marks"}
               </Button>
             </>
@@ -670,6 +704,17 @@ export default function SubmissionReviewPage() {
       </div>
     </div>
   );
+}
+
+const LEAVE_QUESTION = "Leave without saving the marks you changed?";
+
+/** A typed mark held to what the question can give: a whole number from 0 to its
+ *  worth, or none while the box is empty. */
+function typedMark(raw: string, max: number): number | null {
+  if (raw.trim() === "") return null;
+  const n = Math.round(Number(raw));
+  if (!Number.isFinite(n)) return null;
+  return Math.min(max, Math.max(0, n));
 }
 
 /** The most a question can be worth and still be marked by tapping. Past it the
@@ -705,7 +750,7 @@ function MarkPicker({
           disabled={disabled}
           className={`${inputClasses.replace("w-full", "")} w-20 tabular-nums`}
           value={value ?? ""}
-          onChange={(e) => onPick(e.target.value === "" ? null : Number(e.target.value))}
+          onChange={(e) => onPick(typedMark(e.target.value, mark.max_marks))}
         />
         <span className="text-sm text-ink-500">/ {mark.max_marks}</span>
         {mark.ai_marks !== null && value !== mark.ai_marks && !disabled && (
@@ -718,6 +763,7 @@ function MarkPicker({
   return (
     <fieldset className="mt-3" disabled={disabled}>
       <legend className="text-sm font-medium text-ink-900">
+        <span className="sr-only">Question {mark.number}: </span>
         Marks out of {mark.max_marks}
         {mark.ai_marks !== null && (
           <span className="font-normal text-ink-500"> · the AI gave {mark.ai_marks}</span>
