@@ -1,10 +1,11 @@
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, HTTPException, Response, status
 from sqlalchemy import select
 
-from app.api.deps import CurrentUser, DbSession
+from app.api.deps import CurrentUser, DbSession, TutorUser
 from app.models import Chapter, Subject, Topic
 from app.schemas.groups import ChapterOut, SubjectOut, TopicOut
-from app.services.subjects import visible_subject_ids
+from app.schemas.syllabus import SubjectCreate
+from app.services.subjects import TooManySubjects, create_subject, visible_subject_ids
 
 router = APIRouter(prefix="/subjects", tags=["subjects"])
 
@@ -26,6 +27,25 @@ async def list_subjects(db: DbSession, user: CurrentUser) -> list[SubjectOut]:
         )
     ).all()
     return [SubjectOut.model_validate(s) for s in subjects]
+
+
+@router.post("", status_code=status.HTTP_201_CREATED)
+async def add_subject(
+    body: SubjectCreate, db: DbSession, user: TutorUser, response: Response
+) -> SubjectOut:
+    """A subject by its name, so a tutor can start a class before they have the
+    syllabus to hand (T-093). It has no chapters or topics until one is uploaded,
+    so marks count and are returned as usual but feed no topic yet. 200, with the
+    subject as it stands, when the workspace already has this board and code."""
+    try:
+        subject, created = await create_subject(db, user, body)
+    except TooManySubjects:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, "This workspace already has as many subjects as it can hold"
+        ) from None
+    if not created:
+        response.status_code = status.HTTP_200_OK
+    return SubjectOut.model_validate(subject)
 
 
 @router.get("/{subject_id}/topics", response_model=list[TopicOut])

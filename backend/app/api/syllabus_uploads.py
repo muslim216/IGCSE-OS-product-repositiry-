@@ -9,7 +9,6 @@ from app.models import (
     Chapter,
     Job,
     JobStatus,
-    Organization,
     Subject,
     SyllabusUpload,
     SyllabusUploadStatus,
@@ -26,6 +25,7 @@ from app.schemas.syllabus import (
 )
 from app.services import storage
 from app.services.plan_reflow import enqueue_reflow_for_subject
+from app.services.subjects import lock_workspace, subject_for_syllabus
 from app.services.syllabus_extraction import DraftNotValid, check_draft, tidy_for_save
 from app.workers.jobs import enqueue
 
@@ -34,21 +34,6 @@ router = APIRouter(prefix="/syllabus-uploads", tags=["syllabus"])
 SYLLABUS_BEING_READ_MESSAGE = "A syllabus is already being read. Try again when it finishes."
 CHOOSE_GRADE_SCALE_MESSAGE = "Choose the grade scale before applying"
 EXTRACT_SYLLABUS_JOB = "extract_syllabus"
-
-
-async def _lock_workspace(db: AsyncSession, organization_id: int) -> None:
-    """Hold the organization row until the caller commits, so two requests from
-    one workspace take turns.
-
-    FOR NO KEY UPDATE rather than FOR UPDATE, which is enough to make two of
-    these wait for each other but does not hold up inserts into tables that
-    point at the organization. That holds on Postgres; SQLite drops the clause,
-    which is why the tests that send two requests at once run only there."""
-    await db.execute(
-        select(Organization.id)
-        .where(Organization.id == organization_id)
-        .with_for_update(key_share=True)
-    )
 
 
 async def _live_read_ids(db: AsyncSession) -> set[int]:
@@ -92,7 +77,7 @@ async def _refuse_while_a_read_is_running(db: AsyncSession, organization_id: int
     upload allowance and leaves no file behind. The organization comes from the
     signed-in user (`SEC-7`); an upload row has none of its own, so the check
     reaches it through the uploading tutor, as `list_syllabus_uploads` does."""
-    await _lock_workspace(db, organization_id)
+    await lock_workspace(db, organization_id)
     live_ids = await _live_read_ids(db)
     if not live_ids:
         return
@@ -280,7 +265,7 @@ async def apply_syllabus(upload_id: int, db: DbSession, user: CurrentUser) -> Sy
     # Two applies of one board and code at the same moment would both find no
     # subject and both insert it. The second waits here, then reads the upload
     # again to see what the first did (T-034).
-    await _lock_workspace(db, user.organization_id)
+    await lock_workspace(db, user.organization_id)
     await db.refresh(upload)
     if upload.status == SyllabusUploadStatus.applied:
         raise HTTPException(status.HTTP_409_CONFLICT, "This syllabus has already been applied")
@@ -305,12 +290,10 @@ async def apply_syllabus(upload_id: int, db: DbSession, user: CurrentUser) -> Sy
         # it would block every A*-G subject.
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, CHOOSE_GRADE_SCALE_MESSAGE)
 
-    subject = await db.scalar(
-        select(Subject).where(
-            Subject.organization_id == user.organization_id,
-            Subject.exam_board == draft.exam_board,
-            Subject.code == draft.code,
-        )
+    # The workspace is still held from the top, so what this finds missing no
+    # other request can insert first.
+    subject = await subject_for_syllabus(
+        db, user.organization_id, draft.exam_board, draft.code, draft.level
     )
     if subject is None:
         subject = Subject(
@@ -319,6 +302,10 @@ async def apply_syllabus(upload_id: int, db: DbSession, user: CurrentUser) -> Sy
             code=draft.code,
         )
         db.add(subject)
+    # What the tutor has just checked on the review page wins over what they typed
+    # when they named the subject.
+    subject.exam_board = draft.exam_board
+    subject.code = draft.code
     subject.level = draft.level
     subject.name = draft.name
     subject.grade_scale = draft.grade_scale

@@ -107,6 +107,20 @@ TopicCode = Annotated[str, _text(TOPIC_CODE_MAX, 1), _Printable]
 TopicTitle = Annotated[str, _text(TOPIC_TITLE_MAX, 1), _Printable]
 
 
+class SubjectCreate(BaseModel):
+    """A subject a tutor names themselves, before any syllabus (T-093).
+
+    The same limits an applied syllabus is held to, so the two can never disagree
+    about what a subject's details may be. Everything is asked for and nothing
+    assumed: no level or grade scale is guessed for them (AV-7, PROD-2)."""
+
+    name: Annotated[str, _text(SUBJECT_NAME_MAX, 1), _Printable]
+    exam_board: Annotated[str, _text(EXAM_BOARD_MAX, 1), _Printable]
+    code: SubjectCode
+    level: SubjectLevel
+    grade_scale: Annotated[str, _text(GRADE_SCALE_MAX, 1), _Printable]
+
+
 class SyllabusTopicChecked(BaseModel):
     code: TopicCode
     title: TopicTitle
