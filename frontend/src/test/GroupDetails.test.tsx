@@ -1,8 +1,9 @@
 import { act, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, Outlet, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import GroupDetails from "../tutor/GroupDetails";
+import SettingsTab from "../tutor/tabs/SettingsTab";
 
 /* T-117: a class's details on its Settings tab, as on the once-built board. */
 
@@ -82,7 +83,7 @@ test("days, subject and calendar, with days and dates changed in plan settings",
     "href",
     "/tutor/groups/4/plan?settings=1",
   );
-  expect(screen.getByRole("link", { name: "Open academic calendar" })).toHaveAttribute(
+  expect(screen.getByRole("link", { name: "Dates and holidays" })).toHaveAttribute(
     "href",
     "/tutor/groups/4/plan?settings=1",
   );
@@ -112,7 +113,9 @@ test("a plan drafted and not accepted yet says so, not that there is none", asyn
     timetable_defaults: {},
   });
   renderIt();
-  expect(await screen.findByText("Plan drafted, not accepted yet")).toBeInTheDocument();
+  expect(
+    await screen.findByText("Exam on 4 May 2027. Plan drafted, not accepted yet"),
+  ).toBeInTheDocument();
 });
 
 test("saved plan inputs with no lessons drafted yet are not called a plan", async () => {
@@ -122,7 +125,56 @@ test("saved plan inputs with no lessons drafted yet are not called a plan", asyn
     timetable_defaults: {},
   });
   renderIt();
-  expect(await screen.findByText("No teaching plan yet")).toBeInTheDocument();
+  expect(await screen.findByText("Exam on 4 May 2027. No teaching plan yet")).toBeInTheDocument();
+});
+
+const paper = (exam_date: string) => ({ name: "Paper 2", exam_date });
+
+test("new dates waiting in a draft are said beside the dates in use", async () => {
+  stub([], {
+    draft: { id: 2, exam_date: "2027-05-11", papers: [paper("2027-05-11")], slots: [] },
+    accepted: { id: 1, exam_date: "2027-05-04", papers: [paper("2027-05-04")], slots: [] },
+    timetable_defaults: {},
+  });
+  renderIt();
+  expect(
+    await screen.findByText(
+      "Paper 2 on 4 May 2027. New dates saved: they count once you accept the new plan.",
+    ),
+  ).toBeInTheDocument();
+});
+
+test("a draft with the same dates says nothing about new ones", async () => {
+  stub([], {
+    draft: { id: 2, exam_date: "2027-05-04", papers: [paper("2027-05-04")], slots: [] },
+    accepted: { id: 1, exam_date: "2027-05-04", papers: [paper("2027-05-04")], slots: [] },
+    timetable_defaults: {},
+  });
+  renderIt();
+  expect(await screen.findByText("Paper 2 on 4 May 2027")).toBeInTheDocument();
+});
+
+test("the class's Settings tab shows its details", async () => {
+  stub([], { draft: null, accepted: null, timetable_defaults: {} });
+  const context = { groupId: 4, group: { id: 4, name: "Chem A", subject: { id: 9, ...SUBJECT } } };
+  render(
+    <QueryClientProvider
+      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+    >
+      <MemoryRouter initialEntries={["/s"]}>
+        <Routes>
+          <Route element={<Outlet context={context} />}>
+            <Route path="/s" element={<SettingsTab />} />
+          </Route>
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+  expect(await screen.findByRole("heading", { name: "Group details" })).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Change lessons" })).toHaveAttribute(
+    "href",
+    "/tutor/groups/4/plan?settings=1",
+  );
 });
 
 test("a failed refresh keeps the details already shown", async () => {

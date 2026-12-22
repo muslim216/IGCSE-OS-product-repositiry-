@@ -15,11 +15,32 @@ function calendarLine(plan: Plan): string {
   return plan.papers.map((p) => `${p.name} on ${formatCalendarDate(p.exam_date)}`).join(", ");
 }
 
+/** The dates the class is being taught to. New dates are saved to a draft and
+ *  reach the plan only when the tutor accepts it, so dates that are waiting are
+ *  said beside the ones in use: otherwise a save looks lost. */
+function calendarText({ accepted, draft }: PlanOverview): string {
+  if (accepted) {
+    const inUse = calendarLine(accepted);
+    if (!draft || calendarLine(draft) === inUse) return inUse;
+    return `${inUse}. New dates saved: they count once you accept the new plan.`;
+  }
+  if (!draft) return "No teaching plan yet";
+  // Saving the plan's inputs makes a draft with no lessons: only one with
+  // lessons is a plan waiting to be accepted.
+  return `${calendarLine(draft)}. ${
+    draft.slots.length ? "Plan drafted, not accepted yet" : "No teaching plan yet"
+  }`;
+}
+
 function Row({
   label,
   value,
   action,
-}: Readonly<{ label: string; value: string; action?: { to: string; text: string } }>) {
+}: Readonly<{
+  label: string;
+  value: string;
+  action?: { to: string; text: string; hint?: string };
+}>) {
   return (
     <div className="grid grid-cols-1 gap-x-4 gap-y-0.5 border-t border-line py-3 sm:grid-cols-[10rem_minmax(0,1fr)_auto] sm:items-baseline">
       <dt className="text-[13px] text-ink-500">{label}</dt>
@@ -28,7 +49,7 @@ function Row({
         <dd>
           <Link to={action.to} className="text-sm font-medium text-brand-600 hover:underline">
             {action.text}
-            <span className="sr-only"> {label.toLowerCase()}</span>
+            {action.hint && <span className="sr-only"> {action.hint}</span>}
           </Link>
         </dd>
       )}
@@ -55,13 +76,8 @@ export default function GroupDetails({
   else if (lessons.isError) days = "Couldn't load the lesson days.";
 
   let calendar = "Loading…";
-  if (plan.data) {
-    const { accepted, draft } = plan.data;
-    if (accepted) calendar = calendarLine(accepted);
-    // Saving the plan's inputs makes a draft with no lessons: only one with
-    // lessons is a plan waiting to be accepted.
-    else calendar = draft?.slots.length ? "Plan drafted, not accepted yet" : "No teaching plan yet";
-  } else if (plan.isError) calendar = "Couldn't load the plan.";
+  if (plan.data) calendar = calendarText(plan.data);
+  else if (plan.isError) calendar = "Couldn't load the plan.";
 
   return (
     <section aria-labelledby="group-details-heading">
@@ -69,14 +85,22 @@ export default function GroupDetails({
         Group details
       </h2>
       <dl>
-        <Row label="Lessons" value={days} action={{ to: settings, text: "Change" }} />
+        <Row
+          label="Lessons"
+          value={days}
+          action={{ to: settings, text: "Change", hint: "lessons" }}
+        />
         <Row
           label="Subject"
           value={[subject.exam_board, subject.name, subject.code && `(${subject.code})`]
             .filter(Boolean)
             .join(" ")}
         />
-        <Row label="Academic calendar" value={calendar} action={{ to: settings, text: "Open" }} />
+        <Row
+          label="Academic calendar"
+          value={calendar}
+          action={{ to: settings, text: "Dates and holidays" }}
+        />
       </dl>
     </section>
   );
