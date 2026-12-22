@@ -118,12 +118,24 @@ describe("T-098 plan board helpers", () => {
     const slots = [slot(1, "2027-01-11"), slot(2, "2027-01-13")];
     // 22:30 UTC on the 13th is the 14th in Doha: due after the 13th's lesson, not on it.
     const due = [{ id: 7, due_at: "2027-01-13T22:30:00Z" }];
-    expect(homeworkByLesson(slots, due, "Asia/Qatar").get(2)?.map((a) => a.id)).toEqual([7]);
-    expect(homeworkByLesson(slots, due, "UTC").get(1)?.map((a) => a.id)).toEqual([7]);
+    expect(
+      homeworkByLesson(slots, due, "Asia/Qatar")
+        .get(2)
+        ?.map((a) => a.id),
+    ).toEqual([7]);
+    expect(
+      homeworkByLesson(slots, due, "UTC")
+        .get(1)
+        ?.map((a) => a.id),
+    ).toEqual([7]);
   });
 
   test("weekChapters names each chapter once, in order", () => {
-    const week = planWeeks([slot(1, "2027-01-11", 1), slot(2, "2027-01-13", 2), slot(3, "2027-01-14", 2)])[0];
+    const week = planWeeks([
+      slot(1, "2027-01-11", 1),
+      slot(2, "2027-01-13", 2),
+      slot(3, "2027-01-14", 2),
+    ])[0];
     expect(weekChapters(week)).toBe("1 Chapter 1 → 2 Chapter 2");
   });
 
@@ -144,9 +156,9 @@ describe("T-098 plan board helpers", () => {
     expect(planStatus({ slots, examDate: "2027-05-03", today: "2027-01-01", onPlan: false })).toBe(
       "The syllabus finishes on Sat 1 May, 2 days before the exam on Mon 3 May.",
     );
-    expect(planStatus({ slots: [], examDate: "2027-05-03", today: "2027-01-01", onPlan: false })).toBe(
-      "Exam on Mon 3 May.",
-    );
+    expect(
+      planStatus({ slots: [], examDate: "2027-05-03", today: "2027-01-01", onPlan: false }),
+    ).toBe("Exam on Mon 3 May.");
   });
 
   test("a cancelled lesson is not the end of the syllabus", () => {
