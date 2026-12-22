@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, expect, test, vi } from "vitest";
@@ -63,6 +65,34 @@ test("menu links and the page's old addresses all land on something", () => {
   for (const id of ["plan", "pricing", "how-it-works", "faq"]) {
     expect(container.querySelector(`#${id}`)).not.toBeNull();
   }
+});
+
+test("a menu link goes to its section every time, and so does a shared address", () => {
+  const went: string[] = [];
+  Element.prototype.scrollIntoView = function (this: Element) {
+    went.push(this.id);
+  };
+  try {
+    render(
+      <MemoryRouter initialEntries={["/#pricing"]}>
+        <LandingPage />
+      </MemoryRouter>,
+    );
+    expect(went).toEqual(["pricing"]);
+    const menu = within(screen.getByRole("navigation", { name: "Site" }));
+    fireEvent.click(menu.getByRole("link", { name: "How it works" }));
+    fireEvent.click(menu.getByRole("link", { name: "Pricing" }));
+    fireEvent.click(menu.getByRole("link", { name: "Pricing" }));
+    expect(went).toEqual(["pricing", "plan", "pricing", "pricing"]);
+  } finally {
+    Reflect.deleteProperty(Element.prototype, "scrollIntoView");
+  }
+});
+
+test("the page never glides, which would cut the app's own jumps short", () => {
+  // Gliding left /#pricing at the top on a fresh load, and /privacy part way down.
+  const css = readFileSync(resolve(__dirname, "../marketing/landing.css"), "utf8");
+  expect(css).not.toMatch(/scroll-behavior/);
 });
 
 test("picking a name in the opening picture shows it as the one picked", () => {

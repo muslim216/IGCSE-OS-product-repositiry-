@@ -555,11 +555,6 @@
     font-size: 19px;
   }
 }
-@media (prefers-reduced-motion: no-preference) {
-  html:has(.sl) {
-    scroll-behavior: smooth;
-  }
-}
 @media (prefers-reduced-motion: reduce) {
   .sl-pause {
     display: none;

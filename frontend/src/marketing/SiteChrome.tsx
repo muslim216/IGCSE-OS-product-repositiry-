@@ -32,12 +32,12 @@ export function SiteHeader() {
           avora
         </Link>
         <nav aria-label="Site" className="flex gap-[clamp(18px,2.4vw,36px)]">
-          <a href="/#plan" className={NAV_LINK}>
+          <Link to="/#plan" className={NAV_LINK}>
             How it works
-          </a>
-          <a href="/#pricing" className={NAV_LINK}>
+          </Link>
+          <Link to="/#pricing" className={NAV_LINK}>
             Pricing
-          </a>
+          </Link>
           <Link to="/login" className={NAV_LINK}>
             Sign in
           </Link>

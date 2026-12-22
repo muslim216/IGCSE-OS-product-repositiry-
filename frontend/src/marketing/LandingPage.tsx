@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { useDocumentTitle } from "../components/page";
 import { SITE } from "../lib/site";
 import {
@@ -278,12 +278,12 @@ export default function LandingPage() {
   }, []);
   useEffect(() => scenes.current?.update({ paused, topic }), [paused, topic]);
 
-  // A link such as /#pricing from another page arrives before React has drawn
-  // the section, so the browser's own jump finds nothing.
+  // The app moves its own pages and leaves a link to a place on one, such as
+  // /#pricing, to that page. Keyed so the same link works a second time.
+  const { hash, key } = useLocation();
   useEffect(() => {
-    const id = window.location.hash.slice(1);
-    if (id) document.getElementById(id)?.scrollIntoView?.();
-  }, []);
+    if (hash) document.getElementById(hash.slice(1))?.scrollIntoView?.();
+  }, [hash, key]);
 
   function pick(ring: number) {
     setPicked(ring);
