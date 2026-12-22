@@ -40,7 +40,7 @@ function Row({ item }: Readonly<{ item: ChapterItem }>) {
     "font-medium text-ink-900 after:absolute after:inset-0 after:content-[''] focus-visible:outline-none";
   return (
     <li
-      className={`relative grid grid-cols-[40px_minmax(0,1fr)_auto] items-center gap-3.5 border-b border-line px-2 py-3 sm:gap-4 ${item.to ? "focus-within:bg-brand-50 hover:bg-brand-50" : ""}`}
+      className={`relative grid grid-cols-[40px_minmax(0,1fr)_auto] items-center gap-3.5 border-b border-line px-2 py-3 sm:gap-4 ${item.to ? "focus-within:bg-brand-50 hover:bg-surface-muted" : ""}`}
     >
       <span
         aria-hidden
@@ -138,7 +138,7 @@ export function ChapterItems<T>({
               className="mb-1 flex flex-wrap items-baseline justify-between gap-2 border-b border-ink-900 pb-2 text-lg text-ink-900"
             >
               {g.name}
-              {g.sub && <span className="text-[13px] font-normal text-ink-500">{g.sub}</span>}
+              {g.sub && <span className="font-sans text-[13px] font-normal text-ink-500">{g.sub}</span>}
             </h2>
             <ul>
               {g.items.map((item) => {
