@@ -181,7 +181,7 @@ test("a line hidden before shows no button for it on the next visit", async () =
   await screen.findByRole("button", { name: "Show hidden" });
   expect(screen.queryByRole("button", { name: BOUNDARIES_LINE })).toBeNull();
   // Only that line: the card has nothing else outstanding, so it is gone entirely.
-  expect(screen.queryByRole("region", { name: "Setup" })).toBeNull();
+  expect(screen.queryByRole("region", { name: "Later, when you want" })).toBeNull();
 });
 
 test("hiding the last prompt removes the whole section, heading included", async () => {
@@ -238,95 +238,7 @@ test("work to check has no Not now: hiding it would leave a student's work unmar
   ).toBeInTheDocument();
 });
 
-function inFlowState() {
-  // A new tutor: no class, so the no-class state is what the Overview falls to.
-  todayExtra = { class_count: 0 };
-  return state({
-    in_flow: true,
-    account: item("account_basics", "default"),
-    subjects: [],
-    next_step: { key: "syllabus", subject_id: null, group_id: null },
-  });
-}
-
-test("skipping a step moves the guide on to the next one", async () => {
-  onboarding = inFlowState();
-  renderApp();
-  fireEvent.click(await screen.findByRole("button", { name: "Not now: Syllabus" }));
-  await waitFor(() =>
-    expect(
-      within(document.getElementById("onboarding-step-account")!).getByRole("button"),
-    ).toHaveAttribute("aria-expanded", "true"),
-  );
-  expect(calls[0].path).toBe("/api/v1/me/dismissals/setup_step:syllabus");
-  expect(screen.getByText("Put aside")).toBeInTheDocument();
-});
-
-test("when every remaining step is skipped the guide goes and the plain Overview shows", async () => {
-  onboarding = inFlowState();
-  renderApp();
-  fireEvent.click(await screen.findByRole("button", { name: "Not now: Syllabus" }));
-  fireEvent.click(
-    await screen.findByRole("button", { name: "Not now: Time zone and weekly summary" }),
-  );
-  expect(await screen.findByText("No classes yet.")).toBeInTheDocument();
-  expect(screen.queryByRole("heading", { level: 1, name: "Set up your first class" })).toBeNull();
-  expect(await screen.findByText("2 hidden")).toBeInTheDocument();
-});
-
-test("Not now on the whole guide shows the Overview, and Show hidden brings the guide back", async () => {
-  onboarding = inFlowState();
-  renderApp();
-  fireEvent.click(
-    await screen.findByRole("button", { name: "Not now: setting up your first class" }),
-  );
-  expect(await screen.findByText("No classes yet.")).toBeInTheDocument();
-  expect(calls[0].path).toBe("/api/v1/me/dismissals/setup_guide");
-
-  fireEvent.click(await screen.findByRole("button", { name: "Show hidden" }));
-  expect(
-    await screen.findByRole("heading", { level: 1, name: "Set up your first class" }),
-  ).toBeInTheDocument();
-});
-
 const prompt2 = { ...PROMPT, chapter_id: 10, chapter_code: "5" };
-
-test("Not now on the timetable step of a subject with no class hides it", async () => {
-  todayExtra = { class_count: 0 };
-  onboarding = state({
-    in_flow: true,
-    subjects: [subject({ classes: [] })],
-    next_step: { key: "timetable", subject_id: 7, group_id: null },
-  });
-  renderApp();
-  fireEvent.click(await screen.findByRole("button", { name: "Not now: Class and timetable" }));
-  await waitFor(() =>
-    expect(calls[0]).toEqual({
-      method: "PUT",
-      path: "/api/v1/me/dismissals/setup_step:timetable:subject-7",
-    }),
-  );
-  expect(await screen.findByText("Put aside")).toBeInTheDocument();
-});
-
-test("a tutor who hid the guide never sees it, only the loading state, on the way to the Overview", async () => {
-  todayExtra = { class_count: 0 };
-  onboarding = state({
-    in_flow: true,
-    account: item("account_basics", "default"),
-    subjects: [],
-    next_step: { key: "syllabus", subject_id: null, group_id: null },
-  });
-  hidden.add("setup_guide");
-  let release!: () => void;
-  gate = new Promise<void>((resolve) => (release = resolve));
-  renderApp();
-  await screen.findByLabelText("Loading overview");
-  expect(screen.queryByRole("heading", { level: 1, name: "Set up your first class" })).toBeNull();
-  release();
-  expect(await screen.findByText("No classes yet.")).toBeInTheDocument();
-  expect(screen.queryByRole("heading", { level: 1, name: "Set up your first class" })).toBeNull();
-});
 
 test("a hide made while the list is still loading does not un-hide what was already hidden", async () => {
   hidden.add("chapter_prompt:3:10");
@@ -364,25 +276,6 @@ test("each hide is announced afresh, and the live region is the same node throug
     await screen.findByRole("button", { name: "Not now: Year 11 Chemistry, Chapter 5" }),
   );
   await waitFor(() => expect(region).toHaveTextContent("Chapter 5"));
-  expect(document.querySelector("[data-dismissal-status]")).toBe(region);
-});
-
-test("hiding the whole guide keeps the same live region node", async () => {
-  todayExtra = { class_count: 0 };
-  onboarding = state({
-    in_flow: true,
-    account: item("account_basics", "default"),
-    subjects: [],
-    next_step: { key: "syllabus", subject_id: null, group_id: null },
-  });
-  renderApp();
-  const button = await screen.findByRole("button", {
-    name: "Not now: setting up your first class",
-  });
-  const region = document.querySelector("[data-dismissal-status]");
-  expect(region).not.toBeNull();
-  fireEvent.click(button);
-  await screen.findByText("No classes yet.");
   expect(document.querySelector("[data-dismissal-status]")).toBe(region);
 });
 

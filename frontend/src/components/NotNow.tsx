@@ -41,7 +41,7 @@ export default function NotNow({
       and then there is no button: one that announced "Hidden" and hid nothing
       would be worse than none. */
   hideKey: string | null;
-  /** True for the whole guide, which has no neighbours to hand focus to. */
+  /** True for something that stands alone, with no neighbours to hand focus to. */
   scope?: boolean;
 }>) {
   if (hideKey === null) return null;

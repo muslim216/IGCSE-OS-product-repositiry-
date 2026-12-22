@@ -255,10 +255,10 @@ export default function SetupChecklist({
         tabIndex={-1}
         className="text-lg text-ink-900 focus:outline-none"
       >
-        Setup
+        Later, when you want
       </h2>
       <p className="mt-1 max-w-2xl text-sm text-ink-500">
-        None of this blocks anything. Anything left on Avora&apos;s default keeps working.
+        Avora works without any of this. Each one adds something.
       </p>
 
       {data.is_owner !== false && data.account.state === "default" && !hidden(ACCOUNT_LINE) && (

@@ -13,6 +13,11 @@ export interface Subject {
   grade_scale: string;
 }
 
+/** A subject named by the tutor, before any syllabus (T-093). */
+export type NewSubject = components["schemas"]["SubjectCreate"];
+export const createSubject = (body: NewSubject) =>
+  api<Subject>("/api/v1/subjects", { method: "POST", body: JSON.stringify(body) });
+
 export interface NextLesson {
   weekday: number;
   start_time: string;
