@@ -1,5 +1,6 @@
 import type { PlanBreak, PlanSlot } from "../../api/teachingPlan";
-import { formatCalendarDate } from "../../lib/dates";
+import { formatCalendarDate, shortDay } from "../../lib/dates";
+import { dayKeyIn } from "../../lib/timezones";
 
 /* The year plan's arithmetic, on ISO dates throughout: a planned lesson is a day
    in the class's calendar, not an instant, so no zone ever moves it. */
@@ -106,4 +107,95 @@ export function outline(weeks: readonly PlanWeek[], today: string): OutlineChapt
     const lessons = `${rows.length} ${rows.length === 1 ? "lesson" : "lessons"}`;
     return { id, name, state: "next" as const, when: `From week ${from} · ${lessons}` };
   });
+}
+
+/** "Monday" from a calendar date. Read in UTC so no zone moves the day. */
+export function dayName(iso: string): string {
+  const [y, m, d] = iso.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString("en-GB", {
+    weekday: "long",
+    timeZone: "UTC",
+  });
+}
+
+/** Whole days from one calendar date to another. */
+function daysBetween(from: string, to: string): number {
+  const at = (iso: string) => {
+    const [y, m, d] = iso.split("-").map(Number);
+    return Date.UTC(y, m - 1, d);
+  };
+  return Math.round((at(to) - at(from)) / 86_400_000);
+}
+
+/** Each lesson's homework: set after that lesson, so due after it and by the next.
+ *  Homework carries no planned lesson yet, so this reads its due day (in the
+ *  tutor's zone). Homework with no due day, or due before every lesson, sits
+ *  under none rather than under a guess. */
+export function homeworkByLesson<T extends { due_at?: string | null }>(
+  slots: readonly PlanSlot[],
+  homework: readonly T[],
+  timeZone: string | null | undefined,
+): Map<number, T[]> {
+  const lessons = slots
+    .filter((s) => !s.cancelled)
+    .slice()
+    .sort((a, b) => a.scheduled_date.localeCompare(b.scheduled_date) || a.sequence - b.sequence);
+  const by = new Map<number, T[]>();
+  for (const item of homework) {
+    if (!item.due_at) continue;
+    const due = dayKeyIn(new Date(item.due_at), timeZone);
+    const owner = lessons.filter((s) => s.scheduled_date < due).at(-1);
+    if (owner) by.set(owner.id, [...(by.get(owner.id) ?? []), item]);
+  }
+  return by;
+}
+
+/** The chapters a week's lessons teach, each once: "3 Energetics → 4 Organic". */
+export function weekChapters(week: PlanWeek): string {
+  const names: string[] = [];
+  for (const s of week.slots) {
+    const name = `${s.chapter_code} ${s.chapter_title}`;
+    if (!s.cancelled && !names.includes(name)) names.push(name);
+  }
+  return names.join(" → ");
+}
+
+/** The plan in one or two plain sentences: on plan or not, the chapter being
+ *  taught and until when, and how long is left after the syllabus before the exam.
+ *  Only what the plan knows: a part it cannot work out is left out, never shown
+ *  as nought (`PROD-2`). */
+export function planStatus({
+  slots,
+  examDate,
+  today,
+  onPlan,
+}: {
+  slots: readonly PlanSlot[];
+  examDate: string;
+  today: string;
+  onPlan: boolean;
+}): string {
+  const live = slots.filter((s) => !s.cancelled);
+  const exam = shortDay(examDate);
+  if (live.length === 0) return `Exam on ${exam}.`;
+  const parts: string[] = [];
+  if (onPlan) parts.push("On plan.");
+  const weeks = planWeeks(live);
+  const now = outline(weeks, today).find((c) => c.state === "now");
+  if (now) {
+    const last = live.filter((s) => s.chapter_id === now.id).at(-1)!;
+    parts.push(`${now.name} runs until ${shortDay(last.scheduled_date)}.`);
+  }
+  const end = live.reduce((a, s) => (s.scheduled_date > a ? s.scheduled_date : a), "");
+  const gap = daysBetween(end, examDate);
+  const finish = `The syllabus finishes on ${shortDay(end)}`;
+  if (gap >= 7) {
+    const n = Math.floor(gap / 7);
+    parts.push(`${finish}, leaving ${n} ${n === 1 ? "week" : "weeks"} of revision before the exam on ${exam}.`);
+  } else if (gap > 0) {
+    parts.push(`${finish}, ${gap} ${gap === 1 ? "day" : "days"} before the exam on ${exam}.`);
+  } else {
+    parts.push(`The last lesson is on ${shortDay(end)}, after the exam on ${exam}.`);
+  }
+  return parts.join(" ");
 }

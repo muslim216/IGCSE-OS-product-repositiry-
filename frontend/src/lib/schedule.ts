@@ -51,3 +51,24 @@ export function formatDuration(minutes: number): string {
 export function formatSlot(weekday: number, startTime: string): string {
   return `${WEEKDAYS[weekday]?.slice(0, 3) ?? "?"} ${formatTime(startTime)}`;
 }
+
+const joinAnd = (items: string[]) =>
+  items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`;
+
+/** "Mondays and Wednesdays, 17:00", or "Mondays 17:00, Wednesdays 18:30" when the
+ *  times differ. Null with no timetable: nothing is said rather than a guess. */
+export function lessonDaysText(
+  lessons: readonly { weekday: number; start_time: string }[],
+): string | null {
+  if (lessons.length === 0) return null;
+  const rows = [...lessons].sort(
+    (a, b) => a.weekday - b.weekday || a.start_time.localeCompare(b.start_time),
+  );
+  const day = (w: number) => `${WEEKDAYS[w] ?? "?"}s`;
+  const times = new Set(rows.map((r) => formatTime(r.start_time)));
+  if (times.size === 1) {
+    const days = [...new Set(rows.map((r) => day(r.weekday)))];
+    return `${joinAnd(days)}, ${[...times][0]}`;
+  }
+  return rows.map((r) => `${day(r.weekday)} ${formatTime(r.start_time)}`).join(", ");
+}
