@@ -22862,6 +22862,11 @@
                 "type": "null"
               }
             ]
+          },
+          "read_in_progress": {
+            "type": "boolean",
+            "title": "Read In Progress",
+            "default": false
           }
         },
         "type": "object",

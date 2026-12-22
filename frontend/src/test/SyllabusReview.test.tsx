@@ -37,7 +37,12 @@ const DRAFT = {
   ],
 };
 
-function stub(status = "review", draft: typeof DRAFT | null = DRAFT, error: string | null = null) {
+function stub(
+  status = "review",
+  draft: typeof DRAFT | null = DRAFT,
+  error: string | null = null,
+  { reading = status === "extracting", failPuts = 0 } = {},
+) {
   const puts: unknown[] = [];
   vi.stubGlobal(
     "fetch",
@@ -58,10 +63,13 @@ function stub(status = "review", draft: typeof DRAFT | null = DRAFT, error: stri
           subject_id: null,
           created_at: "2026-06-01",
           draft,
+          read_in_progress: reading,
         });
       if (method === "PUT" && path === "/api/v1/syllabus-uploads/1/draft") {
         const sent = JSON.parse(String(init?.body));
         puts.push(sent);
+        if (puts.length <= failPuts)
+          return new Response(JSON.stringify({ detail: "no" }), { status: 500 });
         return json({
           ...upload,
           // edit_draft flips a failed extraction to `review` on save.
@@ -243,6 +251,73 @@ test("a read in progress says it can take a while and the tutor can leave", asyn
   const status = await screen.findByText(/reading the syllabus/);
   expect(status.textContent).toMatch(/up to 45 minutes/);
   expect(status.textContent).toMatch(/leave this page/);
+});
+
+async function openUpload() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter>
+        <SyllabusUploadPage />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+  fireEvent.click(await screen.findByText("Chemistry 4CH1"));
+}
+
+/* T-031: what the page shows when the status alone does not tell the truth. */
+
+test("a read that stopped without saying so can be started again", async () => {
+  stub("extracting", null, null, { reading: false });
+  await openUpload();
+  expect(await screen.findByText("The reading stopped before it finished.")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+  expect(screen.queryByText(/reading the syllabus/)).not.toBeInTheDocument();
+});
+
+test("a read about to try again by itself offers no button that would be refused", async () => {
+  stub("extraction_failed", null, null, { reading: true });
+  await openUpload();
+  expect(await screen.findByText(/about to try again by itself/)).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
+});
+
+test("the board, code and subject name can be corrected", async () => {
+  const puts = stub();
+  await openDraft();
+  fireEvent.change(screen.getByLabelText("Exam board"), { target: { value: "Cambridge" } });
+  fireEvent.change(screen.getByLabelText("Code"), { target: { value: "0620" } });
+  fireEvent.change(screen.getByLabelText("Subject"), { target: { value: "Chem" } });
+  await waitFor(() => expect(puts).toHaveLength(3));
+  expect(puts[2]).toMatchObject({ exam_board: "Cambridge", code: "0620", name: "Chem" });
+});
+
+test("once in use, the subject's details are text again", async () => {
+  stub("applied");
+  await openDraft();
+  expect(screen.queryByLabelText("Code")).not.toBeInTheDocument();
+  expect(screen.getByText("4CH1")).toBeInTheDocument();
+});
+
+test("a failed save's message goes once a later save works", async () => {
+  const puts = stub("review", DRAFT, null, { failPuts: 1 });
+  await openDraft();
+  fireEvent.change(screen.getByLabelText("Code"), { target: { value: "0620" } });
+  expect(await screen.findByRole("alert")).toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText("Code"), { target: { value: "0971" } });
+  await waitFor(() => expect(puts).toHaveLength(2));
+  await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
+});
+
+test("why applying was refused stays on screen while the tutor fixes it", async () => {
+  // The stub answers 404 to the apply; any refusal will do.
+  const puts = stub();
+  await openDraft();
+  fireEvent.click(screen.getByRole("button", { name: /Apply/ }));
+  expect(await screen.findByRole("alert")).toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText("Subject"), { target: { value: "Chem" } });
+  await waitFor(() => expect(puts).toHaveLength(1));
+  expect(screen.getByRole("alert")).toBeInTheDocument();
 });
 
 /* T-032: the review opens as a summary and the tutor asks for detail. */
