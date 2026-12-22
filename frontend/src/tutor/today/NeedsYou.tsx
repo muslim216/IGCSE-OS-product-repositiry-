@@ -1,55 +1,126 @@
+import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { ChevronRight } from "lucide-react";
 import type { AssignmentAttention } from "../../api/homework";
-import type { RemarkItem } from "../../api/today";
+import type { BehindClass, ChapterPrompt, RemarkItem } from "../../api/today";
+import NotNow from "../../components/NotNow";
 import { attentionHref } from "../../lib/attention";
+import { useReportHidden, type Dismissals } from "../../lib/dismissals";
+import { shortDay, shortDayYear, weekdayOf } from "../../lib/dates";
 import { REASON_LABELS } from "../../lib/labels";
 
+/** Marking rows shown before "See all": the rest wait on the review page. */
 const SHOWN = 6;
 
-/** One thing waiting. The whole row opens it, as in any inbox. */
+type Kind = "lesson" | "check" | "upload";
+
+const DOT: Record<Kind, string> = {
+  lesson: "bg-brand-600",
+  check: "bg-remark-600",
+  upload: "bg-ink-500",
+};
+
+export const promptKey = (p: ChapterPrompt) => `chapter_prompt:${p.group_id}:${p.chapter_id}`;
+
+/** One thing waiting, as on the once-built board: what it is, where it is from,
+ *  when, and the one thing to do. The whole row opens it (a stretched link), so
+ *  a "Not now" at its end stays a separate button rather than one inside a link. */
 function Row({
+  kind,
   to,
   title,
   detail,
-  why,
-}: Readonly<{ to: string; title: string; detail: string; why: string }>) {
+  when,
+  verb,
+  aside,
+}: Readonly<{
+  kind: Kind;
+  to: string;
+  title: string;
+  detail: string;
+  when: string;
+  verb: string;
+  aside?: ReactNode;
+}>) {
   return (
-    <li className="border-t border-line">
-      <Link
-        to={to}
-        className="flex items-center gap-3 px-4 py-3 text-sm transition-colors hover:bg-surface-muted"
-      >
-        <span className="min-w-0 flex-1 sm:flex sm:items-baseline sm:justify-between sm:gap-4">
-          <span className="block min-w-0">
-            <span className="font-medium text-ink-900">{title}</span>
-            {detail && <span className="text-ink-500"> · {detail}</span>}
-          </span>
-          <span className="block text-warn-700 sm:text-right">{why}</span>
+    <li className="relative grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3.5 gap-y-1.5 border-t border-line px-4 py-3 hover:bg-surface-muted sm:grid-cols-[auto_minmax(0,1fr)_auto_auto]">
+      <span aria-hidden className={`h-2 w-2 rounded-full ${DOT[kind]}`} />
+      <span className="min-w-0">
+        <Link
+          to={to}
+          className="block text-sm font-medium text-ink-900 after:absolute after:inset-0 after:content-['']"
+        >
+          {title}
+        </Link>
+        {detail && <span className="mt-0.5 block text-[13px] text-ink-500">{detail}</span>}
+      </span>
+      <span className="col-start-2 text-[13px] whitespace-nowrap text-ink-500 sm:col-start-auto">
+        {when}
+      </span>
+      <span className="col-start-2 flex items-center gap-2 sm:col-start-auto">
+        <span
+          aria-hidden
+          className="rounded-md border border-line-strong bg-surface px-3 py-1 text-[13px] font-medium text-ink-900"
+        >
+          {verb}
         </span>
-        <ChevronRight aria-hidden className="h-4 w-4 shrink-0 text-ink-500" />
-      </Link>
+        {aside && <span className="relative z-10">{aside}</span>}
+      </span>
     </li>
   );
 }
 
+function lessonRow(b: BehindClass) {
+  const title =
+    b.missed === 1
+      ? `Tell Avora how ${weekdayOf(b.earliest_missed_date)}'s lesson went`
+      : `Tell Avora how ${b.missed} lessons went`;
+  return (
+    <Row
+      key={`lesson-${b.group_id}`}
+      kind="lesson"
+      to={`/tutor/groups/${b.group_id}/plan`}
+      title={title}
+      detail={b.group_name}
+      when={`Since ${shortDayYear(b.earliest_missed_date)}`}
+      verb="Fill in"
+    />
+  );
+}
+
 /**
- * Work waiting on the tutor: re-mark requests, marking, and unreadable
- * homework. Every row says why it is here and links straight to it. A
- * submission a student asked to have re-marked is listed once, as the request
- * (the queue row alone would only say "some marks need your decision").
- * Renders nothing when empty (UX-29).
+ * Everything waiting on the tutor, in one list: lessons nobody has said how
+ * they went (the plan is only true once they are recorded), work to check
+ * (re-mark requests first, then marking and unreadable homework), and chapters
+ * under way or starting this week with no homework set. Every row says why it
+ * is here and links straight to the fix. A chapter row can be put aside with
+ * "Not now" (owner, 2026-10-06); work to check cannot, or a student's work
+ * could silently never be marked. Renders nothing when empty (UX-29).
  */
 export default function NeedsYou({
   items,
   remarks,
-}: {
+  behind = [],
+  prompts = [],
+  dismissals,
+}: Readonly<{
   items: AssignmentAttention[];
   remarks: RemarkItem[];
-}) {
+  behind?: BehindClass[];
+  prompts?: ChapterPrompt[];
+  dismissals?: Dismissals;
+}>) {
+  const shownPrompts = prompts.filter((p) => !dismissals?.isHidden(promptKey(p)));
+  useReportHidden(
+    dismissals,
+    "chapter-prompts",
+    prompts.filter((p) => dismissals?.isHidden(promptKey(p))).map(promptKey),
+  );
+  // A submission a student asked to have re-marked is listed once, as the
+  // request: the queue row alone would only say "some marks need your decision".
   const remarked = new Set(remarks.map((r) => r.submission_id));
   const rest = items.filter((i) => !i.submission_id || !remarked.has(i.submission_id));
-  const waiting = remarks.length + rest.length;
+  const marking = remarks.length + rest.length;
+  const waiting = behind.length + marking + shownPrompts.length;
   if (waiting === 0) return null;
   const shownRemarks = remarks.slice(0, SHOWN);
   const shownRest = rest.slice(0, SHOWN - shownRemarks.length);
@@ -63,18 +134,21 @@ export default function NeedsYou({
         className="flex items-center gap-2 px-4 py-3 text-sm font-semibold text-ink-900"
       >
         Needs you{" "}
-        <span className="rounded-full bg-brand-50 px-2 text-xs font-semibold leading-5 text-brand-700">
+        <span className="rounded-full bg-brand-50 px-2 text-[13px] leading-5 font-semibold text-brand-700">
           {waiting}
         </span>
       </h2>
       <ul>
+        {behind.map(lessonRow)}
         {shownRemarks.map((r) => (
           <Row
             key={`remark-${r.submission_id}`}
+            kind="check"
             to={`/tutor/submissions/${r.submission_id}`}
             title={r.assignment_title}
             detail={`${r.student_name} · ${r.group_name}`}
-            why={r.reason ? `Asked for a re-mark: “${r.reason}”` : "Asked for a re-mark"}
+            when={r.reason ? `Asked for a re-mark: “${r.reason}”` : "Asked for a re-mark"}
+            verb="Check"
           />
         ))}
         {shownRest.map((item) => (
@@ -82,21 +156,43 @@ export default function NeedsYou({
           // identical rows, so the student is always named where there is one.
           <Row
             key={`${item.submission_id ?? "x"}-${item.assignment_id ?? "x"}-${item.past_paper_id ?? "x"}-${item.reason}`}
+            kind="check"
             to={attentionHref(item)}
             title={item.assignment_title}
             detail={[item.student_name, item.past_paper_id && "past paper"]
               .filter(Boolean)
               .join(" · ")}
-            why={REASON_LABELS[item.reason] ?? item.reason}
+            when={REASON_LABELS[item.reason] ?? item.reason}
+            verb="Check"
+          />
+        ))}
+        {shownPrompts.map((p) => (
+          <Row
+            key={`prompt-${p.group_id}-${p.chapter_id}`}
+            kind="upload"
+            to={`/tutor/groups/${p.group_id}/new-homework`}
+            title={`Upload the classified for ${p.chapter_title}`}
+            detail={`${p.group_name} · ${p.started ? `on chapter ${p.chapter_code} now` : `chapter ${p.chapter_code} starts ${shortDay(p.starts_on)}`} · no homework for it yet`}
+            when={p.started ? "Chapter started" : `Needed by ${shortDayYear(p.starts_on)}`}
+            verb="Upload"
+            aside={
+              dismissals && (
+                <NotNow
+                  what={`${p.group_name}, Chapter ${p.chapter_code}`}
+                  dismissals={dismissals}
+                  hideKey={promptKey(p)}
+                />
+              )
+            }
           />
         ))}
       </ul>
-      {waiting > shownRemarks.length + shownRest.length && (
+      {marking > shownRemarks.length + shownRest.length && (
         <Link
           to="/tutor/review"
           className="block border-t border-line px-4 py-3 text-sm font-medium text-brand-600 hover:bg-surface-muted"
         >
-          See all {waiting}
+          See all {marking} to check
         </Link>
       )}
     </section>

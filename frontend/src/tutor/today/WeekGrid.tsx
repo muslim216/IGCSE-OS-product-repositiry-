@@ -87,9 +87,9 @@ function WeekList({
   );
 }
 
-/** The tutor's week: a row for each class, a column for each day. Today's own
- *  lessons are in the list above it, with what can be done about them; this is
- *  for seeing the week. */
+/** The tutor's week: a row for each class, a column for each day, today's
+ *  column marked. A lesson that is over and not recorded asks how it went; the
+ *  rest of what can be done about a lesson is on its class's Plan tab. */
 export default function WeekGrid({
   weekStart,
   lessons,

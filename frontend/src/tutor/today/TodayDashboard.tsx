@@ -18,24 +18,24 @@ import { useDismissals, useReportHidden } from "../../lib/dismissals";
 import { DismissalStatus, HiddenFooter } from "../../components/NotNow";
 import OnboardingFlow from "../onboarding/OnboardingFlow";
 import { GUIDE_KEY, guideIsGone, guideModel } from "../onboarding/guideModel";
-import { isClearDay, verdictLine1, verdictLine2 } from "../../lib/verdict";
+import { isClearDay } from "../../lib/verdict";
 import LessonReminders from "./LessonReminders";
-import ChapterPrompts from "./ChapterPrompts";
-import ClassCards from "./ClassCards";
 import WeeklySendLink from "../../components/WeeklySendLink";
-import ClassNarrative from "./ClassNarrative";
 import CreateLessonModal from "./CreateLessonModal";
-import NeedsYou from "./NeedsYou";
+import NeedsYou, { promptKey } from "./NeedsYou";
 import SetupChecklist from "./SetupChecklist";
-import TodayAgenda from "./TodayAgenda";
 import WeekGlance from "./WeekGlance";
 import WeekGrid from "./WeekGrid";
 import { longToday } from "../../lib/dates";
 import { dayKeyIn } from "../../lib/timezones";
 
 /**
- * The tutor's Overview: verdict → week at a glance → today's agenda → class
- * cards → what changed → needs you.
+ * The tutor's Today, as on the once-built board: the date and "This week", what
+ * needs the tutor (lessons to record, work to check, chapters with nothing set),
+ * then the week. Class cards, "what changed" and today's agenda came off it
+ * (owner, 22 Dec 2026): a class's readiness, its narrative and the students to
+ * watch are on its Results tab, a lesson's actions and attendance on its Plan
+ * tab, and a lesson about to start still shows as a reminder here.
  *
  * The rule that shapes every branch below: a section with nothing to report is
  * NOT RENDERED (UX-29) unless saying so is the answer ("No lessons scheduled
@@ -302,13 +302,11 @@ function DashboardMain({
   const [setupSaves, setSetupSaves] = useState(0);
   const { toast, showToast } = useToast();
 
-  const line1 = verdictLine1(view);
   // Count today's lessons from the agenda: it follows the teaching plan (a moved
   // or cancelled lesson), the timetable alone does not, and the line must agree
   // with the list under it (T-083). Unknown until it loads: no clause, never the
   // timetable's count standing in for it.
   const lessonsToday = overview.data?.agenda.length ?? null;
-  const line2 = verdictLine2(view, lessonsToday);
   const attentionItems = attention.data ?? [];
   const remarks = overview.data?.remarks ?? [];
   // The aggregate's review_count and the attention list are different measures
@@ -325,7 +323,12 @@ function DashboardMain({
     loaded && isClearDay(view, lessonsToday) && attentionItems.length === 0 && remarks.length === 0;
   // Classes with lessons not recorded against their plan keep the sign-off from
   // being printed, but do not change which sections open (task 6.6).
-  const showSignOff = clear && (view.behind_classes ?? []).length === 0;
+  // Nor while a chapter row is still in Needs you: "That's everything" under a
+  // list would contradict it.
+  const showSignOff =
+    clear &&
+    (view.behind_classes ?? []).length === 0 &&
+    (view.chapter_prompts ?? []).every((p) => dismissals.isHidden(promptKey(p)));
   const acceptedClass = acceptedClassOf(onboarding.data, flags.sawFlow);
 
   return (
@@ -352,9 +355,8 @@ function DashboardMain({
       <EmbeddedPageContext.Provider value={flow ? "overview-verdict" : false}>
         <PageHeader
           eyebrow={dayZone ? longToday(dayZone) : undefined}
-          title={line1}
+          title="This week"
           documentTitle="Today"
-          description={line2 ?? undefined}
           actions={
             <Button variant="secondary" onClick={() => setCreateOpen(true)}>
               <CalendarPlus aria-hidden className="h-4 w-4" />
@@ -371,14 +373,22 @@ function DashboardMain({
       {attention.isError && (
         <QuietRetry onRetry={() => attention.refetch()}>Couldn't check what needs you.</QuietRetry>
       )}
-      <NeedsYou items={attentionItems} remarks={remarks} />
+      {/* Fetches its own data: a lesson starting within 15 minutes, with Review
+          and Cancel. Renders nothing the rest of the time. */}
+      <LessonReminders dismissals={dismissals} />
+      <NeedsYou
+        items={attentionItems}
+        remarks={remarks}
+        behind={view.behind_classes ?? []}
+        prompts={view.chapter_prompts ?? []}
+        dismissals={dismissals}
+      />
 
       {overview.isError && (
         <QuietRetry onRetry={() => overview.refetch()}>
-          Couldn't load this week and today's lessons.
+          Couldn't load this week's lessons.
         </QuietRetry>
       )}
-      {overview.data && <TodayAgenda items={overview.data.agenda} />}
       {/* Nothing at all from a server that does not send the week yet (the two are
           released apart): "no lessons this week" would be a claim (PROD-2). */}
       {overview.data?.week_lessons && dayZone && (
@@ -390,7 +400,8 @@ function DashboardMain({
         />
       )}
 
-      {/* Not in the flow: while a tutor is in it, the flow is the setup path. */}
+      {/* Not in the flow: while a tutor is in it, the flow is the setup path. It
+          goes on its own once setup is finished. */}
       {!flow && (
         <SetupChecklist
           onAcknowledged={() => setSetupSaves((n) => n + 1)}
@@ -398,17 +409,7 @@ function DashboardMain({
         />
       )}
 
-      <ClassCards rows={view.classes} cards={overview.data?.classes} />
       {overview.data && <WeekGlance week={overview.data.week} />}
-
-      {/* Not suppressed on a clear day: it is about next week's preparation, not
-        today's backlog, and the lookahead is its whole point. */}
-      <ChapterPrompts prompts={view.chapter_prompts ?? []} dismissals={dismissals} />
-
-      {/* WHAT CHANGED reads the stored narrative — present on open, never a
-        surface waiting on a model call (spec §8). Suppressed on a clear day,
-        where the terminal sentence below is the whole message. */}
-      {!clear && <ClassNarrative classes={view.classes} />}
 
       {/* A link into the stored weekly send, not a copy of it (AV-51). */}
       <WeeklySendLink home="/tutor" />

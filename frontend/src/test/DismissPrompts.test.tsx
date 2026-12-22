@@ -190,9 +190,10 @@ test("hiding the last prompt removes the whole section, heading included", async
   });
   todayExtra = { chapter_prompts: [PROMPT] };
   renderApp();
-  expect(await screen.findByText("Coming up in your plan")).toBeInTheDocument();
+  expect(await screen.findByRole("heading", { name: /Needs you/ })).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Not now: Year 11 Chemistry, Chapter 4" }));
-  await waitFor(() => expect(screen.queryByText("Coming up in your plan")).toBeNull());
+  // It was the only thing waiting, so Needs you goes, heading and all.
+  await waitFor(() => expect(screen.queryByRole("heading", { name: /Needs you/ })).toBeNull());
   expect(calls[0].path).toBe("/api/v1/me/dismissals/chapter_prompt:3:9");
   expect(await screen.findByText("1 hidden")).toBeInTheDocument();
 });
@@ -201,7 +202,9 @@ test("a different chapter is a new prompt and still shows", async () => {
   hidden.add("chapter_prompt:3:9");
   todayExtra = { chapter_prompts: [{ ...PROMPT, chapter_id: 10, chapter_code: "5" }] };
   renderApp();
-  expect(await screen.findByText("Coming up in your plan")).toBeInTheDocument();
+  expect(
+    await screen.findByRole("button", { name: "Not now: Year 11 Chemistry, Chapter 5" }),
+  ).toBeInTheDocument();
 });
 
 test("a failed hide puts the line back and says so", async () => {
@@ -213,7 +216,7 @@ test("a failed hide puts the line back and says so", async () => {
   expect(screen.queryByRole("button", { name: "Show hidden" })).toBeNull();
 });
 
-test("Needs you has no Not now: hiding it would leave a student's work unmarked", async () => {
+test("work to check has no Not now: hiding it would leave a student's work unmarked", async () => {
   attention = [
     {
       assignment_id: 3,
@@ -226,10 +229,13 @@ test("Needs you has no Not now: hiding it would leave a student's work unmarked"
   ];
   todayExtra = { chapter_prompts: [PROMPT] };
   renderApp();
-  const needsYou = (await screen.findByText("Needs you")).closest("section")!;
-  expect(within(needsYou).queryByRole("button", { name: /Not now/ })).toBeNull();
-  // The prompts above it do have one: this is the NeedsYou rule, not a missing feature.
-  expect(screen.getAllByRole("button", { name: /Not now/ }).length).toBeGreaterThan(0);
+  const work = (await screen.findByRole("link", { name: "Forces worksheet" })).closest("li")!;
+  expect(within(work).queryByRole("button", { name: /Not now/ })).toBeNull();
+  // The chapter row in the same list does have one: this is the rule for work
+  // to check, not a missing feature.
+  expect(
+    screen.getByRole("button", { name: "Not now: Year 11 Chemistry, Chapter 4" }),
+  ).toBeInTheDocument();
 });
 
 function inFlowState() {
@@ -335,7 +341,7 @@ test("a hide made while the list is still loading does not un-hide what was alre
     await screen.findByRole("button", { name: "Not now: Year 11 Chemistry, Chapter 4" }),
   );
   release();
-  await waitFor(() => expect(screen.queryByText("Coming up in your plan")).toBeNull());
+  await waitFor(() => expect(screen.queryByRole("heading", { name: /Needs you/ })).toBeNull());
   expect(await screen.findByText("2 hidden")).toBeInTheDocument();
 });
 

@@ -183,7 +183,7 @@ export default function ClassOverviewPanel({ groupId }: { groupId: number }) {
   }
   // A failed load is stated, not rendered as nothing: an empty region here reads
   // as a class with no data, which is a different and wrong claim (PROD-2).
-  // Same treatment ClassNarrative and TodayDashboard give the same condition.
+  // Same treatment TodayDashboard gives the same condition.
   if (overview.isError || !overview.data) {
     return (
       <SectionCard className="flex flex-wrap items-center justify-between gap-3">

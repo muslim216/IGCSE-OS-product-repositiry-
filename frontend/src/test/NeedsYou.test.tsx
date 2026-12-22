@@ -1,0 +1,95 @@
+import { render, screen, within } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import NeedsYou from "../tutor/today/NeedsYou";
+import type { BehindClass, ChapterPrompt } from "../api/today";
+import type { AssignmentAttention } from "../api/homework";
+
+/* T-111: Today's one "Needs you" list, as on the once-built board: lessons to
+   record, work to check, and chapters with no homework set yet. */
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-10-08T09:00:00Z"));
+});
+afterEach(() => vi.useRealTimers());
+
+const prompt: ChapterPrompt = {
+  group_id: 3,
+  group_name: "Year 11 Chemistry",
+  subject_name: "Chemistry",
+  chapter_id: 9,
+  chapter_code: "4",
+  chapter_title: "Organic chemistry",
+  starts_on: "2026-10-01",
+  ends_on: "2026-10-20",
+  started: true,
+};
+const behind = (over: Partial<BehindClass> = {}): BehindClass =>
+  ({
+    group_id: 5,
+    group_name: "Year 12 Chemistry",
+    missed: 1,
+    earliest_missed_date: "2026-10-07",
+    chapter_id: 2,
+    ...over,
+  }) as BehindClass;
+const work = (n: number): AssignmentAttention =>
+  ({
+    assignment_id: n,
+    assignment_title: `Homework ${n}`,
+    reason: "needs_review",
+    detail: null,
+    submission_id: n,
+    student_name: `Student ${n}`,
+  }) as AssignmentAttention;
+
+function renderList(props: Partial<Parameters<typeof NeedsYou>[0]> = {}) {
+  return render(
+    <MemoryRouter>
+      <NeedsYou items={[]} remarks={[]} {...props} />
+    </MemoryRouter>,
+  );
+}
+
+test("lessons to record come first and link to the class plan", () => {
+  renderList({ behind: [behind()], items: [work(1)], prompts: [prompt] });
+  const rows = within(screen.getByRole("list")).getAllByRole("listitem");
+  expect(rows[0]).toHaveTextContent("Tell Avora how Wednesday's lesson went");
+  expect(rows[0]).toHaveTextContent("Since Wed 7 Oct");
+  expect(within(rows[0]).getByRole("link")).toHaveAttribute("href", "/tutor/groups/5/plan");
+  expect(rows[1]).toHaveTextContent("Homework 1");
+  expect(rows[2]).toHaveTextContent("Upload the classified for Organic chemistry");
+  expect(screen.getByRole("heading", { name: /Needs you/ })).toHaveTextContent("3");
+});
+
+test("several unrecorded lessons in one class are one row with the count", () => {
+  renderList({ behind: [behind({ missed: 3, earliest_missed_date: "2026-10-01" })] });
+  expect(screen.getByRole("link", { name: "Tell Avora how 3 lessons went" })).toBeInTheDocument();
+  expect(screen.getByText("Since Thu 1 Oct")).toBeInTheDocument();
+});
+
+test("a chapter row names the class and chapter and links to setting homework", () => {
+  renderList({ prompts: [{ ...prompt, started: false, starts_on: "2026-10-09" }] });
+  const row = screen.getByRole("listitem");
+  expect(row).toHaveTextContent(
+    "Year 11 Chemistry · chapter 4 starts Fri 9 Oct · no homework for it yet",
+  );
+  expect(row).toHaveTextContent("Needed by Fri 9 Oct");
+  expect(within(row).getByRole("link")).toHaveAttribute("href", "/tutor/groups/3/new-homework");
+});
+
+test("marking past six waits behind See all, and the count still includes it", () => {
+  renderList({ items: [1, 2, 3, 4, 5, 6, 7, 8].map(work), behind: [behind()] });
+  expect(screen.getAllByRole("listitem")).toHaveLength(7);
+  expect(screen.getByRole("link", { name: "See all 8 to check" })).toHaveAttribute(
+    "href",
+    "/tutor/review",
+  );
+  expect(screen.getByRole("heading", { name: /Needs you/ })).toHaveTextContent("9");
+});
+
+test("nothing waiting renders nothing at all", () => {
+  const { container } = renderList();
+  expect(container).toBeEmptyDOMElement();
+});
