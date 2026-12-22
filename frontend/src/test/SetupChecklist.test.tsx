@@ -163,9 +163,9 @@ test("each kind of row shows with its link, and the counts are the server's", as
     ],
   });
   renderCard();
-  const card = await screen.findByRole("region", { name: "Setup" });
+  const card = await screen.findByRole("region", { name: "Later, when you want" });
 
-  expect(within(card).getByText(/None of this blocks anything/)).toBeInTheDocument();
+  expect(within(card).getByText(/Avora works without any of this/)).toBeInTheDocument();
   expect(within(card).getByText(/Time zone, AI language and weekly send day/)).toBeInTheDocument();
   expect(within(card).getByRole("link", { name: /Review account settings/ })).toHaveAttribute(
     "href",
@@ -230,7 +230,9 @@ test("keeping a default posts that item and the row goes using the response", as
   fireEvent.click(keep);
   await waitFor(() => expect(acks).toEqual([{ item: "marking_rules", subject_id: 7 }]));
   // The response leaves nothing outstanding, so the card goes with the row.
-  await waitFor(() => expect(screen.queryByRole("region", { name: "Setup" })).toBeNull());
+  await waitFor(() =>
+    expect(screen.queryByRole("region", { name: "Later, when you want" })).toBeNull(),
+  );
 });
 
 test("keeping the account defaults posts account_basics with no subject", async () => {
@@ -304,7 +306,7 @@ test("a class shows only its first undone step, linked to where it is done", asy
     ],
   });
   renderCard();
-  const card = await screen.findByRole("region", { name: "Setup" });
+  const card = await screen.findByRole("region", { name: "Later, when you want" });
   const link = (name: RegExp) => within(card).getByRole("link", { name });
   expect(link(/Add a timetable for Chem A/)).toHaveAttribute(
     "href",
@@ -334,7 +336,7 @@ test("a failed load says so once and offers a retry", async () => {
   failLoad = false;
   payload = state({ account: item("account_basics", "default") });
   fireEvent.click(screen.getByRole("button", { name: "Retry" }));
-  expect(await screen.findByRole("region", { name: "Setup" })).toBeInTheDocument();
+  expect(await screen.findByRole("region", { name: "Later, when you want" })).toBeInTheDocument();
 });
 
 /* On the real page: the card is on the dashboard, not in the setup flow. */
@@ -390,18 +392,17 @@ function stubApp(classCount: number, onboarding: "fail" | "bad" | "default") {
   );
 }
 
-test("the dashboard shows the card, and the setup flow does not", async () => {
+test("the dashboard shows the card, and the three steps do not", async () => {
   stubApp(1, "default");
   const { unmount } = renderApp();
-  expect(await screen.findByRole("region", { name: "Setup" })).toBeInTheDocument();
+  expect(await screen.findByRole("region", { name: "Later, when you want" })).toBeInTheDocument();
   unmount();
 
   stubApp(0, "default");
   renderApp();
-  expect(
-    await screen.findByRole("heading", { level: 1, name: "Set up your first class" }),
-  ).toBeInTheDocument();
-  expect(screen.queryByRole("region", { name: "Setup" })).not.toBeInTheDocument();
+  // No class yet: the first of the three steps instead.
+  expect(await screen.findByRole("heading", { level: 1, name: "Your class" })).toBeInTheDocument();
+  expect(screen.queryByRole("region", { name: "Later, when you want" })).not.toBeInTheDocument();
 });
 
 test("a failed or malformed onboarding read does not take the dashboard down", async () => {
@@ -425,7 +426,7 @@ test("the dashboard's status region announces a save", async () => {
 test("a subject with a syllabus and no class keeps the card, with a row to add one", async () => {
   payload = state({ subjects: [subject({ classes: [] })] });
   renderCard();
-  const card = await screen.findByRole("region", { name: "Setup" });
+  const card = await screen.findByRole("region", { name: "Later, when you want" });
   expect(within(card).getByText("No class yet for this subject")).toBeInTheDocument();
   expect(within(card).getByRole("link", { name: /Add a class for Chemistry/ })).toHaveAttribute(
     "href",
@@ -456,11 +457,11 @@ test("a class step the client does not know is still outstanding", async () => {
 test("a failed background refetch keeps the card that is already there", async () => {
   payload = state({ account: item("account_basics", "default") });
   renderCard();
-  await screen.findByRole("region", { name: "Setup" });
+  await screen.findByRole("region", { name: "Later, when you want" });
   failLoad = true;
   await client.invalidateQueries({ queryKey: ["onboarding"] });
   await waitFor(() => expect(client.getQueryState(["onboarding"])?.status).toBe("error"));
-  expect(screen.getByRole("region", { name: "Setup" })).toBeInTheDocument();
+  expect(screen.getByRole("region", { name: "Later, when you want" })).toBeInTheDocument();
   expect(screen.queryByText(/couldn't be loaded/)).not.toBeInTheDocument();
 });
 
@@ -491,7 +492,9 @@ test("after an acknowledge that leaves the card standing, focus lands on its hea
   fireEvent.click(
     await screen.findByRole("button", { name: /Keep the default for Marking rules/ }),
   );
-  await waitFor(() => expect(screen.getByRole("heading", { name: "Setup" })).toHaveFocus());
+  await waitFor(() =>
+    expect(screen.getByRole("heading", { name: "Later, when you want" })).toHaveFocus(),
+  );
 });
 
 test("when the last thing is cleared, focus moves to a note where the card was", async () => {
@@ -534,7 +537,7 @@ test("a later member is not asked for the workspace's time zone, boundaries or d
   });
   renderCard();
   await waitFor(() => expect(client.isFetching()).toBe(0));
-  expect(screen.queryByRole("region", { name: "Setup" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("region", { name: "Later, when you want" })).not.toBeInTheDocument();
   expect(screen.queryByText(/Time zone/)).not.toBeInTheDocument();
 });
 
@@ -557,5 +560,5 @@ test("a class that cannot get a plan is not asked to accept one", async () => {
   renderCard();
   await waitFor(() => expect(client.isFetching()).toBe(0));
   expect(screen.queryByText(/Accept the teaching plan/)).not.toBeInTheDocument();
-  expect(screen.queryByRole("region", { name: "Setup" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("region", { name: "Later, when you want" })).not.toBeInTheDocument();
 });

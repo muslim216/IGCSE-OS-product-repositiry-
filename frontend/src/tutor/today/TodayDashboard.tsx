@@ -1,5 +1,5 @@
-import { useEffect, useState, type ReactNode } from "react";
-import { Link } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Navigate, useLocation } from "react-router-dom";
 import { CalendarPlus } from "lucide-react";
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 import { todayOverview, todayView, type TodayOverview, type TodayView } from "../../api/today";
@@ -10,14 +10,12 @@ import { myOrganization } from "../../api/auth";
 import { useMyTimezone } from "../../auth/AuthContext";
 import { assignmentsNeedingAttention, type AssignmentAttention } from "../../api/homework";
 import { useToast } from "../../components/ui";
-import { Button, buttonClasses } from "../../components/controls";
-import { EmbeddedPageContext, ErrorState, PageHeader, PageSkeleton } from "../../components/page";
-import { EmptyState, SectionCard } from "../../components/ui";
+import { Button } from "../../components/controls";
+import { ErrorState, PageHeader, PageSkeleton } from "../../components/page";
 import { useOnboarding } from "../../lib/onboarding";
-import { useDismissals, useReportHidden } from "../../lib/dismissals";
+import { useDismissals } from "../../lib/dismissals";
 import { DismissalStatus, HiddenFooter } from "../../components/NotNow";
-import OnboardingFlow from "../onboarding/OnboardingFlow";
-import { GUIDE_KEY, guideIsGone, guideModel } from "../onboarding/guideModel";
+import { START_KEY, StartCard } from "../start/StartPage";
 import { isClearDay, verdictLine1, verdictLine2 } from "../../lib/verdict";
 import LessonReminders from "./LessonReminders";
 import ChapterPrompts from "./ChapterPrompts";
@@ -47,39 +45,31 @@ import { dayKeyIn } from "../../lib/timezones";
  * "coming up" prompts about missing classifieds are not on a card and stay.
  */
 export default function TodayDashboard() {
-  // What decides whether this page is the setup flow (9.1c). The server says
-  // (`in_flow`, SEC-10); this only reads it.
+  // Who is still to make a first class is the server's to say (SEC-10): a tutor
+  // `in_flow` with no class starts on the three steps (T-094).
   const onboarding = useOnboarding();
   // What the tutor has put aside with "Not now". While it loads, or if it fails,
   // nothing is hidden: the page is what it was before this existed.
   const dismissals = useDismissals();
-  // The server says the tutor is in the flow; the tutor may have put the whole
-  // guide, or every step still left in it, aside (owner, 2026-10-06). Then this is
-  // the ordinary Overview, which for a tutor with no class is its no-class state.
-  // In the flow, whether the guide is shown depends on the list: hold that
-  // decision until it has loaded or failed (failing shows everything).
-  const deciding = onboarding.data?.in_flow === true && !dismissals.settled;
-  const guideGone = onboarding.data ? guideIsGone(onboarding.data, dismissals.isHidden) : false;
-  const inFlow = onboarding.data?.in_flow === true && !guideGone;
+  const { state } = useLocation();
   const status = <DismissalStatus dismissals={dismissals} />;
-  // What the guide has put aside: the whole guide, or steps still asked for.
-  useReportHidden(
-    dismissals,
-    "guide",
-    onboarding.data?.in_flow
-      ? [
-          ...(dismissals.isHidden(GUIDE_KEY) ? [GUIDE_KEY] : []),
-          ...guideModel(onboarding.data, dismissals.isHidden).skippedKeys,
-        ]
-      : [],
-  );
   const footer = <HiddenFooter dismissals={dismissals} />;
-  // Per visit, in component state: the line below shows when this page has just
-  // changed from the flow to the dashboard, and is gone on the next visit.
-  const [sawFlow, setSawFlow] = useState(false);
-  useEffect(() => {
-    if (inFlow) setSawFlow(true);
-  }, [inFlow]);
+  const hasClass = onboarding.data?.subjects.some((s) => s.classes.length > 0) ?? false;
+  // Not on a failed read: the answer still held may be from before they made the
+  // class, and the first step would have them make it twice.
+  const starting = onboarding.data?.in_flow === true && !hasClass && !onboarding.isError;
+  // "Finish later" is remembered, and also carried by the link that came here: it
+  // must hold at once, not only when the server has answered.
+  const later = (state as { later?: boolean } | null)?.later === true;
+  // Asked again before sending anyone to the first step: the answer already held
+  // may be from before they made the class they have just come from.
+  // Only while the steps could still be shown: for a tutor who put them aside,
+  // a refetch on returning to the tab must not swap the page for a skeleton.
+  const deciding =
+    starting &&
+    !later &&
+    (!dismissals.settled || (onboarding.isFetching && !dismissals.isHidden(START_KEY)));
+  const start = starting && !later && !deciding && !dismissals.isHidden(START_KEY);
 
   // Skeleton on the first answer only. A failed read is retried when the Setup
   // card below mounts and reads the same query, which puts it back to "loading":
@@ -89,20 +79,11 @@ export default function TodayDashboard() {
   useEffect(() => {
     if (!onboarding.isLoading) setOnboardingSettled(true);
   }, [onboarding.isLoading]);
-  // A tutor in the flow who already runs a class keeps the dashboard underneath
-  // it (owner, 2026-10-06): every tutor without an accepted plan is in the flow,
-  // and replacing the page for one with lessons today would take away the agenda,
-  // the reminders and the way to schedule a lesson, none of which live anywhere
-  // else. A class that cannot get a plan (everything already taught, or the exam
-  // too close) no longer holds the flow open: the server counts it as set up.
-  const hasClass = onboarding.data?.subjects.some((s) => s.classes.length > 0) ?? false;
-  const flowAlone = inFlow && !hasClass && !deciding;
-  // The dashboard's own reads stop once the server says this tutor is in the
-  // flow with no class, where nothing shows them. They are NOT held back while
-  // that answer is still loading: this is the most-viewed page, and waiting would
-  // put an extra round trip in front of it for every tutor on every visit, to
-  // save a new tutor one set of requests once.
-  const dashboardEnabled = !flowAlone;
+  // The dashboard's own reads stop once the server says this tutor has no class.
+  // They are NOT held back while that answer is loading: this is the most-viewed
+  // page, and waiting would put an extra round trip in front of it for every
+  // tutor on every visit, to save a new tutor one set of requests once.
+  const dashboardEnabled = !starting;
 
   const today = useQuery({ queryKey: ["today"], queryFn: todayView, enabled: dashboardEnabled });
   // The overview feeds the week strip, the agenda and the cards. Polled so
@@ -146,15 +127,16 @@ export default function TodayDashboard() {
     groups: groups.data,
     dayZone,
     dismissals,
-    flags: { inFlow, flowAlone, deciding, sawFlow, onboardingPending },
+    flags: { starting, waiting: deciding || onboardingPending },
   });
 
   // Rendered here, once, around every state the page can be in: the same DOM
   // nodes survive a change of branch, so the live region is not remounted holding
   // text (which is often not read) and focus placed on it is not lost. The footer
-  // is the way back for everything hidden above, in the setup guide and checklist,
+  // is the way back for everything hidden above, in the setup checklist,
   // the plan prompts and the lesson reminders. Not "Needs you", which has no "Not
   // now" at all: hiding it would let a student's work silently never be marked.
+  if (start) return <Navigate to="/tutor/start" replace />;
   return (
     <>
       {body}
@@ -165,11 +147,9 @@ export default function TodayDashboard() {
 }
 
 type Flags = {
-  inFlow: boolean;
-  flowAlone: boolean;
-  deciding: boolean;
-  sawFlow: boolean;
-  onboardingPending: boolean;
+  /** No class yet: nothing below has anything to show. */
+  starting: boolean;
+  waiting: boolean;
 };
 
 type BodyContext = {
@@ -189,43 +169,18 @@ const SKELETON = <PageSkeleton rows={3} label="Loading overview" />;
  *  rendered by the caller around this, so they are the same nodes in every state. */
 function renderBody(ctx: Readonly<BodyContext>) {
   const { onboarding, today, dismissals, flags } = ctx;
-  if (flags.onboardingPending) return SKELETON;
-  // A failed or malformed onboarding read falls through to the dashboard as it
-  // was before the flow existed: a read that failed must not trap a tutor on a
-  // home they cannot use. The Setup card says on its own that it did not load.
-  // A tutor in the flow waits here for the hidden list, so the guide is never
-  // shown and then taken away; the dashboard's reads are already running.
-  if (flags.deciding) return SKELETON;
-  if (flags.flowAlone && onboarding.data) {
-    // Same shape as the states below (the guide, then what follows it), so React
-    // keeps the one guide instance, with its announcements and focus, when a class
-    // appears and the dashboard starts to load under it.
-    return (
-      <>
-        <OnboardingFlow data={onboarding.data} dismissals={dismissals} />
-        {null}
-      </>
-    );
-  }
-  // Above every state of the dashboard, a failed one included: the guide reads
-  // its own data and must not disappear because the home aggregate did not load.
-  const flow =
-    flags.inFlow && onboarding.data ? (
-      <OnboardingFlow data={onboarding.data} overDashboard dismissals={dismissals} />
-    ) : null;
+  // A failed or malformed onboarding read falls through to the dashboard: a read
+  // that failed must not trap a tutor on a home they cannot use. The Setup card
+  // says on its own that it did not load.
+  if (flags.waiting) return SKELETON;
+  if (flags.starting) return <StartCard />;
 
   if (today.isLoading) {
-    return (
-      <>
-        {flow}
-        {SKELETON}
-      </>
-    );
+    return SKELETON;
   }
   if (today.isError || !today.data) {
     return (
       <>
-        {flow}
         <ErrorState
           title="Overview couldn't be loaded"
           error={today.error}
@@ -241,43 +196,8 @@ function renderBody(ctx: Readonly<BodyContext>) {
       </>
     );
   }
-  // Only reached when the onboarding read failed, or the tutor put the setup
-  // guide aside with "Not now" (otherwise a tutor with no class is in the flow):
-  // every section below would be an honest but useless absence, so say so
-  // plainly and point at where a class begins.
-  if (today.data.class_count === 0) {
-    return (
-      <>
-        {flow}
-        <NoClasses />
-      </>
-    );
-  }
-  return <DashboardMain ctx={ctx} view={today.data} flow={flow} />;
-}
-
-function NoClasses() {
-  return (
-    <SectionCard>
-      <EmptyState
-        title="No classes yet."
-        hint="A class starts from a subject's syllabus."
-        action={
-          <Link to="/tutor/subject-setup" className={buttonClasses("primary")}>
-            Open Subject setup
-          </Link>
-        }
-      />
-    </SectionCard>
-  );
-}
-
-/** The class the accepted plan belongs to, read from the state that ended the flow. */
-function acceptedClassOf(onboarding: OnboardingState | undefined, sawFlow: boolean) {
-  if (!sawFlow) return undefined;
-  return onboarding?.subjects
-    .flatMap((s) => s.classes)
-    .find((c) => c.steps.some((st) => st.key === "plan_accepted" && st.done));
+  if (today.data.class_count === 0) return <StartCard />;
+  return <DashboardMain ctx={ctx} view={today.data} />;
 }
 
 function QuietRetry({ children, onRetry }: Readonly<{ children: string; onRetry: () => void }>) {
@@ -291,12 +211,8 @@ function QuietRetry({ children, onRetry }: Readonly<{ children: string; onRetry:
   );
 }
 
-function DashboardMain({
-  ctx,
-  view,
-  flow,
-}: Readonly<{ ctx: BodyContext; view: TodayView; flow: ReactNode }>) {
-  const { onboarding, overview, attention, dayZone, dismissals, flags } = ctx;
+function DashboardMain({ ctx, view }: Readonly<{ ctx: BodyContext; view: TodayView }>) {
+  const { overview, attention, dayZone, dismissals } = ctx;
   const [createOpen, setCreateOpen] = useState(false);
   // Counts acknowledgements from the setup card; see the status region below.
   const [setupSaves, setSetupSaves] = useState(0);
@@ -326,7 +242,6 @@ function DashboardMain({
   // Classes with lessons not recorded against their plan keep the sign-off from
   // being printed, but do not change which sections open (task 6.6).
   const showSignOff = clear && (view.behind_classes ?? []).length === 0;
-  const acceptedClass = acceptedClassOf(onboarding.data, flags.sawFlow);
 
   return (
     <div className="space-y-8">
@@ -335,34 +250,18 @@ function DashboardMain({
       <p role="status" className="sr-only">
         {setupSaves > 0 ? `Saved. Setup updated.${setupSaves % 2 ? "" : "\u00a0"}` : ""}
       </p>
-      {acceptedClass && (
-        <p className="rounded-lg bg-surface-muted px-4 py-3 text-sm text-ink-700">
-          Your teaching plan is accepted. Students can be added from the class page.{" "}
-          <Link
-            to={`/tutor/groups/${acceptedClass.group_id}/students`}
-            className="text-brand-600 hover:underline"
-          >
-            Open the Students tab for {acceptedClass.group_name}
-          </Link>
-        </p>
-      )}
-      {flow}
-      {/* The verdict is the first thing read and the primary target. Under the
-        guide it is a section heading: the guide holds the page's one h1. */}
-      <EmbeddedPageContext.Provider value={flow ? "overview-verdict" : false}>
-        <PageHeader
-          eyebrow={dayZone ? longToday(dayZone) : undefined}
-          title={line1}
-          documentTitle="Today"
-          description={line2 ?? undefined}
-          actions={
-            <Button variant="secondary" onClick={() => setCreateOpen(true)}>
-              <CalendarPlus aria-hidden className="h-4 w-4" />
-              Schedule a lesson
-            </Button>
-          }
-        />
-      </EmbeddedPageContext.Provider>
+      <PageHeader
+        eyebrow={dayZone ? longToday(dayZone) : undefined}
+        title={line1}
+        documentTitle="Today"
+        description={line2 ?? undefined}
+        actions={
+          <Button variant="secondary" onClick={() => setCreateOpen(true)}>
+            <CalendarPlus aria-hidden className="h-4 w-4" />
+            Schedule a lesson
+          </Button>
+        }
+      />
 
       {/* Gated on the rows it renders, not on review_count: the count comes from
         the aggregate and the rows from separate queries, so while those load
@@ -390,13 +289,7 @@ function DashboardMain({
         />
       )}
 
-      {/* Not in the flow: while a tutor is in it, the flow is the setup path. */}
-      {!flow && (
-        <SetupChecklist
-          onAcknowledged={() => setSetupSaves((n) => n + 1)}
-          dismissals={dismissals}
-        />
-      )}
+      <SetupChecklist onAcknowledged={() => setSetupSaves((n) => n + 1)} dismissals={dismissals} />
 
       <ClassCards rows={view.classes} cards={overview.data?.classes} />
       {overview.data && <WeekGlance week={overview.data.week} />}

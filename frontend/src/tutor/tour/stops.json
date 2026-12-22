@@ -1,0 +1,211 @@
+[
+  {
+    "place": "Today",
+    "inClass": false,
+    "boxTitle": "Needs you",
+    "boxNote": "2 things",
+    "rows": [
+      {
+        "title": "Lesson 2 homework",
+        "detail": "Nour Hassan · marks to check",
+        "value": "Open"
+      },
+      {
+        "title": "How did Wednesday's lesson go?",
+        "detail": "Energetics",
+        "value": "Record"
+      }
+    ],
+    "flow": ["Your lessons", "Answers to check", "All done"],
+    "title": "Today is where you start",
+    "text": "Each morning it lists your lessons, the work to check and anything that needs you. When the list is empty, you're done."
+  },
+  {
+    "place": "Students",
+    "inClass": false,
+    "boxTitle": "Everyone you teach",
+    "boxNote": "All groups",
+    "rows": [
+      {
+        "title": "Nour Hassan",
+        "detail": "Year 10 Chemistry",
+        "value": "78%"
+      },
+      {
+        "title": "Adam Tarek",
+        "detail": "Year 10 Chemistry",
+        "value": "64%"
+      },
+      {
+        "title": "Sara Ibrahim",
+        "detail": "Year 10 Chemistry",
+        "value": "81%"
+      }
+    ],
+    "flow": ["Marks", "Hard topics", "Your notes", "Parent"],
+    "title": "Every student, in one list",
+    "text": "Open anyone to see their marks, the topics they find hard, your notes and who their parent is."
+  },
+  {
+    "place": "Plan",
+    "inClass": true,
+    "boxTitle": "This week and next",
+    "boxNote": "Chapter 5: Energetics",
+    "rows": [
+      {
+        "title": "Mon 23 Nov",
+        "detail": "17:00 to 18:30 · Energetics",
+        "value": "Lesson"
+      },
+      {
+        "title": "Wed 25 Nov",
+        "detail": "17:00 to 18:30 · Energetics",
+        "value": "Lesson"
+      },
+      {
+        "title": "21 Dec to 3 Jan",
+        "detail": "Winter break",
+        "value": "No lessons"
+      }
+    ],
+    "flow": ["Chapters", "Lessons", "Holidays", "Exam"],
+    "title": "The plan holds the year together",
+    "text": "Chapters and lessons, week by week, up to the exam. Cancel a lesson and the ones after it move for you."
+  },
+  {
+    "place": "Homework",
+    "inClass": true,
+    "boxTitle": "Homework",
+    "boxNote": "Set by you",
+    "rows": [
+      {
+        "title": "Lesson 2 homework",
+        "detail": "Your questions and your mark scheme",
+        "value": "5 of 6 in"
+      },
+      {
+        "title": "Lesson 1 homework",
+        "detail": "Checked and back with students",
+        "value": "6 of 6 in"
+      }
+    ],
+    "flow": ["You set it", "They hand in photos", "Avora marks", "You check"],
+    "title": "You set the homework. Avora marks it.",
+    "text": "You choose the questions and the mark scheme. Avora never sets homework on its own. Students hand in photos, Avora marks every answer, and you check before any mark goes back."
+  },
+  {
+    "place": "Tests",
+    "inClass": true,
+    "boxTitle": "Tests and mocks",
+    "boxNote": "Two ways",
+    "rows": [
+      {
+        "title": "Chapter 2 test",
+        "detail": "Marks you typed in",
+        "value": "6 scores"
+      },
+      {
+        "title": "January mock",
+        "detail": "Uploaded, and marked like homework",
+        "value": "40 marks"
+      }
+    ],
+    "flow": ["Type in marks", "Or upload a mock", "Both count"],
+    "title": "Tests count too",
+    "text": "Type in the marks from a test on paper, or upload a mock and Avora marks it the way it marks homework."
+  },
+  {
+    "place": "Past papers",
+    "inClass": true,
+    "boxTitle": "Past papers",
+    "boxNote": "Chosen by you",
+    "rows": [
+      {
+        "title": "Paper 4, May/June 2023",
+        "detail": "12 questions",
+        "value": "80 marks"
+      },
+      {
+        "title": "Paper 2, May/June 2023",
+        "detail": "40 questions",
+        "value": "40 marks"
+      }
+    ],
+    "flow": ["You add the paper", "They sit it", "Avora marks", "You check"],
+    "title": "Exam practice, from papers you pick",
+    "text": "Add a paper once and every student taking the subject can sit it. Avora marks it question by question, and you check."
+  },
+  {
+    "place": "Results",
+    "inClass": true,
+    "boxTitle": "How the class is doing",
+    "boxNote": "From checked marks only",
+    "rows": [
+      {
+        "title": "Predicted grade",
+        "detail": "From your own grade boundaries",
+        "value": "B"
+      },
+      {
+        "title": "Weakest topic",
+        "detail": "Reading graphs · 3 students",
+        "value": "44%"
+      },
+      {
+        "title": "Class summary",
+        "detail": "A short note on where the class is heading",
+        "value": "Note"
+      }
+    ],
+    "flow": ["Topics", "Direction", "Predicted grade", "Summary"],
+    "title": "A full report, not just marks",
+    "text": "For the class and for every student: how they're doing by topic, whether they're going up or down, a predicted grade from your boundaries, and a short note on where they're heading."
+  },
+  {
+    "place": "Library",
+    "inClass": false,
+    "boxTitle": "Your material",
+    "boxNote": "Used by every class",
+    "rows": [
+      {
+        "title": "Energetics A",
+        "detail": "Questions, with the mark scheme",
+        "value": "Chapter 5"
+      },
+      {
+        "title": "Energetics slides",
+        "detail": "Shared with Year 10 Chemistry",
+        "value": "File"
+      }
+    ],
+    "flow": ["Upload once", "Use in any class"],
+    "title": "Upload once, use everywhere",
+    "text": "Your question papers, mark schemes and class files live here, ready to use again."
+  },
+  {
+    "place": "Subjects",
+    "inClass": false,
+    "boxTitle": "How you mark",
+    "boxNote": "Avora follows these",
+    "rows": [
+      {
+        "title": "Syllabus",
+        "detail": "12 chapters, 64 topics",
+        "value": "Set"
+      },
+      {
+        "title": "Grade boundaries",
+        "detail": "A* from 82%",
+        "value": "Set"
+      },
+      {
+        "title": "Marking rules",
+        "detail": "Units needed for the final mark",
+        "value": "Set"
+      }
+    ],
+    "flow": ["Syllabus", "Boundaries", "Marking rules"],
+    "title": "Your rules, every time",
+    "text": "Your syllabus, grade boundaries and marking rules, which Avora works from when it marks."
+  }
+]

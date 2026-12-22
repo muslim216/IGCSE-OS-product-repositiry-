@@ -50,6 +50,8 @@ import ClassReadinessPage from "./tutor/ClassReadinessPage";
 import ReportsPage from "./tutor/ReportsPage";
 import ClassReportPage from "./tutor/ClassReportPage";
 import TodayDashboard from "./tutor/today/TodayDashboard";
+import StartPage from "./tutor/start/StartPage";
+import TourPage from "./tutor/tour/TourPage";
 import ReviewQueuePage from "./tutor/ReviewQueuePage";
 import LibraryPage from "./tutor/LibraryPage";
 import MockPage from "./tutor/MockPage";
@@ -163,6 +165,8 @@ export default function App() {
           }
         >
           <Route path="/tutor" element={<TodayDashboard />} />
+          <Route path="/tutor/start" element={<StartPage />} />
+          <Route path="/tutor/tour" element={<TourPage />} />
           <Route path="/tutor/classes" element={<GroupsPage />} />
           <Route path="/tutor/review" element={<ReviewQueuePage />} />
           <Route path="/tutor/library" element={<LibraryPage />} />
