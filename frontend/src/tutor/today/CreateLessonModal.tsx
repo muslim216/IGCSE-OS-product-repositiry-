@@ -39,7 +39,11 @@ export default function CreateLessonModal({
         title: title.trim() || null,
       }),
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ["today-lessons"] });
+      // The week grid and the home aggregate on Today read these.
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["today-overview"] }),
+        queryClient.invalidateQueries({ queryKey: ["today"] }),
+      ]);
       setTitle("");
       setError("");
       onCreated();

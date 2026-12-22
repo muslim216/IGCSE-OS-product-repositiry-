@@ -65,7 +65,7 @@ function Row({
       </span>
       <span
         id={`${id}-when`}
-        className="col-start-2 text-[13px] whitespace-nowrap text-ink-500 sm:col-start-auto"
+        className="col-start-2 min-w-0 text-[13px] break-words text-ink-500 sm:col-start-auto sm:max-w-[16rem]"
       >
         {when}
       </span>

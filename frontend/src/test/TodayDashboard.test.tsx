@@ -701,6 +701,8 @@ test("a lesson that ended earlier today and nobody recorded asks how it went (T-
     renderDashboard();
     const table = await screen.findByRole("table");
     expect(within(table).getAllByRole("link", { name: "How did it go?" })).toHaveLength(1);
+    // The phone's list of the same week asks too (both layouts are in the page).
+    expect(screen.getAllByRole("link", { name: "How did it go?" })).toHaveLength(2);
     expect(within(table).getByRole("link", { name: "How did it go?" })).toHaveAttribute(
       "href",
       "/tutor/groups/5/plan?slot=4&date=2026-10-07",
@@ -708,4 +710,93 @@ test("a lesson that ended earlier today and nobody recorded asks how it went (T-
   } finally {
     vi.useRealTimers();
   }
+});
+
+test("a lesson that ends while Today is open asks how it went at the next poll (T-115)", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-10-07T16:30:00Z"));
+  try {
+    const agendaItem = {
+      key: "slot-4",
+      group_id: 5,
+      group_name: "Physics A",
+      subject_name: "Physics",
+      slot_id: 4,
+      lesson_id: null,
+      source: "plan",
+      start_time: "16:00:00",
+      starts_at: "2026-10-07T16:00:00Z",
+      ends_at: "2026-10-07T17:00:00Z",
+      duration_min: 60,
+      chapter_id: 2,
+      chapter_code: "2",
+      chapter_title: "Bonding",
+      topics: [],
+      local_date: "2026-10-07",
+      recorded: false,
+    };
+    stubFetch(
+      ONE_CLASS,
+      null,
+      [],
+      overviewWith({
+        week: { ...EMPTY_OVERVIEW.week, week_start: "2026-10-05", week_end: "2026-10-11" },
+        week_lessons: [
+          {
+            group_id: 5,
+            lesson_date: "2026-10-07",
+            start_time: "16:00:00",
+            chapter_title: "Bonding",
+            slot_id: 4,
+            recorded: false,
+          },
+        ],
+        agenda: [agendaItem] as TodayOverview["agenda"],
+      }),
+    );
+    renderDashboard();
+    const table = await screen.findByRole("table");
+    // Under way: not asked yet.
+    expect(within(table).queryByRole("link", { name: "How did it go?" })).toBeNull();
+    // The lesson ends; the next poll brings the very same data.
+    vi.setSystemTime(new Date("2026-10-07T17:05:00Z"));
+    await lastClient.refetchQueries({ queryKey: ["today-overview"] });
+    expect(await within(table).findByRole("link", { name: "How did it go?" })).toBeInTheDocument();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("a chapter put aside with Not now lets the day end with its sentence (T-115)", async () => {
+  stubFetch(
+    {
+      ...ONE_CLASS,
+      classes: [classRow({ status: "on_track", predicted_grade: "8", score: 82 })],
+      review_count: 0,
+      chapter_prompts: [
+        {
+          group_id: 5,
+          group_name: "Physics A",
+          subject_name: "Physics",
+          chapter_id: 9,
+          chapter_code: "4",
+          chapter_title: "Waves",
+          starts_on: "2026-10-01",
+          ends_on: "2026-10-20",
+          started: true,
+        },
+      ],
+    } as TodayView,
+    null,
+    [],
+  );
+  const ok = vi.mocked(fetch).getMockImplementation()!;
+  vi.mocked(fetch).mockImplementation(async (input, init) =>
+    String(input).includes("/me/dismissals")
+      ? new Response(JSON.stringify({ keys: ["chapter_prompt:5:9"] }), { status: 200 })
+      : ok(input, init),
+  );
+  renderDashboard();
+  expect(await screen.findByText("That's everything. Enjoy your day.")).toBeInTheDocument();
+  expect(screen.queryByRole("link", { name: "Upload the classified for Waves" })).toBeNull();
 });

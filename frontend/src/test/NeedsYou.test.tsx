@@ -119,3 +119,23 @@ test("nothing waiting renders nothing at all", () => {
   const { container } = renderList();
   expect(container).toBeEmptyDOMElement();
 });
+
+test("a long re-mark reason wraps rather than pushing the row out of sight", () => {
+  const reason = "I think question 3 was marked wrong because I showed the working. ".repeat(4);
+  renderList({
+    remarks: [
+      {
+        submission_id: 9,
+        assignment_title: "Homework 9",
+        student_name: "Student 9",
+        group_name: "Year 10",
+        reason,
+      },
+    ],
+  });
+  const when = screen.getByText(/Asked for a re-mark/);
+  // jsdom cannot measure layout: the classes are what let it wrap and cap it.
+  expect(when).not.toHaveClass("whitespace-nowrap");
+  expect(when).toHaveClass("break-words", "min-w-0");
+  expect(screen.getByRole("link", { name: "Homework 9" })).toBeInTheDocument();
+});
