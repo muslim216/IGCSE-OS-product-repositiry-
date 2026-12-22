@@ -1,0 +1,105 @@
+import { render, screen } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MemoryRouter } from "react-router-dom";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import GroupDetails from "../tutor/GroupDetails";
+
+/* T-117: a class's details on its Settings tab, as on the once-built board. */
+
+const SUBJECT = { exam_board: "Cambridge IGCSE", name: "Chemistry", code: "0620" };
+const slot = (id: number, date: string, cancelled = false) => ({
+  id,
+  chapter_id: 1,
+  chapter_code: "1",
+  chapter_title: "Atoms",
+  scheduled_date: date,
+  sequence: id,
+  provenance: "generated",
+  cancelled,
+});
+
+function stub(lessons: unknown, plan: unknown) {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (input: RequestInfo | URL) => {
+      const path = new URL(String(input), "http://localhost").pathname;
+      const body = path.endsWith("/lessons") ? lessons : path.endsWith("/plan") ? plan : [];
+      return new Response(JSON.stringify(body), { status: 200 });
+    }),
+  );
+}
+
+function renderIt() {
+  render(
+    <QueryClientProvider
+      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+    >
+      <MemoryRouter>
+        <GroupDetails groupId={4} subject={SUBJECT} />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-10-01T09:00:00Z"));
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+test("days, subject and calendar, with days and dates changed in plan settings", async () => {
+  stub(
+    [
+      { id: 1, weekday: 0, start_time: "17:00:00", duration_min: 90 },
+      { id: 2, weekday: 2, start_time: "17:00:00", duration_min: 90 },
+    ],
+    {
+      draft: null,
+      accepted: {
+        id: 1,
+        exam_date: "2027-05-04",
+        papers: [
+          { name: "Paper 2", exam_date: "2027-05-04" },
+          { name: "Paper 4", exam_date: "2027-05-11" },
+        ],
+        // The first lesson that took place: a cancelled one earlier does not count.
+        slots: [slot(1, "2026-09-02", true), slot(2, "2026-09-07"), slot(3, "2026-09-09")],
+      },
+      timetable_defaults: {},
+    },
+  );
+  renderIt();
+  expect(await screen.findByText("Mondays and Wednesdays, 17:00")).toBeInTheDocument();
+  expect(screen.getByText("Cambridge IGCSE Chemistry (0620)")).toBeInTheDocument();
+  expect(
+    await screen.findByText("Started 7 Sep · Paper 2 on 4 May 2027, Paper 4 on 11 May 2027"),
+  ).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Change lessons" })).toHaveAttribute(
+    "href",
+    "/tutor/groups/4/plan?settings=1",
+  );
+  expect(screen.getByRole("link", { name: "Open academic calendar" })).toHaveAttribute(
+    "href",
+    "/tutor/groups/4/plan?settings=1",
+  );
+});
+
+test("what the class does not have yet is said in words, never left blank", async () => {
+  stub([], { draft: null, accepted: null, timetable_defaults: {} });
+  renderIt();
+  expect(await screen.findByText("No lesson days set yet")).toBeInTheDocument();
+  expect(await screen.findByText("No teaching plan yet")).toBeInTheDocument();
+});
+
+test("a plan with no papers names its one exam date", async () => {
+  stub([], {
+    draft: null,
+    accepted: { id: 1, exam_date: "2027-05-04", papers: [], slots: [] },
+    timetable_defaults: {},
+  });
+  renderIt();
+  expect(await screen.findByText("Exam on 4 May 2027")).toBeInTheDocument();
+});
