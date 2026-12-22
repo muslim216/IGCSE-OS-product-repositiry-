@@ -34,7 +34,7 @@ export default function TutorSignupPage() {
     <AuthLayout
       documentTitle="Create a tutor account"
       title="Create your tutor account"
-      subtitle="Free during the pilot. Set up a class and invite your students in a few minutes."
+      subtitle="The beta is $20. Set up a class and invite your students in a few minutes."
       footer={
         <div className="space-y-2">
           <AuthAlt>
