@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useLocation } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { listTaughtLessons, updateLesson, type TaughtLesson } from "../api/lessons";
 import { SectionCard } from "../components/ui";
@@ -7,6 +8,7 @@ import { friendlyError } from "../lib/errors";
 import { ErrorState, SectionSkeleton } from "../components/page";
 import AttendanceRegister from "./AttendanceRegister";
 import OnlineAttendance from "./OnlineAttendance";
+import { followTarget } from "./SectionedPage";
 
 /** "2026-10-13" and "16:30:00" as written: a bare date and a wall-clock time are
  *  not instants, so no timezone conversion applies. */
@@ -26,6 +28,24 @@ export default function RecordedLessons({ groupId }: { groupId: number }) {
     queryKey: ["taught-lessons", groupId],
     queryFn: () => listTaughtLessons(groupId),
   });
+  // The plan's "Lesson overview" links here as #lesson-N. The router does not
+  // scroll to a hash, and an older lesson is not on screen until all are shown,
+  // so this opens the list out and brings that lesson into view: once per press
+  // of the link (each press is a new navigation, even to the same URL), never
+  // again because the list refetched while the hash stayed in the address.
+  const { hash, key } = useLocation();
+  const target = /^#lesson-\d+$/.test(hash) ? hash.slice(1) : null;
+  const targetIndex = (lessons.data ?? []).findIndex((l) => `lesson-${l.id}` === target);
+  const followed = useRef<string | null>(null);
+  useEffect(() => {
+    if (targetIndex >= RECENT && followed.current !== key) setShowAll(true);
+  }, [targetIndex, key]);
+  const visible = targetIndex >= 0 && (targetIndex < RECENT || showAll);
+  useEffect(() => {
+    if (!target || !visible || followed.current === key) return;
+    followed.current = key;
+    return followTarget(target);
+  }, [target, visible, key]);
 
   if (lessons.isLoading) return <SectionSkeleton rows={2} label="Loading recorded lessons" />;
   if (lessons.isError) {
@@ -44,25 +64,36 @@ export default function RecordedLessons({ groupId }: { groupId: number }) {
     <div className="space-y-3">
       <h2 className="text-lg text-ink-900">Recorded lessons</h2>
       {(showAll ? items : items.slice(0, RECENT)).map((lesson) => (
-        <SectionCard key={lesson.id}>
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h3 className="font-medium text-ink-900">{when(lesson.date, lesson.start_time)}</h3>
-            <span className="text-sm text-ink-500">
-              {lesson.mode === "online" ? "Online" : "In person"}
-            </span>
-          </div>
-          {lesson.origin === "plan" && (
-            <p className="text-xs text-ink-500">Recorded from the plan</p>
-          )}
-          <LessonEdit lesson={lesson} groupId={groupId} />
-          <div className="mt-3">
-            {lesson.mode === "online" ? (
-              <OnlineAttendance lessonId={lesson.id} />
-            ) : (
-              <AttendanceRegister lessonId={lesson.id} />
+        // The plan's "Lesson overview" lands here, on this lesson.
+        <article
+          key={lesson.id}
+          id={`lesson-${lesson.id}`}
+          tabIndex={-1}
+          aria-labelledby={`lesson-${lesson.id}-title`}
+          className="scroll-mt-6"
+        >
+          <SectionCard>
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h3 id={`lesson-${lesson.id}-title`} className="font-medium text-ink-900">
+                {when(lesson.date, lesson.start_time)}
+              </h3>
+              <span className="text-sm text-ink-500">
+                {lesson.mode === "online" ? "Online" : "In person"}
+              </span>
+            </div>
+            {lesson.origin === "plan" && (
+              <p className="text-[13px] text-ink-500">Recorded from the plan</p>
             )}
-          </div>
-        </SectionCard>
+            <LessonEdit lesson={lesson} groupId={groupId} />
+            <div className="mt-3">
+              {lesson.mode === "online" ? (
+                <OnlineAttendance lessonId={lesson.id} />
+              ) : (
+                <AttendanceRegister lessonId={lesson.id} />
+              )}
+            </div>
+          </SectionCard>
+        </article>
       ))}
       {!showAll && items.length > RECENT && (
         <Button variant="secondary" size="sm" onClick={() => setShowAll(true)}>

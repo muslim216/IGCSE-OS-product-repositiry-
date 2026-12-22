@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router-dom";
 import { listLessons } from "../../api/groups";
@@ -15,7 +16,7 @@ import TimetableEditor from "../TimetableEditor";
 /** The class's landing tab: the plan first; recording and settings are one
  *  button each. */
 export default function PlanTab() {
-  const { group, groupId } = useGroupContext();
+  const { group, groupId, headerActions } = useGroupContext();
   const [params, setParams] = useSearchParams();
 
   // A link from a lesson reminder or today's agenda lands here with `?slot=` or
@@ -68,8 +69,33 @@ export default function PlanTab() {
     recordButton.current?.focus();
   }
 
+  const actions = (
+    <div className="flex flex-wrap items-center justify-end gap-2">
+      <Button
+        ref={recordButton}
+        variant="ghost"
+        aria-expanded={recording}
+        aria-controls={`record-form-${groupId}`}
+        onClick={() => {
+          setRecordedNote("");
+          setRecording((r) => !r);
+        }}
+      >
+        Record a lesson
+      </Button>
+      <Button
+        variant="secondary"
+        aria-expanded={settingsOpen}
+        aria-controls={`plan-settings-${groupId}`}
+        onClick={() => setSettingsOpen((o) => !o)}
+      >
+        Plan settings
+      </Button>
+    </div>
+  );
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {group.member_count === 0 && (
         <p className="rounded-lg bg-surface-muted px-4 py-3 text-sm text-ink-700">
           No students have joined yet.{" "}
@@ -81,32 +107,18 @@ export default function PlanTab() {
           </Link>
         </p>
       )}
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="flex items-center">
-          <Button
-            ref={recordButton}
-            aria-expanded={recording}
-            aria-controls={`record-form-${groupId}`}
-            onClick={() => {
-              setRecordedNote("");
-              setRecording((r) => !r);
-            }}
-          >
-            Record a lesson
-          </Button>
-          <span role="status" aria-live="polite" className="ml-3 text-sm text-ok-700 empty:ml-0">
-            {recordedNote}
-          </span>
-        </div>
-        <Button
-          variant="secondary"
-          aria-expanded={settingsOpen}
-          aria-controls={`plan-settings-${groupId}`}
-          onClick={() => setSettingsOpen((o) => !o)}
-        >
-          Plan settings
-        </Button>
-      </div>
+      {/* The tab's two actions sit at the right of the class header, as on the
+          board; where there is no header (the tab on its own) they stay here. */}
+      {headerActions ? createPortal(actions, headerActions) : actions}
+      {/* The live region stays mounted (and in the accessibility tree) so a
+          change to its text is announced; it takes no space while empty. */}
+      <p
+        role="status"
+        aria-live="polite"
+        className={recordedNote ? "text-sm text-ok-700" : "sr-only"}
+      >
+        {recordedNote}
+      </p>
       {recording && (
         <div id={`record-form-${groupId}`} ref={recordForm}>
           <RecordLessonForm
@@ -145,6 +157,7 @@ export default function PlanTab() {
         groupId={groupId}
         subjectId={group.subject.id}
         homework={homework.data}
+        memberCount={group.member_count}
       />
       <RecordedLessons key={`recorded-${groupId}`} groupId={groupId} />
     </div>

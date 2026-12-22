@@ -65,6 +65,20 @@ export function formatCalendarDate(iso: string): string {
   return parts ? write(parts, Number(dayKeyIn(new Date()).slice(0, 4))) : iso;
 }
 
+/** "Tue 6 Oct", with the year when it is not this one ("Wed 3 May 2028"): for a
+    date the reader may be planning towards across a new year. */
+export function shortDayYear(iso: string): string {
+  const parts = partsOf(iso);
+  if (!parts) return iso;
+  const thisYear = Number(dayKeyIn(new Date()).slice(0, 4));
+  return parts.year === thisYear ? shortDay(iso) : `${shortDay(iso)} ${parts.year}`;
+}
+
+/** "Tuesday" from a calendar date, for a lesson's day in the plan. */
+export function weekdayOf(iso: string): string {
+  return partsOf(iso)?.weekday ?? iso;
+}
+
 /** "Tue 6 Oct" from a calendar date: for a lesson or an exam, where the weekday
     is what the reader plans by. */
 export function shortDay(iso: string): string {
