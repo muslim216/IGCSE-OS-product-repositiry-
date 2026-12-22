@@ -43,6 +43,8 @@ test("a file chosen before switching type away and back is not uploaded unseen",
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(<GroupResourcesPanel groupId={1} />, { wrapper: wrapper(client) });
   await screen.findByRole("button", { name: "Remove Moles worksheet" });
+  // The add form opens from its button, as on the board.
+  fireEvent.click(screen.getByRole("button", { name: "Add material" }));
 
   fireEvent.change(screen.getByLabelText("Type"), { target: { value: "file" } });
   fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Lesson 4" } });
