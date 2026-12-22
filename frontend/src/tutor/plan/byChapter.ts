@@ -70,6 +70,7 @@ export function groupByChapter<T>(
   if (lessons.length === 0)
     return [{ key: "all", name: null, sub: null, items: [...items].sort(newestFirst) }];
 
+  const latestFirst = [...lessons].reverse();
   const byChapter = new Map<number, T[]>();
   const other: T[] = [];
   const undated: T[] = [];
@@ -81,9 +82,7 @@ export function groupByChapter<T>(
       undated.push(item);
       continue;
     }
-    let owner: PlanSlot | undefined;
-    for (let i = lessons.length - 1; i >= 0 && !owner; i--)
-      if (owns(lessons[i], day)) owner = lessons[i];
+    const owner = latestFirst.find((s) => owns(s, day));
     if (owner) byChapter.set(owner.chapter_id, [...(byChapter.get(owner.chapter_id) ?? []), item]);
     else other.push(item);
   }
