@@ -72,7 +72,9 @@ export default function GroupDetails({
         <Row label="Lessons" value={days} action={{ to: settings, text: "Change" }} />
         <Row
           label="Subject"
-          value={`${subject.exam_board} ${subject.name}${subject.code ? ` (${subject.code})` : ""}`}
+          value={[subject.exam_board, subject.name, subject.code && `(${subject.code})`]
+            .filter(Boolean)
+            .join(" ")}
         />
         <Row label="Academic calendar" value={calendar} action={{ to: settings, text: "Open" }} />
       </dl>
