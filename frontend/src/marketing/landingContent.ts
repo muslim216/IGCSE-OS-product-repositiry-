@@ -37,7 +37,7 @@ export const PARTS = [
   },
   {
     title: "Parents",
-    body: "Send each parent a short update about their own child every week.",
+    body: "Each parent gets a short update about their own child every week.",
   },
 ];
 
@@ -97,7 +97,7 @@ export const VIEWS = [
       ["Today", "Year 10 at 5, Year 11 at 6:30"],
       ["Next lesson", "Acids and bases"],
       ["Needs help", "Omar, Yusuf, Karim and Zain"],
-      ["Parent updates", "Ready for you to send"],
+      ["Parent updates", "Go out every Sunday"],
     ],
   },
   {

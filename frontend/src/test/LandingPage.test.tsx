@@ -153,6 +153,12 @@ test("one button pauses the moving pictures and plays them again", () => {
   expect(screen.getByRole("button", { name: "Pause the pictures" })).toBeTruthy();
 });
 
+test("parent updates are never described as something the tutor sends", () => {
+  renderPage();
+  // The weekly update goes out by itself (services/weekly_send.py).
+  expect(screen.getByRole("main").textContent).not.toMatch(/for you to send|send each parent/i);
+});
+
 test("the last words stand in the doorway", () => {
   renderPage();
   const end = section(/Start with one class/);
@@ -163,7 +169,9 @@ test("the last words stand in the doorway", () => {
 test("the footer says the examples are samples and links only to pages that exist", () => {
   renderPage();
   const footer = within(screen.getByRole("contentinfo"));
-  expect(footer.getByText("Names and classes shown here are samples.")).toBeTruthy();
+  expect(
+    footer.getByText("The names, classes, dates and results shown here are samples."),
+  ).toBeTruthy();
   expect(footer.getAllByRole("link").map((a) => a.getAttribute("href"))).toEqual(["/privacy"]);
 });
 

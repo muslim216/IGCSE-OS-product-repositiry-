@@ -99,6 +99,9 @@ function PlanSection() {
   const [cancelled, setCancelled] = useState(false);
   return (
     <section id="plan" className="sl-section" data-scene="plan-section">
+      <p className="sl-tale" data-scene="tale">
+        In the old stories, the Simurgh leaves you a feather, so that help is never far away.
+      </p>
       <div className="sl-wrap" data-scene="plan">
         <div id="how-it-works" className="sl-plan-top">
           <h2>It starts with your teaching plan</h2>
@@ -133,9 +136,6 @@ function PlanSection() {
           </output>
         </div>
       </div>
-      <p className="sl-tale" data-scene="tale">
-        In the old stories, the Simurgh leaves you a feather, so that help is never far away.
-      </p>
     </section>
   );
 }
@@ -308,7 +308,7 @@ export default function LandingPage() {
           </div>
         </section>
       </main>
-      <SiteFooter note="Names and classes shown here are samples." />
+      <SiteFooter note="The names, classes, dates and results shown here are samples." />
     </div>
   );
 }

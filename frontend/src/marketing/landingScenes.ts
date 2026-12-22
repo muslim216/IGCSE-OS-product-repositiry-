@@ -650,7 +650,11 @@ export function startLanding(
     return { cx: w * 0.655, cy: Math.max(h * 0.53, 40 + r * 1.7), r };
   }
   const glow = names.map(() => 0);
+  /** Somebody is reading a name: with the pointer on it, or the keyboard. */
+  const reading = () => names.some((el) => el.matches(":hover, :focus-visible"));
   function turnNames(grownUp: boolean) {
+    // The name under someone's eyes never changes; the count starts again after.
+    if (reading()) turnedAt = clock;
     if (grownUp && moving() && clock > heldUntil && clock - turnedAt > 3.4) {
       turnedAt = clock;
       state.picked = (state.picked + 1) % (PLAN + 1);
@@ -682,6 +686,18 @@ export function startLanding(
       [cx, cy + r * 1.2],
     ]);
   }
+  /** A phone has no room for lines out to the names, so the picked one's plume is ringed. */
+  function markPicked(c: Ctx, ends: Point[]) {
+    c.strokeStyle = INDIGO;
+    c.lineWidth = 1.6;
+    ends.forEach(([x, y], i) => {
+      c.globalAlpha = glow[i];
+      c.beginPath();
+      c.arc(x, y, 7 + glow[i] * 5, 0, TAU);
+      c.stroke();
+    });
+    c.globalAlpha = 1;
+  }
   stage(hero, true, (s, time) => {
     const o = orbitIn(s.w, s.h);
     const g = grown(s, 4.2);
@@ -694,7 +710,8 @@ export function startLanding(
       medallion: true,
       planGlow: glow[PLAN],
     });
-    if (!narrow) leaders(s.ctx, o, ends, smooth(g * 4 - 3));
+    if (narrow) markPicked(s.ctx, ends);
+    else leaders(s.ctx, o, ends, smooth(g * 4 - 3));
   });
 
   stage(wing, true, (s, time) => {
@@ -949,7 +966,13 @@ export function startLanding(
   window.addEventListener("pointermove", onPointer, { passive: true });
   window.addEventListener("scroll", wake, { passive: true });
   motion.addEventListener("change", redraw);
-  const layout = new ResizeObserver(route);
+  // An opening question changes the page's height on every frame of its fold, and
+  // working the line out again is the dearest thing here, so wait until it settles.
+  let settle = 0;
+  const layout = new ResizeObserver(() => {
+    window.clearTimeout(settle);
+    settle = window.setTimeout(route, 120);
+  });
   layout.observe(root);
   let stopped = false;
   document.fonts?.ready.then(() => {
@@ -965,6 +988,8 @@ export function startLanding(
   return {
     update(next) {
       Object.assign(state, next);
+      // Pause shows the finished picture; playing again carries on from it.
+      if (next.paused) for (const s of stages) if (s.visible) s.age = 99;
       redraw();
     },
     hold() {
@@ -975,6 +1000,7 @@ export function startLanding(
       cancelAnimationFrame(raf);
       ready = false;
       layout.disconnect();
+      window.clearTimeout(settle);
       window.removeEventListener("pointermove", onPointer);
       window.removeEventListener("scroll", wake);
       motion.removeEventListener("change", redraw);

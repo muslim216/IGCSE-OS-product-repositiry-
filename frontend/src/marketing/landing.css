@@ -481,14 +481,9 @@
   .sl-plan-top {
     max-width: none;
   }
-  .sl-section[data-scene="plan-section"] {
-    display: flex;
-    flex-direction: column;
-  }
   .sl-tale {
     position: static;
     max-width: none;
-    order: -1;
     margin-bottom: 44px;
     padding-inline: var(--sl-gutter);
   }
