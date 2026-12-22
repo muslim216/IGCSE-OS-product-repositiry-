@@ -1,11 +1,12 @@
 import { useState, type FormEvent } from "react";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { GroupDetail } from "../../api/groups";
 import { uploadAssignment } from "../../api/homework";
 import { Button, Field, FileInput, Input } from "../../components/controls";
 import { PageHeader } from "../../components/page";
 import { friendlyError } from "../../lib/errors";
 import { suggestTitle } from "../../lib/homeworkTitle";
+import { START_MUTATION } from "./mutation";
 
 const ACCEPT = "application/pdf,image/*,.heic,.heif";
 
@@ -27,12 +28,14 @@ export default function HomeworkStep({
   onSkip: () => void;
   onSet: (homework: SetHomework) => void;
 }>) {
+  const queryClient = useQueryClient();
   const [title, setTitle] = useState("");
   const [suggested, setSuggested] = useState("");
   const [paper, setPaper] = useState<File | null>(null);
   const [scheme, setScheme] = useState<File | null>(null);
   const [due, setDue] = useState("");
   const set = useMutation({
+    mutationKey: START_MUTATION,
     mutationFn: async () => {
       const dueAt = due ? new Date(due).toISOString() : null;
       await uploadAssignment({
@@ -47,13 +50,18 @@ export default function HomeworkStep({
       });
       return { title: title.trim(), dueAt };
     },
-    onSuccess: onSet,
+    onSuccess: () => {
+      for (const key of ["homework", "assignments", "classifieds", "today-overview"])
+        void queryClient.invalidateQueries({ queryKey: [key] });
+    },
   });
   const ready = paper !== null && title.trim() !== "";
 
   function onSubmit(e: FormEvent) {
     e.preventDefault();
-    if (ready && !set.isPending) set.mutate();
+    // Given here and not to the hook, so a tutor who has gone to another page
+    // while it uploaded is not pulled back to this one.
+    if (ready && !set.isPending) set.mutate(undefined, { onSuccess: onSet });
   }
 
   return (
@@ -105,7 +113,13 @@ export default function HomeworkStep({
         </p>
       )}
       <div className="flex flex-wrap items-center justify-end gap-3 border-t border-line pt-5">
-        <Button type="button" variant="ghost" className="mr-auto" onClick={onSkip}>
+        <Button
+          type="button"
+          variant="ghost"
+          className="mr-auto"
+          disabled={set.isPending}
+          onClick={onSkip}
+        >
           Skip for now
         </Button>
         {!ready && (
@@ -113,7 +127,7 @@ export default function HomeworkStep({
             Needs the questions and a title.
           </p>
         )}
-        <Button type="button" variant="secondary" onClick={onBack}>
+        <Button type="button" variant="secondary" disabled={set.isPending} onClick={onBack}>
           Back
         </Button>
         <Button

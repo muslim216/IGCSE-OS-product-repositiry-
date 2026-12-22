@@ -55,7 +55,9 @@ export default function TodayDashboard() {
   const status = <DismissalStatus dismissals={dismissals} />;
   const footer = <HiddenFooter dismissals={dismissals} />;
   const hasClass = onboarding.data?.subjects.some((s) => s.classes.length > 0) ?? false;
-  const starting = onboarding.data?.in_flow === true && !hasClass;
+  // Not on a failed read: the answer still held may be from before they made the
+  // class, and the first step would have them make it twice.
+  const starting = onboarding.data?.in_flow === true && !hasClass && !onboarding.isError;
   // "Finish later" is remembered, and also carried by the link that came here: it
   // must hold at once, not only when the server has answered.
   const later = (state as { later?: boolean } | null)?.later === true;

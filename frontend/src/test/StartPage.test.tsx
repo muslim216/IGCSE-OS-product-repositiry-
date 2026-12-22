@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, useLocation, useNavigate } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import App from "../App";
@@ -94,15 +94,29 @@ function stub() {
   );
 }
 
-function open(at = "/tutor") {
+/** The browser's own Back button, and its address bar. */
+function Browser() {
+  const navigate = useNavigate();
+  const { pathname, search } = useLocation();
+  return (
+    <>
+      <button onClick={() => navigate(-1)}>Browser back</button>
+      <output data-testid="address">{pathname + search}</output>
+    </>
+  );
+}
+const address = () => screen.getByTestId("address").textContent!;
+
+function open(at = "/tutor", before: string[] = []) {
   localStorage.setItem("avora-tokens", JSON.stringify({ access_token: "t", token_type: "bearer" }));
   render(
     <QueryClientProvider
       client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
     >
       <AuthProvider>
-        <MemoryRouter initialEntries={[at]}>
+        <MemoryRouter initialEntries={[...before, at]}>
           <App />
+          <Browser />
         </MemoryRouter>
       </AuthProvider>
     </QueryClientProvider>,
@@ -288,4 +302,99 @@ test("the tour says it is a sample, walks every stop, and can be left at any poi
   expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("How Avora fits together");
   // Motion is off here, so every caption is simply there to read.
   expect(screen.getByText(/Avora never sets it for you/)).toBeInTheDocument();
+});
+
+test("Back after the class is made leaves the steps, and never offers a blank form again", async () => {
+  open("/tutor/start", ["/tutor/tour"]);
+  await fillClass();
+  next();
+  await screen.findByRole("heading", { level: 1, name: "Add your students" });
+  fireEvent.click(screen.getByRole("button", { name: "Browser back" }));
+  await waitFor(() => expect(address()).toBe("/tutor/tour"));
+  expect(screen.queryByLabelText("Class name")).not.toBeInTheDocument();
+});
+
+test("Back after the homework is set goes to the students, not to a blank homework", async () => {
+  groups = [{ id: 5, name: "Year 10" }];
+  invites = [{ code: "LIVE" }];
+  open("/tutor/start?class=5&step=2");
+  await screen.findByText(/\/join\/LIVE$/);
+  next();
+  await screen.findByRole("heading", { level: 1, name: "Set the first homework" });
+  const picker = document.querySelectorAll<HTMLInputElement>('input[type="file"]')[0];
+  fireEvent.change(picker, { target: { files: [new File(["x"], "energetics_A.pdf")] } });
+  fireEvent.change(screen.getByLabelText(/^Due/), { target: { value: "2026-12-24T17:00" } });
+  fireEvent.click(screen.getByRole("button", { name: "Set homework" }));
+  await screen.findByRole("heading", { name: "Year 10 is ready" });
+  expect(made("/assignments/upload")[0].body).toMatchObject({
+    due_at: new Date("2026-12-24T17:00").toISOString(),
+  });
+  expect(address()).toContain("homework=set");
+  fireEvent.click(screen.getByRole("button", { name: "Browser back" }));
+  expect(
+    await screen.findByRole("heading", { level: 1, name: "Add your students" }),
+  ).toBeInTheDocument();
+});
+
+test("a refresh on the last page still says the homework was set, or that it was not", async () => {
+  groups = [{ id: 5, name: "Year 10" }];
+  open("/tutor/start?class=5&step=4&homework=set");
+  expect(await screen.findByText(/The first homework is set/)).toBeInTheDocument();
+  cleanup();
+  open("/tutor/start?class=5&step=4");
+  expect(await screen.findByText(/You can set homework whenever you like/)).toBeInTheDocument();
+});
+
+test("a class whose lessons failed is in the address, so a refresh does not start over", async () => {
+  failLessons = 1;
+  open("/tutor/start");
+  await fillClass();
+  next();
+  expect(await screen.findByRole("alert")).toBeInTheDocument();
+  // Still on the first step, to try again from where it stopped.
+  expect(screen.getByLabelText("Class name")).toHaveValue("Year 10");
+  await waitFor(() => expect(address()).toContain("class=5"));
+  const refreshed = address();
+  cleanup();
+  open(refreshed);
+  expect(
+    await screen.findByRole("heading", { level: 1, name: "Add your students" }),
+  ).toBeInTheDocument();
+  expect(made("/groups")).toHaveLength(1);
+});
+
+test("a homework still uploading can't be left by a button, and doesn't pull a tutor back", async () => {
+  groups = [{ id: 5, name: "Year 10" }];
+  open("/tutor/start?class=5&step=3", ["/tutor/tour"]);
+  await screen.findByRole("heading", { level: 1, name: "Set the first homework" });
+  let finish = () => {};
+  const original = globalThis.fetch as typeof fetch;
+  vi.stubGlobal("fetch", async (...args: Parameters<typeof fetch>) => {
+    if (String(args[0]).includes("/assignments/upload"))
+      await new Promise<void>((done) => (finish = done));
+    return original(...args);
+  });
+  const picker = document.querySelectorAll<HTMLInputElement>('input[type="file"]')[0];
+  fireEvent.change(picker, { target: { files: [new File(["x"], "energetics_A.pdf")] } });
+  fireEvent.click(screen.getByRole("button", { name: "Set homework" }));
+  await waitFor(() => expect(screen.getByRole("button", { name: "Back" })).toBeDisabled());
+  expect(screen.getByRole("button", { name: "Skip for now" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Finish later" })).toBeDisabled();
+  fireEvent.click(screen.getByRole("button", { name: "Browser back" }));
+  await waitFor(() => expect(address()).toBe("/tutor/tour"));
+  finish();
+  await waitFor(() => expect(made("/assignments/upload")).toHaveLength(1));
+  await new Promise((r) => setTimeout(r, 50));
+  expect(address()).toBe("/tutor/tour");
+});
+
+test("a syllabus that uploads says it still needs checking, and where", async () => {
+  open("/tutor/start");
+  await fillClass();
+  const picker = document.querySelector<HTMLInputElement>('input[type="file"]')!;
+  fireEvent.change(picker, { target: { files: [new File(["x"], "0620.pdf")] } });
+  next();
+  await screen.findByRole("heading", { level: 1, name: "Add your students" });
+  const note = screen.getByText(/Avora is reading your syllabus/);
+  expect(note.querySelector("a")).toHaveAttribute("href", "/tutor/subject-setup");
 });

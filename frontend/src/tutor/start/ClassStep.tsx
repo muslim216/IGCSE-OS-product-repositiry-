@@ -1,5 +1,5 @@
 import { useRef, useState, type FormEvent } from "react";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   WEEKDAYS,
   createGroup,
@@ -14,6 +14,14 @@ import { PageHeader } from "../../components/page";
 import { friendlyError } from "../../lib/errors";
 import { KNOWN_SUBJECTS, subjectLabel } from "../../lib/knownSubjects";
 import { DURATION_OPTIONS, TIME_OPTIONS } from "../../lib/schedule";
+import { START_MUTATION } from "./mutation";
+
+/** What step 1 hands on: the class, and what became of the syllabus. */
+export interface MadeClass {
+  groupId: number;
+  problem: string | null;
+  syllabusSent: boolean;
+}
 
 const OTHER = "other";
 const BLANK: NewSubject = {
@@ -31,7 +39,13 @@ const SCALES = ["A*-G", "9-1", "A*-E"];
  *  there and never makes a second class. */
 export default function ClassStep({
   onMade,
-}: Readonly<{ onMade: (groupId: number, problem: string | null) => void }>) {
+  onPartlyMade,
+}: Readonly<{
+  onMade: (made: MadeClass) => void;
+  /** The class exists but its lessons did not all save, so this step stays. */
+  onPartlyMade: (groupId: number) => void;
+}>) {
+  const queryClient = useQueryClient();
   const subjects = useQuery({ queryKey: ["subjects"], queryFn: listSubjects });
   const [name, setName] = useState("");
   const [choice, setChoice] = useState("");
@@ -57,7 +71,8 @@ export default function ClassStep({
     days: new Set(),
   });
   const create = useMutation({
-    mutationFn: async () => {
+    mutationKey: START_MUTATION,
+    mutationFn: async (): Promise<MadeClass> => {
       const so = made.current;
       if (so.subjectId === undefined) {
         if (choice.startsWith("mine-")) so.subjectId = Number(choice.slice("mine-".length));
@@ -77,20 +92,39 @@ export default function ClassStep({
       }
       // The class stands without it, so a syllabus that fails to upload is said
       // on the next step rather than holding the tutor here.
-      return { groupId: so.groupId, problem: syllabus ? await syllabusProblem(syllabus) : null };
+      const problem = syllabus ? await syllabusProblem(syllabus) : null;
+      return {
+        groupId: so.groupId,
+        problem,
+        syllabusSent: syllabus !== null && problem === null,
+      };
     },
-    onSuccess: ({ groupId, problem }) => onMade(groupId, problem),
+    // After a failure too: the class may exist by then, and the menu must show it.
+    onSettled: () => {
+      for (const key of ["groups", "subjects", "today", "today-overview", "onboarding"])
+        void queryClient.invalidateQueries({ queryKey: [key] });
+    },
   });
 
   function onSubmit(e: FormEvent) {
     e.preventDefault();
-    if (ready && !create.isPending) create.mutate();
+    if (!ready || create.isPending) return;
+    // Given here and not to the hook, so a tutor who has gone to another page
+    // while it saved is not pulled back to this one.
+    create.mutate(undefined, {
+      onSuccess: onMade,
+      onError: () => {
+        if (made.current.groupId !== undefined) onPartlyMade(made.current.groupId);
+      },
+    });
   }
   // What a failed press already made is settled: pressing again carries on from
-  // there, so a change to it would be quietly ignored. Lock it instead.
-  const subjectSettled = create.isError && made.current.subjectId !== undefined;
-  const settled = create.isError && made.current.groupId !== undefined;
-  const timesSettled = create.isError && made.current.days.size > 0;
+  // there, so a change to it would be quietly ignored. Lock it instead, and lock
+  // everything while a press is being saved.
+  const saving = create.isPending;
+  const subjectSettled = saving || (create.isError && made.current.subjectId !== undefined);
+  const settled = saving || (create.isError && made.current.groupId !== undefined);
+  const timesSettled = saving || (create.isError && made.current.days.size > 0);
 
   return (
     <form onSubmit={onSubmit} className="space-y-5">
@@ -128,7 +162,10 @@ export default function ClassStep({
             )}
             {boards.map((board) => (
               <optgroup key={board} label={board}>
-                {KNOWN_SUBJECTS.filter((s) => s.exam_board === board && !isMine(s)).map((s) => (
+                {/* The one chosen stays listed once it is made, or the box would go blank. */}
+                {KNOWN_SUBJECTS.filter(
+                  (s) => s.exam_board === board && (!isMine(s) || `new-${s.code}` === choice),
+                ).map((s) => (
                   <option key={s.code} value={`new-${s.code}`}>
                     {s.name} ({s.code})
                   </option>
@@ -208,7 +245,7 @@ export default function ClassStep({
           {WEEKDAYS.map((day, weekday) => {
             const on = days.includes(weekday);
             // A lesson already made on this day stays, so un-ticking it can't be offered.
-            const kept = create.isError && made.current.days.has(weekday);
+            const kept = saving || (create.isError && made.current.days.has(weekday));
             return (
               <button
                 key={day}

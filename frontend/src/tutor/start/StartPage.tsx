@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useIsMutating, useQuery } from "@tanstack/react-query";
 import { Check } from "lucide-react";
 import { getGroup } from "../../api/groups";
 import { Button, buttonClasses } from "../../components/controls";
@@ -10,6 +10,7 @@ import { useDismissals } from "../../lib/dismissals";
 import { formatDate } from "../../lib/dates";
 import ClassStep from "./ClassStep";
 import HomeworkStep, { type SetHomework } from "./HomeworkStep";
+import { START_MUTATION } from "./mutation";
 import StudentsStep from "./StudentsStep";
 
 /** Kept from the guide this replaced: what "Finish later" is remembered under. */
@@ -62,9 +63,12 @@ function Rail({ step }: Readonly<{ step: number }>) {
   );
 }
 
-/** What setting the homework came to, or that it can wait. */
-function homeworkLine(homework: SetHomework | null) {
-  if (!homework) return "You can set homework whenever you like, from the class's Homework tab.";
+/** What setting the homework came to, or that it can wait. `isSet` is in the
+ *  address, so a refresh still knows it was set when the details are gone. */
+function homeworkLine(homework: SetHomework | null, isSet: boolean) {
+  if (!isSet) return "You can set homework whenever you like, from the class's Homework tab.";
+  if (!homework)
+    return "The first homework is set. When students hand in, Avora marks it and puts it on your Today page for you to check.";
   const due = homework.dueAt ? `, due ${formatDate(homework.dueAt)}` : "";
   return `${homework.title} is set${due}. When students hand in, Avora marks it and puts it on your Today page for you to check.`;
 }
@@ -73,11 +77,13 @@ function Ready({
   groupId,
   name,
   homework,
+  homeworkSet,
   onAnother,
 }: Readonly<{
   groupId: number;
   name: string;
   homework: SetHomework | null;
+  homeworkSet: boolean;
   onAnother: () => void;
 }>) {
   const next = [
@@ -96,6 +102,7 @@ function Ready({
       action: (
         <Link
           to={`/tutor/groups/${groupId}/plan?settings=1`}
+          aria-label="Start a teaching plan"
           className={buttonClasses("secondary", "sm")}
         >
           Start
@@ -106,7 +113,7 @@ function Ready({
       title: "Add another class",
       note: "The same three steps",
       action: (
-        <Button variant="secondary" size="sm" onClick={onAnother}>
+        <Button variant="secondary" size="sm" aria-label="Add another class" onClick={onAnother}>
           Add
         </Button>
       ),
@@ -114,7 +121,7 @@ function Ready({
   ];
   return (
     <div className="mx-auto max-w-xl space-y-6 py-8">
-      <PageHeader title={`${name} is ready`} description={homeworkLine(homework)} />
+      <PageHeader title={`${name} is ready`} description={homeworkLine(homework, homeworkSet)} />
       <ul className="divide-y divide-line rounded-xl border border-line bg-surface">
         {next.map((n) => (
           <li key={n.title} className="flex items-center justify-between gap-4 px-4 py-3">
@@ -144,14 +151,20 @@ function Ready({
 export default function StartPage() {
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
-  const queryClient = useQueryClient();
   const dismissals = useDismissals();
   const [homework, setHomework] = useState<SetHomework | null>(null);
   // Said on the next step, since the class itself was made and nothing is lost.
   const [warning, setWarning] = useState<string | null>(null);
+  const [syllabusSent, setSyllabusSent] = useState(false);
+  // The class exists but not all its lessons do: the first step stays open to try
+  // again, while the address already holds the class, so a refresh finds it on
+  // step 2 instead of a blank form that would make another.
+  const [partlyMade, setPartlyMade] = useState(false);
+  const saving = useIsMutating({ mutationKey: START_MUTATION }) > 0;
 
   const groupId = Number(params.get("class")) || null;
-  const step = groupId === null ? 1 : Math.min(Math.max(Number(params.get("step")) || 2, 2), 4);
+  const step =
+    groupId === null || partlyMade ? 1 : Math.min(Math.max(Number(params.get("step")) || 2, 2), 4);
   const group = useQuery({
     queryKey: ["group", groupId],
     queryFn: () => getGroup(groupId!),
@@ -172,6 +185,10 @@ export default function StartPage() {
 
   const go = (to: number, id = groupId) =>
     setParams(to === 1 ? {} : { class: String(id), step: String(to) });
+  // After something is made, the step that made it is replaced: Back to its form,
+  // blank again, would invite making a second one.
+  const made = (to: number, id = groupId, more = {}) =>
+    setParams({ class: String(id), step: String(to), ...more }, { replace: true });
 
   if (step > 1 && group.isLoading) return <PageSkeleton label="Loading your class" />;
   if (step > 1 && !group.data)
@@ -189,8 +206,11 @@ export default function StartPage() {
         groupId={group.data.id}
         name={group.data.name}
         homework={homework}
+        homeworkSet={homework !== null || params.get("homework") === "set"}
         onAnother={() => {
           setHomework(null);
+          setWarning(null);
+          setSyllabusSent(false);
           go(1);
         }}
       />
@@ -205,6 +225,7 @@ export default function StartPage() {
         <Button
           variant="ghost"
           size="sm"
+          disabled={saving}
           onClick={() => {
             // Remembered only while there is no class: with one, Today is a
             // working page and there is nothing to keep out of its way.
@@ -223,13 +244,26 @@ export default function StartPage() {
               {warning}
             </output>
           )}
+          {syllabusSent && step > 1 && (
+            <p className="mb-5 rounded-lg bg-surface-muted px-4 py-3 text-sm text-ink-700">
+              Avora is reading your syllabus. When it's done, check it in{" "}
+              <Link to="/tutor/subject-setup" className="font-medium text-brand-600 underline">
+                Subjects
+              </Link>
+              . Marks link to topics after that.
+            </p>
+          )}
           {step === 1 && (
             <ClassStep
-              onMade={(id, problem) => {
+              onPartlyMade={(id) => {
+                setPartlyMade(true);
+                made(2, id);
+              }}
+              onMade={({ groupId: id, problem, syllabusSent: sent }) => {
+                setPartlyMade(false);
                 setWarning(problem);
-                for (const key of ["groups", "subjects", "today", "today-overview", "onboarding"])
-                  void queryClient.invalidateQueries({ queryKey: [key] });
-                go(2, id);
+                setSyllabusSent(sent);
+                made(2, id);
               }}
             />
           )}
@@ -241,9 +275,7 @@ export default function StartPage() {
               onSkip={() => go(4)}
               onSet={(set) => {
                 setHomework(set);
-                for (const key of ["homework", "assignments", "classifieds", "today-overview"])
-                  void queryClient.invalidateQueries({ queryKey: [key] });
-                go(4);
+                made(4, groupId, { homework: "set" });
               }}
             />
           )}
