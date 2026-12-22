@@ -19,7 +19,7 @@ function Lesson({
   return (
     <div className="text-sm leading-snug">
       {lesson.start_time && (
-        <span className="block text-xs tabular-nums text-ink-500">
+        <span className="block text-[13px] tabular-nums text-ink-500">
           {lesson.start_time.slice(0, 5)}
         </span>
       )}
@@ -68,12 +68,12 @@ function WeekList({
 }>) {
   const names = new Map(classes.map((c) => [c.group_id, c.name]));
   return (
-    <ul className="rounded-xl border border-line bg-surface md:hidden">
+    <ul className="border-y border-line-strong md:hidden">
       {days.map((day) => {
         const here = lessons.filter((l) => l.lesson_date === day);
         if (here.length === 0) return null;
         return (
-          <li key={day} className="flex gap-4 border-line px-4 py-3 not-first:border-t">
+          <li key={day} className="flex gap-4 border-line px-2 py-3 not-first:border-t">
             <span
               className={`w-14 shrink-0 text-sm font-medium ${
                 day === today ? "text-brand-700" : "text-ink-500"
@@ -84,7 +84,7 @@ function WeekList({
             <div className="min-w-0 flex-1 space-y-3">
               {here.map((l) => (
                 <div key={lessonKey(l)}>
-                  <span className="flex items-center gap-2 text-xs text-ink-500">
+                  <span className="flex items-center gap-2 text-[13px] text-ink-500">
                     <span
                       aria-hidden
                       className="h-2 w-2 shrink-0 rounded-[3px]"
@@ -132,7 +132,7 @@ export default function WeekGrid({
         <>
           <WeekList days={days} lessons={lessons} classes={classes} today={today} ended={ended} />
           {/* Each row holds links, so a keyboard scrolls it by moving through them. */}
-          <div className="overflow-x-auto rounded-xl border border-line bg-surface max-md:hidden">
+          <div className="overflow-x-auto border-y border-line-strong max-md:hidden">
             <table className="w-full min-w-[56rem] table-fixed border-collapse text-left">
               <thead>
                 <tr>
@@ -144,7 +144,7 @@ export default function WeekGrid({
                       key={day}
                       scope="col"
                       aria-current={day === today ? "date" : undefined}
-                      className={`border-l border-line px-3 py-2 text-xs font-medium ${
+                      className={`border-l border-line px-3 py-2 text-[13px] font-medium ${
                         day === today ? "bg-brand-50 text-brand-700" : "text-ink-500"
                       }`}
                     >

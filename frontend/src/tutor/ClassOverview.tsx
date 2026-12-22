@@ -45,7 +45,7 @@ function LearnerRow({ row }: { row: ClassLearnerRow }) {
         {/* The learner's predicted grade, said as one — a bare "6" beside a name
             reads as anything from a rank to a score out of ten. */}
         {row.predicted_grade && (
-          <span className="text-sm tabular-nums text-ink-700">
+          <span className="text-sm whitespace-nowrap tabular-nums text-ink-700">
             Grade{" "}
             <span className="font-display text-[15px] text-ink-900">{row.predicted_grade}</span>
           </span>

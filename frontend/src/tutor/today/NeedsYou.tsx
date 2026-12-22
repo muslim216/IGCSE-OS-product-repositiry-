@@ -53,7 +53,7 @@ function Row({
   // identical links.
   const id = useId();
   return (
-    <li className="relative grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3.5 gap-y-1.5 border-t border-line px-4 py-3 hover:bg-surface-muted sm:grid-cols-[auto_minmax(0,1fr)_auto_auto]">
+    <li className="relative grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3.5 gap-y-1.5 border-t border-line px-2 py-3 hover:bg-surface-muted sm:grid-cols-[auto_minmax(0,1fr)_auto_auto]">
       <span aria-hidden className={`h-2 w-2 rounded-full ${DOT[kind]}`} />
       <span className="min-w-0">
         <Link
@@ -78,7 +78,7 @@ function Row({
       <span className="col-start-2 flex items-center gap-2 sm:col-start-auto">
         <span
           aria-hidden
-          className="rounded-md border border-line-strong bg-surface px-3 py-1 text-[13px] font-medium text-ink-900"
+          className="rounded-md border border-ink-900 bg-surface px-3 py-1 text-[13px] font-medium text-ink-900"
         >
           {verb}
         </span>
@@ -152,14 +152,14 @@ export default function NeedsYou({
   return (
     <section
       aria-labelledby="needs-you-heading"
-      className="overflow-hidden rounded-xl border border-line bg-surface"
+      className="border-t border-line-strong pt-5"
     >
       <h2
         id="needs-you-heading"
-        className="flex items-center gap-2 px-4 py-3 text-sm font-semibold text-ink-900"
+        className="mb-3 flex items-baseline gap-2 text-xl text-ink-900"
       >
         Needs you{" "}
-        <span className="rounded-full bg-brand-50 px-2 text-[13px] leading-5 font-semibold text-brand-700">
+        <span className="font-sans text-[15px] font-medium text-ink-500 tabular-nums">
           {waiting}
         </span>
       </h2>
@@ -215,7 +215,7 @@ export default function NeedsYou({
       {marking > shownRemarks.length + shownRest.length && (
         <Link
           to="/tutor/review"
-          className="block border-t border-line px-4 py-3 text-sm font-medium text-brand-600 hover:bg-surface-muted"
+          className="block border-t border-line px-2 py-3 text-sm font-medium text-brand-600 hover:bg-surface-muted"
         >
           See all {marking} to check
         </Link>
