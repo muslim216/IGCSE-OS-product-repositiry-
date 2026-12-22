@@ -56,7 +56,7 @@ const STATUS_BADGE: Record<string, { label: string; classes: string }> = {
   ai_failed: { label: "AI couldn't mark this", classes: "bg-risk-100 text-risk-600" },
   needs_review: { label: "Needs your review", classes: "bg-warn-100 text-warn-700" },
   auto_finalized: { label: "Marked automatically", classes: "bg-ok-100 text-ok-700" },
-  finalized: { label: "Finalized", classes: "bg-ok-100 text-ok-700" },
+  finalized: { label: "Returned", classes: "bg-ok-100 text-ok-700" },
 };
 
 /**
@@ -242,6 +242,37 @@ export default function SubmissionReviewPage() {
 
   const [drafts, setDrafts] = useState<Record<number, Draft>>({});
   const [error, setError] = useState<string | null>(null);
+  // Marks chosen here and not stored yet. Leaving would lose them without a word,
+  // so the tutor is asked first, as any form would: the browser asks on closing
+  // the tab, and a link inside the app asks here.
+  const [unsaved, setUnsaved] = useState(false);
+  useEffect(() => {
+    if (!unsaved) return;
+    const ask = (e: BeforeUnloadEvent) => e.preventDefault();
+    // Capture on the document runs before the router's own click handler, so a
+    // "Stay" stops the link before it navigates.
+    const onLink = (e: MouseEvent) => {
+      // A new tab or a download leaves this page where it is: nothing to ask.
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey) return;
+      const link = (e.target as Element | null)?.closest?.("a[href]");
+      if (!link || link.getAttribute("target") === "_blank" || link.hasAttribute("download"))
+        return;
+      if (!window.confirm(LEAVE_QUESTION)) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    };
+    window.addEventListener("beforeunload", ask);
+    document.addEventListener("click", onLink, true);
+    return () => {
+      window.removeEventListener("beforeunload", ask);
+      document.removeEventListener("click", onLink, true);
+    };
+  }, [unsaved]);
+  const skip = () => {
+    if (unsaved && !window.confirm(LEAVE_QUESTION)) return;
+    goNext();
+  };
 
   /* Seeded once per submission, not on every change to `submission.data`.
      This used to re-seed — and so discard every unsaved edit — whenever that
@@ -266,6 +297,7 @@ export default function SubmissionReviewPage() {
       };
     }
     setDrafts(next);
+    setUnsaved(false);
   }, [submission.data]);
 
   const finalized = submission.data?.status === "finalized";
@@ -282,13 +314,16 @@ export default function SubmissionReviewPage() {
           final_feedback: d.final_feedback || null,
         })),
       ),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["submission", id] }),
+    onSuccess: () => {
+      setUnsaved(false);
+      return queryClient.invalidateQueries({ queryKey: ["submission", id] });
+    },
     onError: (err) => setError(friendlyError(err)),
   });
 
   /* Finalizing always saves first, and that save is what writes the append-only
      MarkOverrideAudit row for any mark the tutor changed (PROD-7, AI-12).
-     "Finalize & next" reuses this same mutation rather than taking a shortcut to
+     "Return and next" reuses this same mutation rather than taking a shortcut to
      the finalize endpoint — a faster path that skipped the save would silently
      drop both the tutor's edits and the audit trail of them. */
   const finalize = useMutation({
@@ -305,11 +340,15 @@ export default function SubmissionReviewPage() {
       return advance;
     },
     onSuccess: (advance) => {
+      setUnsaved(false);
       queryClient.invalidateQueries({ queryKey: ["submission", id] });
       if (advance) goNext();
     },
     onError: (err) => setError(friendlyError(err)),
   });
+  // While a save is on its way the marks hold still: a tap now would miss the
+  // save and then be marked as saved, or be returned without it.
+  const busy = save.isPending || finalize.isPending;
 
   /* Sends work the AI couldn't mark back to it. The answer is the submission
      as it now stands (`submitted`, no error), so it replaces the cached copy
@@ -425,15 +464,6 @@ export default function SubmissionReviewPage() {
                 {status.label}
               </span>
             )}
-            <span className="text-ink-700">
-              Total{" "}
-              <span className="font-medium tabular-nums text-ink-900">
-                {totals.got}/{totals.max}
-              </span>
-              {totals.unmarked > 0 && (
-                <span className="ml-1.5 text-ink-500">({totals.unmarked} not marked yet)</span>
-              )}
-            </span>
             {inQueue && position >= 0 && (
               <span className="text-ink-500">
                 Reviewing {position + 1} of {queueItems.length}
@@ -442,41 +472,16 @@ export default function SubmissionReviewPage() {
           </>
         }
         actions={
-          <>
-            {finalized ? (
-              inQueue && (
-                <Button variant="secondary" onClick={goNext}>
-                  {next ? "Next →" : "Back to queue"}
-                </Button>
-              )
-            ) : (
-              <>
-                {inQueue && (
-                  // Skip leaves the marks exactly as they are — it is "not now",
-                  // never a decision, so it must not write anything.
-                  <Button variant="ghost" onClick={goNext}>
-                    Skip
-                  </Button>
-                )}
-                <Button variant="secondary" loading={save.isPending} onClick={() => save.mutate()}>
-                  Save draft
-                </Button>
-                <Button loading={finalize.isPending} onClick={() => finalize.mutate(inQueue)}>
-                  {inQueue ? (next ? "Finalize & next" : "Finalize & finish") : "Finalize marks"}
-                </Button>
-              </>
-            )}
-            {/* Offered only when the server says the attempt is locked. The
-                submission is gone afterwards, so the way out is back to where
-                the tutor came from, not on to the next in the queue. */}
-            {s.can_redo && (
-              <RedoAttempt
-                submissionId={s.id}
-                studentName={s.student_name}
-                onDone={() => navigate(back.to)}
-              />
-            )}
-          </>
+          // Offered only when the server says the attempt is locked. The
+          // submission is gone afterwards, so the way out is back to where the
+          // tutor came from, not on to the next in the queue.
+          s.can_redo && (
+            <RedoAttempt
+              submissionId={s.id}
+              studentName={s.student_name}
+              onDone={() => navigate(back.to)}
+            />
+          )
         }
       />
 
@@ -625,29 +630,172 @@ export default function SubmissionReviewPage() {
           <p className="text-sm text-ink-500">
             {reviewCount > 0
               ? `${reviewCount} of ${s.marks.length} marks are waiting for you`
-              : "Every mark was made confidently — nothing needs your decision"}
+              : "Nothing here is waiting for you"}
           </p>
-          {s.marks.map((m) => (
-            <QuestionCard
-              key={m.question_id}
-              submissionId={id}
-              mark={m}
-              draft={drafts[m.question_id]}
-              readOnly={finalized}
-              categories={liveCategories}
-              categoryState={categoryState}
-              mistakesAnalysed={s.mistakes_analysed}
-              onChange={(patch) =>
-                setDrafts((prev) => ({
-                  ...prev,
-                  [m.question_id]: { ...prev[m.question_id], ...patch },
-                }))
-              }
-            />
-          ))}
+          <fieldset disabled={busy} className="min-w-0 space-y-3">
+            <legend className="sr-only">Marks for each question</legend>
+            {s.marks.map((m) => (
+              <QuestionCard
+                key={m.question_id}
+                submissionId={id}
+                mark={m}
+                draft={drafts[m.question_id]}
+                readOnly={finalized}
+                categories={liveCategories}
+                categoryState={categoryState}
+                mistakesAnalysed={s.mistakes_analysed}
+                onChange={(patch) => {
+                  setUnsaved(true);
+                  setDrafts((prev) => ({
+                    ...prev,
+                    [m.question_id]: { ...prev[m.question_id], ...patch },
+                  }));
+                }}
+              />
+            ))}
+          </fieldset>
         </section>
       </div>
+
+      {/* Always in reach, with the total beside it: the marks run longer than the
+          screen, and what finishes the work belongs where the work ends. On a
+          phone it sits above the menu bar. */}
+      <div className="sticky bottom-0 z-10 -mx-4 mt-6 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-line bg-canvas px-4 py-3 max-md:bottom-[calc(3.5rem+env(safe-area-inset-bottom))] md:-mx-10 md:px-10 print:hidden">
+        <p className="text-sm text-ink-700">
+          Total{" "}
+          <span className="text-base font-semibold tabular-nums text-ink-900">
+            {totals.got}/{totals.max}
+          </span>
+          {totals.unmarked > 0 && (
+            <span className="ml-1.5 text-ink-500">({totals.unmarked} not marked yet)</span>
+          )}
+        </p>
+        <div className="flex flex-wrap items-center gap-2">
+          {finalized ? (
+            inQueue && (
+              <Button variant="secondary" onClick={goNext}>
+                {next ? "Next" : "Back to the list"}
+              </Button>
+            )
+          ) : (
+            <>
+              {inQueue && (
+                // Skip leaves the marks exactly as they are: it is "not now",
+                // never a decision, so it must not write anything.
+                <Button variant="ghost" disabled={busy} onClick={skip}>
+                  Skip
+                </Button>
+              )}
+              <Button
+                variant="secondary"
+                loading={save.isPending}
+                disabled={busy}
+                onClick={() => save.mutate()}
+              >
+                Save draft
+              </Button>
+              <Button
+                loading={finalize.isPending}
+                disabled={busy}
+                onClick={() => finalize.mutate(inQueue)}
+              >
+                {inQueue ? (next ? "Return and next" : "Return and finish") : "Return marks"}
+              </Button>
+            </>
+          )}
+        </div>
+      </div>
     </div>
+  );
+}
+
+const LEAVE_QUESTION = "Leave without saving the marks you changed?";
+
+/** A typed mark held to what the question can give: a whole number from 0 to its
+ *  worth, or none while the box is empty. */
+function typedMark(raw: string, max: number): number | null {
+  if (raw.trim() === "") return null;
+  const n = Math.round(Number(raw));
+  if (!Number.isFinite(n)) return null;
+  return Math.min(max, Math.max(0, n));
+}
+
+/** The most a question can be worth and still be marked by tapping. Past it the
+ *  buttons would wrap into a grid that is slower to read than typing a number. */
+const MARKS_AS_BUTTONS = 10;
+
+/** The mark itself. One tap for a question worth up to ten, with the AI's own
+ *  mark pointed out, and a number box for anything longer. */
+function MarkPicker({
+  mark,
+  value,
+  disabled,
+  onPick,
+}: Readonly<{
+  mark: MarkRow;
+  value: number | null;
+  disabled: boolean;
+  onPick: (marks: number | null) => void;
+}>) {
+  const id = useId();
+  if (mark.max_marks > MARKS_AS_BUTTONS)
+    return (
+      <div className="mt-3 flex flex-wrap items-center gap-3">
+        <label htmlFor={id} className="text-sm font-medium text-ink-900">
+          Marks
+        </label>
+        <input
+          id={id}
+          type="number"
+          inputMode="numeric"
+          min={0}
+          max={mark.max_marks}
+          disabled={disabled}
+          className={`${inputClasses.replace("w-full", "")} w-20 tabular-nums`}
+          value={value ?? ""}
+          onChange={(e) => onPick(typedMark(e.target.value, mark.max_marks))}
+        />
+        <span className="text-sm text-ink-500">/ {mark.max_marks}</span>
+        {mark.ai_marks !== null && value !== mark.ai_marks && !disabled && (
+          <Button variant="secondary" size="sm" onClick={() => onPick(mark.ai_marks)}>
+            Use the AI's mark ({mark.ai_marks}/{mark.max_marks})
+          </Button>
+        )}
+      </div>
+    );
+  return (
+    <fieldset className="mt-3" disabled={disabled}>
+      <legend className="text-sm font-medium text-ink-900">
+        <span className="sr-only">Question {mark.number}: </span>
+        Marks out of {mark.max_marks}
+        {mark.ai_marks !== null && (
+          <span className="font-normal text-ink-500"> · the AI gave {mark.ai_marks}</span>
+        )}
+      </legend>
+      <div className="mt-2 flex flex-wrap gap-2">
+        {Array.from({ length: mark.max_marks + 1 }, (_, n) => {
+          const on = value === n;
+          return (
+            <button
+              key={n}
+              type="button"
+              aria-pressed={on}
+              aria-label={`Question ${mark.number}: ${n} of ${mark.max_marks}`}
+              onClick={() => onPick(n)}
+              className={`min-h-11 min-w-11 rounded-lg border text-base font-semibold tabular-nums transition ${
+                on
+                  ? "border-brand-600 bg-brand-600 text-white"
+                  : n === mark.ai_marks
+                    ? "border-brand-600 text-brand-700"
+                    : "border-line-control text-ink-900 enabled:hover:border-brand-600"
+              } disabled:opacity-60`}
+            >
+              {n}
+            </button>
+          );
+        })}
+      </div>
+    </fieldset>
   );
 }
 
@@ -820,9 +968,7 @@ function QuestionCard({
   onChange: (patch: Partial<Draft>) => void;
 }) {
   const confidence = mark.ai_confidence ?? "unsure";
-  const matchesAi = mark.ai_marks !== null && draft?.final_marks === mark.ai_marks;
   const [showHistory, setShowHistory] = useState(false);
-  const marksId = useId();
   const history = useQuery({
     queryKey: ["mark-history", submissionId, mark.question_id],
     queryFn: () => markHistory(submissionId, mark.question_id),
@@ -883,41 +1029,12 @@ function QuestionCard({
         </div>
       )}
 
-      <div className="mt-3 flex flex-wrap items-center gap-3">
-        <label htmlFor={marksId} className="text-sm font-medium text-ink-900">
-          Marks
-        </label>
-        <input
-          id={marksId}
-          type="number"
-          min={0}
-          max={mark.max_marks}
-          disabled={readOnly}
-          className={`${inputClasses.replace("w-full", "")} w-20 tabular-nums`}
-          value={draft?.final_marks ?? ""}
-          onChange={(e) =>
-            onChange({
-              final_marks: e.target.value === "" ? null : Number(e.target.value),
-            })
-          }
-        />
-        <span className="text-sm text-ink-500">/ {mark.max_marks}</span>
-        {mark.ai_marks !== null &&
-          !readOnly &&
-          (matchesAi ? (
-            <span className="rounded-md bg-ok-100 px-2 py-1 text-xs font-medium text-ok-700">
-              Matches the AI's mark
-            </span>
-          ) : (
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => onChange({ final_marks: mark.ai_marks })}
-            >
-              Use the AI's mark ({mark.ai_marks}/{mark.max_marks})
-            </Button>
-          ))}
-      </div>
+      <MarkPicker
+        mark={mark}
+        value={draft?.final_marks ?? null}
+        disabled={readOnly}
+        onPick={(final_marks) => onChange({ final_marks })}
+      />
 
       <Textarea
         disabled={readOnly}
