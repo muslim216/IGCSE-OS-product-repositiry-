@@ -54,7 +54,15 @@ export function groupByChapter<T>(
   { strict = false }: { strict?: boolean } = {},
 ): ChapterGroup<T>[] {
   if (items.length === 0) return [];
-  const newestFirst = (a: T, b: T) => (dayOf(b) ?? "").localeCompare(dayOf(a) ?? "");
+  // Newest first, and an item with no date before every dated one: it is
+  // usually the newest (a draft, or homework not checked yet).
+  const newestFirst = (a: T, b: T) => {
+    const [da, db] = [dayOf(a), dayOf(b)];
+    if (da === db) return 0;
+    if (da === null) return -1;
+    if (db === null) return 1;
+    return db.localeCompare(da);
+  };
   const lessons = slots
     .filter((s) => !s.cancelled)
     .slice()
@@ -73,7 +81,9 @@ export function groupByChapter<T>(
       undated.push(item);
       continue;
     }
-    const owner = lessons.filter((s) => owns(s, day)).at(-1);
+    let owner: PlanSlot | undefined;
+    for (let i = lessons.length - 1; i >= 0 && !owner; i--)
+      if (owns(lessons[i], day)) owner = lessons[i];
     if (owner) byChapter.set(owner.chapter_id, [...(byChapter.get(owner.chapter_id) ?? []), item]);
     else other.push(item);
   }
@@ -89,14 +99,14 @@ export function groupByChapter<T>(
         key: `c${c.id}`,
         name: c.name,
         sub: chapterSub(c.state, own, today),
-        items: byChapter.get(c.id)!.sort(newestFirst),
+        items: [...byChapter.get(c.id)!].sort(newestFirst),
       };
     })
-    // Stable: chapters whose newest items share a day keep the plan's order.
+    // No ties: an item's day picks one lesson, so two chapters never share one.
     .sort((a, b) => newestDay(b.items).localeCompare(newestDay(a.items)));
   if (undated.length > 0)
     groups.unshift({ key: "undated", name: UNDATED, sub: null, items: undated });
   if (other.length > 0)
-    groups.push({ key: "other", name: OTHER, sub: null, items: other.sort(newestFirst) });
+    groups.push({ key: "other", name: OTHER, sub: null, items: [...other].sort(newestFirst) });
   return groups;
 }

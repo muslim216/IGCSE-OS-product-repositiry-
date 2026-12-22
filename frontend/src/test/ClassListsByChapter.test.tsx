@@ -192,7 +192,8 @@ test("homework goes by its due day in the tutor's zone, and a due day on a lesso
       name: "Due on the first chapter 3 lesson",
     }),
   ).toBeInTheDocument();
-  const now = screen.getByRole("heading", { name: /3 Physical chemistry/ });
+  // Waits: the tutor's zone arrives with the organization, after the first render.
+  const now = await screen.findByRole("heading", { name: /3 Physical chemistry/ });
   expect(
     within(now.closest("section")!).getByRole("link", { name: "Due late on the 11th" }),
   ).toBeInTheDocument();

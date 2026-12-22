@@ -120,6 +120,15 @@ test("with no plan every item is in one unnamed group, newest first", () => {
   expect(groups[0].items.map((i) => i.id)).toEqual([2, 1]);
 });
 
+test("with no plan an item with no date still comes first", () => {
+  const items: Item[] = [
+    { id: 1, day: "2027-01-05" },
+    { id: 2, day: null },
+    { id: 3, day: "2027-01-12" },
+  ];
+  expect(groupByChapter(items, day, [], "2027-01-13")[0].items.map((i) => i.id)).toEqual([2, 3, 1]);
+});
+
 test("no items, no groups", () => {
   expect(groupByChapter([], day, SLOTS, "2027-01-13")).toEqual([]);
 });

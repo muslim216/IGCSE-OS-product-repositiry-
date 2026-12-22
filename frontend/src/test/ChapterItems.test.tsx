@@ -45,3 +45,15 @@ test("a chosen chapter that disappears falls back to every chapter, never an emp
   rerender(view([two]));
   expect(screen.getByText("Old notes")).toBeInTheDocument();
 });
+
+test("with chapters still to choose from, a vanished choice shows every chapter again", () => {
+  const two = group(2, [{ id: 1, title: "Old notes" }]);
+  const three = group(3, [{ id: 2, title: "New notes" }]);
+  const four = group(4, [{ id: 3, title: "Newest notes" }]);
+  const { rerender } = render(view([four, three, two]));
+  fireEvent.change(screen.getByLabelText("Chapter"), { target: { value: "c3" } });
+  rerender(view([four, two]));
+  expect(screen.getByLabelText("Chapter")).toHaveValue("all");
+  expect(screen.getByText("Old notes")).toBeInTheDocument();
+  expect(screen.getByText("Newest notes")).toBeInTheDocument();
+});
