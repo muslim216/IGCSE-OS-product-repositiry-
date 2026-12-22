@@ -7917,6 +7917,11 @@ export interface components {
              */
             created_at: string;
             draft: components["schemas"]["SyllabusDraft-Output"] | null;
+            /**
+             * Read In Progress
+             * @default false
+             */
+            read_in_progress: boolean;
         };
         /** SyllabusUploadOut */
         SyllabusUploadOut: {
