@@ -1,10 +1,13 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, expect, test, vi } from "vitest";
 
-/* The public landing page's copy rules: the exact headline, the entry
-   points, no em-dashes, and a contact FAQ entry that only
-   exists once there is a monitored inbox to send people to. */
+/* The public landing page's promises (T-097): the teaching plan leads, avora is
+   never pitched as a marking app, missing work is never a number, the sample
+   plan behaves as it says, and a contact question exists only once there is a
+   monitored inbox to send people to. */
 
 const site = vi.hoisted(() => ({
   SITE: {
@@ -31,76 +34,192 @@ beforeEach(() => {
   site.SITE.contactEmail = null;
 });
 
-test("the headline is the human one", () => {
+function section(name: RegExp) {
+  const found = screen.getByRole("heading", { level: 2, name }).closest("section");
+  if (!found) throw new Error(`No section for ${name}`);
+  return within(found);
+}
+
+test("the headline and lead pitch the whole practice, around the teaching plan", () => {
   renderPage();
   expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(
-    "Know who's ready. Before the exam does.",
+    "Everything your practice needs, in one place",
   );
+  expect(screen.getByText(/^avora drafts your teaching plan from your syllabus/)).toBeTruthy();
+  expect(screen.getByRole("button", { name: /^Your teaching plan/ })).toBeTruthy();
 });
 
-test("the entry points: sign up, see how it works, and sign in", () => {
+test("every start button goes to sign up, and the menu is on the page", () => {
   renderPage();
-  const signups = screen.getAllByRole("link", { name: /^Start (free )?as a tutor$/ });
-  expect(signups.length).toBeGreaterThanOrEqual(2);
+  const signups = screen.getAllByRole("link", { name: "Start as a tutor" });
+  expect(signups).toHaveLength(2);
   for (const a of signups) expect(a.getAttribute("href")).toBe("/signup");
-  expect(screen.getByRole("link", { name: "See how it works" }).getAttribute("href")).toBe(
-    "#how-it-works",
-  );
-  expect(screen.getAllByRole("link", { name: "Sign in" })[0].getAttribute("href")).toBe("/login");
+  const menu = within(screen.getByRole("navigation", { name: "Site" }));
+  expect(menu.getByRole("link", { name: "How it works" }).getAttribute("href")).toBe("/#plan");
+  expect(menu.getByRole("link", { name: "Pricing" }).getAttribute("href")).toBe("/#pricing");
+  expect(menu.getByRole("link", { name: "Sign in" }).getAttribute("href")).toBe("/login");
 });
 
-test("the hero presents the whole operating system", () => {
-  renderPage();
-  expect(screen.getByText("The operating system for IGCSE and A Level tutors")).toBeTruthy();
-});
-
-test("the everything-in-one-place section lists the parts of the product", () => {
-  renderPage();
-  expect(screen.getByRole("heading", { name: "Everything you run, in one place." })).toBeTruthy();
-  for (const part of [
-    "Classes and students",
-    "Lessons and your teaching plan",
-    "Homework and past papers",
-    "Mocks and grade boundaries",
-    "Readiness for each topic",
-    "Reports and parent updates",
-  ]) {
-    expect(screen.getByRole("heading", { level: 3, name: part })).toBeTruthy();
+test("menu links and the page's old addresses all land on something", () => {
+  const { container } = renderPage();
+  for (const id of ["plan", "pricing", "how-it-works", "faq"]) {
+    expect(container.querySelector(`#${id}`)).not.toBeNull();
   }
 });
 
-test("the hero strip runs the whole week: plan, teach, know", () => {
-  renderPage();
-  const tiles = screen.getAllByRole("listitem").filter((li) => li.querySelector("b"));
-  expect(tiles.map((li) => li.querySelector("b")?.textContent)).toEqual(["Plan", "Teach", "Know"]);
+test("a menu link goes to its section every time, and so does a shared address", () => {
+  const went: string[] = [];
+  Element.prototype.scrollIntoView = function (this: Element) {
+    went.push(this.id);
+  };
+  try {
+    render(
+      <MemoryRouter initialEntries={["/#pricing"]}>
+        <LandingPage />
+      </MemoryRouter>,
+    );
+    expect(went).toEqual(["pricing"]);
+    const menu = within(screen.getByRole("navigation", { name: "Site" }));
+    fireEvent.click(menu.getByRole("link", { name: "How it works" }));
+    fireEvent.click(menu.getByRole("link", { name: "Pricing" }));
+    fireEvent.click(menu.getByRole("link", { name: "Pricing" }));
+    expect(went).toEqual(["pricing", "plan", "pricing", "pricing"]);
+  } finally {
+    Reflect.deleteProperty(Element.prototype, "scrollIntoView");
+  }
 });
 
-test("the three steps are a first week across the whole system", () => {
-  renderPage();
-  expect(screen.getByText("Set up your classes and syllabus")).toBeTruthy();
+test("the page never glides, which would cut the app's own jumps short", () => {
+  // Gliding left /#pricing at the top on a fresh load, and /privacy part way down.
+  const css = readFileSync(resolve(__dirname, "../marketing/landing.css"), "utf8");
+  expect(css).not.toMatch(/scroll-behavior/);
 });
 
-test("the FAQ says A Level and O Level are covered", () => {
+test("picking a name in the opening picture shows it as the one picked", () => {
   renderPage();
-  expect(screen.getByRole("main").textContent).toMatch(/IGCSE, O Level and A Level/);
+  const plan = screen.getByRole("button", { name: /^Your teaching plan/ });
+  const lessons = screen.getByRole("button", { name: /^Lessons/ });
+  expect(plan.getAttribute("aria-pressed")).toBe("true");
+  fireEvent.click(lessons);
+  expect(lessons.getAttribute("aria-pressed")).toBe("true");
+  expect(plan.getAttribute("aria-pressed")).toBe("false");
+});
+
+test("cancelling the sample lesson moves the later ones along, and putting it back restores them", () => {
+  renderPage();
+  const plan = section(/It starts with your teaching plan/);
+  const lessons = () => plan.getAllByRole("listitem").map((li) => li.textContent);
+  const before = [
+    "Mon 11 Jan Acids and bases",
+    "Thu 14 Jan Acids and bases",
+    "Mon 18 Jan Rates of reaction",
+    "Thu 21 Jan Rates of reaction",
+    "Mon 25 Jan Energetics",
+    "Wed 12 May The exam",
+  ];
+  expect(lessons()).toEqual(before);
+
+  fireEvent.click(plan.getByRole("button", { name: "Cancel Thursday 14 January" }));
+  expect(lessons()).toEqual([
+    "Mon 11 Jan Acids and bases",
+    "Thu 14 Jan Cancelled",
+    "Mon 18 Jan Acids and bases",
+    "Thu 21 Jan Rates of reaction",
+    "Mon 25 Jan Rates of reaction",
+    "Wed 12 May The exam",
+  ]);
+  expect(plan.getByRole("status").textContent).toMatch(/Energetics is now on Thu 28 Jan/);
+
+  fireEvent.click(plan.getByRole("button", { name: "Put the lesson back" }));
+  expect(lessons()).toEqual(before);
+});
+
+test("the six parts of the job are named equally", () => {
+  renderPage();
+  const parts = section(/Six parts of the job/).getAllByRole("heading", { level: 3 });
+  expect(parts.map((h) => h.textContent)).toEqual([
+    "Classes",
+    "Lessons",
+    "Homework",
+    "Past papers and mocks",
+    "Exam readiness",
+    "Parents",
+  ]);
+});
+
+test("a student with no work is shown as no work yet, never as a number", () => {
+  renderPage();
+  const ready = section(/Know who's ready/);
+  expect(ready.getByRole("status").textContent).toMatch(
+    /^4 students need help with Acids and bases/,
+  );
+
+  fireEvent.click(ready.getByRole("button", { name: "Energetics" }));
+  const students = ready.getAllByRole("listitem").map((li) => li.textContent);
+  expect(students).toContain("Amira No work yet");
+  expect(students.filter((s) => s?.endsWith("No work yet"))).toHaveLength(5);
+  expect(students.join(" ")).not.toMatch(/\d/);
+  expect(ready.getByRole("status").textContent).toMatch(/^5 students have not started Energetics/);
+});
+
+test("the tutor, the student and the parent each have their own view", () => {
+  renderPage();
+  const views = section(/Everyone sees what they need/).getAllByRole("heading", { level: 3 });
+  expect(views.map((h) => h.textContent)).toEqual(["You", "Your student", "Their parent"]);
+});
+
+test("the beta is $20, the prices after it are in riyals, and the worked examples add up", () => {
+  const { container } = renderPage();
+  // A price never breaks across two lines, so its space is a fixed one.
+  const words = container.querySelector("#pricing")?.textContent ?? "";
+  expect(words).not.toMatch(/\d QAR/);
+  const pricing = words.replaceAll("\u00a0", " ");
+  expect(pricing).toContain("200 QAR a month plus 50 QAR for each student");
+  expect(pricing).toContain("150 QAR a month plus 30 QAR for each student");
+  expect(pricing).toContain(`with 15 students that is ${200 + 50 * 15} QAR a month`);
+  expect(pricing).toContain(`or ${150 + 30 * 15} QAR for one of the first 10`);
+  // The beta is the one price in dollars (owner, 22 December 2026), and it is not free.
+  expect(pricing.match(/\$\d+/g)).toEqual(["$20", "$20"]);
+  expect(screen.getByRole("main").textContent).not.toMatch(/\bfree\b|40%/i);
+});
+
+test("marking is never mentioned", () => {
+  renderPage();
+  expect(screen.getByRole("main").textContent).not.toMatch(/\bmark(s|ed|ing|er)?\b/i);
+});
+
+test("one button pauses the moving pictures and plays them again", () => {
+  renderPage();
+  fireEvent.click(screen.getByRole("button", { name: "Pause the pictures" }));
+  fireEvent.click(screen.getByRole("button", { name: "Play the pictures" }));
+  expect(screen.getByRole("button", { name: "Pause the pictures" })).toBeTruthy();
+});
+
+test("parent updates are never described as something the tutor sends", () => {
+  renderPage();
+  // The weekly update goes out by itself (services/weekly_send.py).
+  expect(screen.getByRole("main").textContent).not.toMatch(/for you to send|send each parent/i);
+});
+
+test("the last words stand in the doorway", () => {
+  renderPage();
+  const end = section(/Start with one class/);
+  expect(end.getByRole("link", { name: "Start as a tutor" })).toBeTruthy();
+  expect(end.getByText("The beta is $20. No card needed to sign up.")).toBeTruthy();
+});
+
+test("the footer says the examples are samples and links only to pages that exist", () => {
+  renderPage();
+  const footer = within(screen.getByRole("contentinfo"));
+  expect(
+    footer.getByText("The names, classes, dates and results shown here are samples."),
+  ).toBeTruthy();
+  expect(footer.getAllByRole("link").map((a) => a.getAttribute("href"))).toEqual(["/privacy"]);
 });
 
 test("the page does not claim WhatsApp", () => {
   renderPage();
   expect(screen.getByRole("main").textContent).not.toMatch(/whatsapp/i);
-});
-
-test("the hero's example label shows an unsure mark waiting for the tutor", () => {
-  renderPage();
-  expect(screen.getByText(/Q3b · not sure/i)).toBeTruthy();
-});
-
-test("the moving pictures can be paused, from either button", () => {
-  renderPage();
-  const [hero, globe] = screen.getAllByRole("button", { name: "Pause animation" });
-  expect(hero.getAttribute("aria-pressed")).toBe("false");
-  fireEvent.click(hero);
-  expect(globe.getAttribute("aria-pressed")).toBe("true");
 });
 
 test("the page copy has no em-dashes", () => {
