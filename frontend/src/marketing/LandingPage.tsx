@@ -25,7 +25,7 @@ import "./landing.css";
    into the `data-scene` elements; everything they show is also here in words, so
    the page reads completely if nothing can be drawn. */
 
-const START = "Start free as a tutor";
+const START = "Start as a tutor";
 
 function StartLink() {
   return (
@@ -237,7 +237,7 @@ function PricingSection() {
     <section id="pricing" className="sl-section">
       <div className="sl-wrap sl-pricing">
         <div>
-          <h2>Free while we're in the pilot</h2>
+          <h2>The beta is $20</h2>
           <p className="sl-lead">
             After that it's 200&nbsp;QAR a month plus 50&nbsp;QAR for each student. The first 10
             tutors pay 150&nbsp;QAR a month plus 30&nbsp;QAR for each student. Students and parents
@@ -315,7 +315,7 @@ export default function LandingPage() {
           <div className="sl-door">
             <h2>Start with one class</h2>
             <StartLink />
-            <p className="sl-small">Free during the pilot. No card needed.</p>
+            <p className="sl-small">The beta is $20. No card needed to sign up.</p>
           </div>
         </section>
       </main>

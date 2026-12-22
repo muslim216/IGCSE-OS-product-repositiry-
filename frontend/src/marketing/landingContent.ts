@@ -138,8 +138,8 @@ const FAQ = [
     a: "You, the student and that student's parent. Our privacy policy explains what we store, where, and why.",
   },
   {
-    q: "What does it cost after the pilot?",
-    a: "200\u00a0QAR a month plus 50\u00a0QAR for each student. The first 10 tutors pay less: 150\u00a0QAR a month plus 30\u00a0QAR for each student. For a tutor with 15 students that is 950\u00a0QAR a month, or 600\u00a0QAR for one of the first 10.",
+    q: "What does it cost?",
+    a: "The beta is $20. After that it's 200\u00a0QAR a month plus 50\u00a0QAR for each student. The first 10 tutors pay less: 150\u00a0QAR a month plus 30\u00a0QAR for each student. For a tutor with 15 students that is 950\u00a0QAR a month, or 600\u00a0QAR for one of the first 10.",
   },
 ];
 

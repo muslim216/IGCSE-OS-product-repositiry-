@@ -51,7 +51,7 @@ test("the headline and lead pitch the whole practice, around the teaching plan",
 
 test("every start button goes to sign up, and the menu is on the page", () => {
   renderPage();
-  const signups = screen.getAllByRole("link", { name: "Start free as a tutor" });
+  const signups = screen.getAllByRole("link", { name: "Start as a tutor" });
   expect(signups).toHaveLength(2);
   for (const a of signups) expect(a.getAttribute("href")).toBe("/signup");
   const menu = within(screen.getByRole("navigation", { name: "Site" }));
@@ -168,7 +168,7 @@ test("the tutor, the student and the parent each have their own view", () => {
   expect(views.map((h) => h.textContent)).toEqual(["You", "Your student", "Their parent"]);
 });
 
-test("the prices are the owner's, in riyals, and the worked examples add up", () => {
+test("the beta is $20, the prices after it are in riyals, and the worked examples add up", () => {
   const { container } = renderPage();
   // A price never breaks across two lines, so its space is a fixed one.
   const words = container.querySelector("#pricing")?.textContent ?? "";
@@ -178,7 +178,9 @@ test("the prices are the owner's, in riyals, and the worked examples add up", ()
   expect(pricing).toContain("150 QAR a month plus 30 QAR for each student");
   expect(pricing).toContain(`with 15 students that is ${200 + 50 * 15} QAR a month`);
   expect(pricing).toContain(`or ${150 + 30 * 15} QAR for one of the first 10`);
-  expect(pricing).not.toMatch(/\$|40%/);
+  // The beta is the one price in dollars (owner, 22 December 2026), and it is not free.
+  expect(pricing.match(/\$\d+/g)).toEqual(["$20", "$20"]);
+  expect(screen.getByRole("main").textContent).not.toMatch(/\bfree\b|40%/i);
 });
 
 test("marking is never mentioned", () => {
@@ -202,8 +204,8 @@ test("parent updates are never described as something the tutor sends", () => {
 test("the last words stand in the doorway", () => {
   renderPage();
   const end = section(/Start with one class/);
-  expect(end.getByRole("link", { name: "Start free as a tutor" })).toBeTruthy();
-  expect(end.getByText("Free during the pilot. No card needed.")).toBeTruthy();
+  expect(end.getByRole("link", { name: "Start as a tutor" })).toBeTruthy();
+  expect(end.getByText("The beta is $20. No card needed to sign up.")).toBeTruthy();
 });
 
 test("the footer says the examples are samples and links only to pages that exist", () => {
