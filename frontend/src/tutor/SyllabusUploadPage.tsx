@@ -49,7 +49,7 @@ function StatusChip({ status }: { status: string }) {
   const known = STATUS[status];
   return (
     <span
-      className={`inline-block shrink-0 rounded-md px-2 py-0.5 text-xs font-medium ${known?.tone ?? "bg-surface-muted text-ink-700"}`}
+      className={`inline-block shrink-0 py-0.5 text-xs font-medium ${known?.tone ?? "text-ink-700"}`}
     >
       {known?.label ?? "Status unknown"}
     </span>

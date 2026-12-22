@@ -81,9 +81,9 @@ export default function MocksPage() {
                             You have handed this in
                           </span>
                         ) : (
-                          <div className="mt-3 inline-block rounded-md bg-surface-muted px-2 py-0.5 text-xs font-medium text-ink-700">
+                          <span className="mt-3 inline-block py-0.5 text-xs font-medium text-ink-700">
                             Not handed in yet
-                          </div>
+                          </span>
                         )}
                       </Link>
                     </li>

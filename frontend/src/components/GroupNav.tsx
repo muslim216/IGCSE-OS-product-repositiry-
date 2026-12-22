@@ -37,7 +37,7 @@ export function GroupLinks({
                 className={`avora-press flex ${tall} items-center gap-2.5 rounded-md border-l-2 text-sm transition ${pad} ${
                   current
                     ? "border-ink-900 font-semibold text-ink-900"
-                    : "border-transparent text-ink-700 hover:bg-surface-muted hover:text-ink-900"
+                    : "border-transparent text-ink-700 hover:bg-surface-muted hover:text-ink-900 forced-colors:border-l-[Canvas]"
                 }`}
               >
                 <span

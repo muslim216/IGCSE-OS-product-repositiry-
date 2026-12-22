@@ -317,7 +317,7 @@ export default function AssignmentDetailPage() {
               hint="Add the questions students will answer, then publish."
             />
           ) : (
-            <div className="mt-4 overflow-x-auto">
+            <div className="-mx-1 mt-4 overflow-x-auto px-1">
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b border-line text-left text-xs text-ink-500">

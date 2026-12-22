@@ -47,7 +47,7 @@ const BARB_PATHS = Array.from({ length: BARBS }, (_, i) => {
     .join("");
 });
 
-const FEATHER_SIZES = { sm: "h-8", md: "h-16", lg: "h-28" };
+const FEATHER_SIZES = { sm: "h-8", md: "h-16" };
 
 /**
  * How ready someone is, as a feather filled up to their score (0 to 100).
@@ -59,8 +59,7 @@ const FEATHER_SIZES = { sm: "h-8", md: "h-16", lg: "h-28" };
 export function Feather({
   score,
   size = "md",
-  className = "",
-}: Readonly<{ score: number | null; size?: keyof typeof FEATHER_SIZES; className?: string }>) {
+}: Readonly<{ score: number | null; size?: keyof typeof FEATHER_SIZES }>) {
   const share = score === null ? 0 : Math.min(100, Math.max(0, score)) / 100;
   // A real score always shows at least one barb, so a low one never looks empty.
   const filled = score === null ? 0 : Math.max(1, Math.round(share * BARBS));
@@ -70,7 +69,7 @@ export function Feather({
       aria-hidden
       viewBox={`0 0 ${BOX.width} ${BOX.height}`}
       data-feather={score === null ? "none" : filled}
-      className={`${FEATHER_SIZES[size]} w-auto shrink-0 ${className}`}
+      className={`${FEATHER_SIZES[size]} w-auto shrink-0`}
       fill="none"
       strokeLinecap="round"
       strokeLinejoin="round"

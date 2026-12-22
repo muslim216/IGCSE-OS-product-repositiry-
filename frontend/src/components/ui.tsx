@@ -69,7 +69,11 @@ export function SectionCard({
   children: ReactNode;
   className?: string;
 }) {
-  return <section className={`border-t border-line-strong py-5 ${className}`}>{children}</section>;
+  return (
+    <section className={`avora-enter border-t border-line-strong py-5 ${className}`}>
+      {children}
+    </section>
+  );
 }
 
 export type TabItem = {
@@ -279,14 +283,18 @@ export function EmptyState({
   title,
   hint,
   action,
+  art = <LooseFeather className="h-12" />,
 }: {
   title: string;
   hint?: string;
   action?: ReactNode;
+  /** The drawing above the words. Missing readiness passes the dotted feather
+      that means it everywhere else; something that failed to load passes null. */
+  art?: ReactNode;
 }) {
   return (
     <div className="py-6 text-center">
-      <LooseFeather className="mx-auto mb-3 h-12" />
+      {art && <div className="mb-3 flex justify-center">{art}</div>}
       <p className="text-sm font-medium text-ink-700">{title}</p>
       {hint && <p className="mx-auto mt-1 max-w-sm text-sm text-ink-500">{hint}</p>}
       {action && <div className="mt-3 text-sm">{action}</div>}

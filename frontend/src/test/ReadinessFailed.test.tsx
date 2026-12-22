@@ -1,5 +1,7 @@
 import { render, screen } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import { expect, test } from "vitest";
+import ReadinessTable from "../components/ReadinessTable";
 import { SubjectReadinessCard } from "../components/ReadinessView";
 import { NOT_CALCULATED, VerdictLine } from "../components/VerdictLine";
 import { ABSENT } from "../lib/labels";
@@ -123,4 +125,24 @@ test("an older API without the field reads as before", () => {
   render(<SubjectReadinessCard subject={old as SubjectReadiness} />);
   expect(screen.queryByText(NOT_CALCULATED)).not.toBeInTheDocument();
   expect(screen.getAllByText("Not enough data yet").length).toBeGreaterThan(0);
+});
+
+test("a subject with no score yet draws the dotted feather, and a failed one draws none", () => {
+  const drawn = (failed: boolean) =>
+    render(<SubjectReadinessCard subject={{ ...base, calculation_failed: failed }} />)
+      .container.querySelector("[data-feather]")
+      ?.getAttribute("data-feather");
+  expect(drawn(false)).toBe("none");
+  expect(drawn(true)).toBeUndefined();
+});
+
+test("an empty readiness list draws the dotted feather, and one that didn't load draws none", () => {
+  const list = (error: boolean) =>
+    render(
+      <MemoryRouter>
+        <ReadinessTable rows={[]} filter="all" onFilter={() => {}} error={error} />
+      </MemoryRouter>,
+    ).container;
+  expect(list(false).querySelector('[data-feather="none"]')).not.toBeNull();
+  expect(list(true).querySelector("svg")).toBeNull();
 });

@@ -488,8 +488,10 @@ textarea::placeholder {
 }
 
 /* State colours are words, not filled labels (T-100). A small label loses its
-   fill and side padding and keeps its colour; a message (anything but a span, or a
-   span laid out as a block) keeps its room and gets one fine line in its own colour, so a failure is still easy to find. */
+   fill and side padding and keeps its colour, and an icon loses the circle
+   behind it. A message (anything but a span, or a span with `block`) keeps its
+   room and gets one fine line in its own colour, so a failure is still easy to
+   find. */
 :is(
     .bg-ok-100,
     .bg-warn-100,

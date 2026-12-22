@@ -68,7 +68,7 @@ function Brand() {
 function sidebarTone(current: boolean) {
   return current
     ? "border-l-2 border-ink-900 font-semibold text-ink-900"
-    : "border-l-2 border-transparent text-ink-700 hover:bg-surface-muted hover:text-ink-900";
+    : "border-l-2 border-transparent text-ink-700 hover:bg-surface-muted hover:text-ink-900 forced-colors:border-l-[Canvas]";
 }
 
 function SidebarLink({ item }: Readonly<{ item: NavItem }>) {
@@ -220,7 +220,7 @@ function GroupsTab({ items }: Readonly<{ items: NavItem[] }>) {
     `flex min-h-11 items-center gap-2.5 border-l-2 px-3 text-sm transition ${
       on
         ? "border-ink-900 font-semibold text-ink-900"
-        : "border-transparent text-ink-700 hover:bg-surface-muted"
+        : "border-transparent text-ink-700 hover:bg-surface-muted forced-colors:border-l-[Canvas]"
     }`;
 
   return (

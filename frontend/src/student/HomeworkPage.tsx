@@ -9,7 +9,7 @@ import { ABSENT } from "../lib/labels";
 import { formatDate } from "../lib/dates";
 
 const STATUS_BADGE: Record<string, { label: string; cls: string }> = {
-  not_submitted: { label: "Not started", cls: "bg-surface-muted text-ink-700" },
+  not_submitted: { label: "Not started", cls: "text-ink-700" },
   submitted: { label: "Submitted", cls: "bg-brand-50 text-brand-700" },
   being_marked: { label: "Being marked", cls: "bg-warn-100 text-warn-700" },
   marked: { label: "Marked", cls: "bg-ok-100 text-ok-700" },
@@ -167,9 +167,7 @@ export default function HomeworkPage() {
                         {a.my_total}/{plural(a.total_marks, "mark", "marks")}
                       </span>
                     )}
-                    <span className={`rounded-md px-2 py-0.5 text-xs font-medium ${badge.cls}`}>
-                      {badge.label}
-                    </span>
+                    <span className={`text-xs font-medium ${badge.cls}`}>{badge.label}</span>
                   </div>
                 </Link>
               </li>
