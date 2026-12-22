@@ -57,7 +57,7 @@ export default function ReviewQueuePage() {
     <div>
       <PageHeader
         title="Review"
-        description="The AI drafts the marks. You check them here before they count, plus anything a learner has asked you to look at again."
+        description="Work that is marked and waiting for you, and anything a student has asked you to look at again."
       />
 
       <div className="space-y-6">
@@ -173,8 +173,7 @@ export default function ReviewQueuePage() {
             </span>
             <h2 className="mt-4 text-xl text-ink-900">You're all caught up.</h2>
             <p className="mt-1 max-w-sm text-sm text-ink-500">
-              New homework is marked as it comes in — anything the AI is unsure about will appear
-              here.
+              New work appears here when it's ready for you to check.
             </p>
           </SectionCard>
         )}

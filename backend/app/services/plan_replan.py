@@ -26,6 +26,8 @@ from app.services.teaching_plan import (
     PlanStateError,
     _latest_draft_jobs,
     lock_group_plans,
+    plan_papers,
+    set_plan_papers,
     validate_inputs,
 )
 
@@ -53,6 +55,66 @@ async def _lock_group_plans(session: AsyncSession, group: Group) -> list[Teachin
     return await lock_group_plans(session, group.id)
 
 
+async def _refuse_while_drafting(session: AsyncSession, draft: TeachingPlan) -> None:
+    latest = (await _latest_draft_jobs(session, {draft.id})).get(draft.id)
+    if latest in (JobStatus.pending, JobStatus.running):
+        raise PlanStateError("A plan is already being drafted. Wait for it to finish.")
+
+
+def _check_can_be_replanned(accepted: TeachingPlan, today: date) -> None:
+    # Said plainly: the generic prefix below would read as a fault in the inputs.
+    if accepted.revision_start_date is not None and accepted.revision_start_date <= today:
+        raise PlanStateError("Revision has already started, so there is nothing left to re-plan.")
+    # An exam date that has passed cannot be planned toward.
+    try:
+        validate_inputs(
+            accepted.exam_date,
+            accepted.lessons_per_week,
+            accepted.lesson_minutes,
+            accepted.past_paper_start_date,
+            today=today,
+            revision_start_date=accepted.revision_start_date,
+        )
+    except PlanInputError as exc:
+        raise PlanStateError(f"This plan cannot be re-planned: {exc}") from exc
+
+
+async def _new_draft(session: AsyncSession, group: Group, accepted: TeachingPlan) -> TeachingPlan:
+    """The class's draft, made from the live plan, or the one a concurrent save just made."""
+    draft = TeachingPlan(
+        organization_id=group.organization_id,
+        group_id=group.id,
+        status=TeachingPlanStatus.draft,
+        exam_date=accepted.exam_date,
+        lessons_per_week=accepted.lessons_per_week,
+        lesson_minutes=accepted.lesson_minutes,
+        past_paper_start_date=accepted.past_paper_start_date,
+        revision_start_date=accepted.revision_start_date,
+        papers=[],
+    )
+    try:
+        # A savepoint: a concurrent save can create the class's draft after
+        # our read (the lock held none to wait on), and UNIQUE(group_id,
+        # status) then rejects this insert. Lose the race, reuse theirs.
+        async with session.begin_nested():
+            session.add(draft)
+        return draft
+    except IntegrityError:
+        theirs = await session.scalar(
+            select(TeachingPlan)
+            .where(
+                TeachingPlan.group_id == group.id,
+                TeachingPlan.status == TeachingPlanStatus.draft,
+            )
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+    if theirs is None:
+        raise PlanStateError("The plan changed while re-planning. Try again.")
+    await _refuse_while_drafting(session, theirs)
+    return theirs
+
+
 async def replan(session: AsyncSession, *, group: Group, today: date) -> TeachingPlan:
     """Create (or reuse) the class's draft from the accepted plan and queue drafting.
 
@@ -72,59 +134,13 @@ async def replan(session: AsyncSession, *, group: Group, today: date) -> Teachin
     draft = next((p for p in rows if p.status is TeachingPlanStatus.draft), None)
     if accepted is None:
         raise PlanStateError("There is no accepted plan to re-plan.")
-    if draft is not None and (await _latest_draft_jobs(session, {draft.id})).get(draft.id) in (
-        JobStatus.pending,
-        JobStatus.running,
-    ):
-        raise PlanStateError("A plan is already being drafted. Wait for it to finish.")
-    # An exam date that has passed cannot be planned toward.
-    try:
-        validate_inputs(
-            accepted.exam_date,
-            accepted.lessons_per_week,
-            accepted.lesson_minutes,
-            accepted.past_paper_start_date,
-            today=today,
-        )
-    except PlanInputError as exc:
-        raise PlanStateError(f"This plan cannot be re-planned: {exc}") from exc
-
+    if draft is not None:
+        await _refuse_while_drafting(session, draft)
+    _check_can_be_replanned(accepted, today)
     if draft is None:
-        draft = TeachingPlan(
-            organization_id=group.organization_id,
-            group_id=group.id,
-            status=TeachingPlanStatus.draft,
-            exam_date=accepted.exam_date,
-            lessons_per_week=accepted.lessons_per_week,
-            lesson_minutes=accepted.lesson_minutes,
-            past_paper_start_date=accepted.past_paper_start_date,
-        )
-        try:
-            # A savepoint: a concurrent save can create the class's draft after
-            # our read (the lock held none to wait on), and UNIQUE(group_id,
-            # status) then rejects this insert. Lose the race, reuse theirs.
-            async with session.begin_nested():
-                session.add(draft)
-        except IntegrityError:
-            draft = await session.scalar(
-                select(TeachingPlan)
-                .where(
-                    TeachingPlan.group_id == group.id,
-                    TeachingPlan.status == TeachingPlanStatus.draft,
-                )
-                .with_for_update()
-                .execution_options(populate_existing=True)
-            )
-            if draft is None:
-                raise PlanStateError("The plan changed while re-planning. Try again.") from None
-            if (await _latest_draft_jobs(session, {draft.id})).get(draft.id) in (
-                JobStatus.pending,
-                JobStatus.running,
-            ):
-                raise PlanStateError(
-                    "A plan is already being drafted. Wait for it to finish."
-                ) from None
-    draft.exam_date = accepted.exam_date
+        draft = await _new_draft(session, group, accepted)
+    set_plan_papers(draft, plan_papers(accepted))
+    draft.revision_start_date = accepted.revision_start_date
     draft.lessons_per_week = accepted.lessons_per_week
     draft.lesson_minutes = accepted.lesson_minutes
     draft.past_paper_start_date = accepted.past_paper_start_date

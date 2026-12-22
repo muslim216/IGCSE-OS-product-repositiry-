@@ -238,6 +238,7 @@ test("an unknown reflow status renders nothing", async () => {
   });
   renderView();
   await screen.findByText("Live plan");
-  expect(screen.queryByText(/syllabus/)).not.toBeInTheDocument();
+  // The reflow note's words; the status line's "The syllabus finishes" is not one.
+  expect(screen.queryByText(/syllabus chang/)).not.toBeInTheDocument();
   expect(spoken()).toEqual([]);
 });

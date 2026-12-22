@@ -54,7 +54,8 @@ test("hand-edited and cancelled are visible plain words; Recorded from the plan 
   renderView();
   await screen.findByText("11 to 17 Jan");
   expect(screen.getByText("hand-edited")).not.toHaveClass("sr-only");
-  expect(screen.getByText("hand-edited")).toHaveClass("text-xs", "text-ink-500");
+  // Small but never under 13px (the app look, 22 Dec).
+  expect(screen.getByText("hand-edited")).toHaveClass("text-[13px]", "text-ink-500");
   expect(screen.getByText("cancelled")).not.toHaveClass("sr-only");
   const recorded = screen.getByText(/Recorded from the plan/);
   expect(recorded).toHaveClass("sr-only");
