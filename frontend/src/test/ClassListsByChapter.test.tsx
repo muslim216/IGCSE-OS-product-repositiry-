@@ -141,3 +141,24 @@ test("handed in is a fraction only when it can be true", () => {
   expect(handedIn(5, 6)).toBe("5/6");
   expect(handedIn(7, 6)).toBe("7");
 });
+
+test("a plan that fails to load still lets the homework show, without chapters", async () => {
+  const ok = vi.mocked(fetch).getMockImplementation()!;
+  vi.mocked(fetch).mockImplementation(async (input, init) =>
+    String(input).endsWith("/plan") ? new Response("{}", { status: 500 }) : ok(input, init),
+  );
+  // Retries left and a long gap between them: the plan stays "loading" unless
+  // the tab stops waiting after the first failure.
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: 3, retryDelay: 60_000 } },
+  });
+  render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter>
+        <HomeworkTab />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+  expect(await screen.findByRole("link", { name: "Lesson 9 homework" })).toBeInTheDocument();
+  expect(screen.queryByRole("heading", { name: /Physical chemistry/ })).not.toBeInTheDocument();
+});

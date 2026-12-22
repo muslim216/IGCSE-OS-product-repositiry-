@@ -19,6 +19,8 @@ export function usePlanDays(groupId: number) {
     slots: plan.data?.accepted?.slots ?? NONE,
     timeZone,
     today: dayKeyIn(new Date(), timeZone),
-    loading: plan.isLoading,
+    // Stop waiting after the first failed try: the list shows without
+    // chapters while the plan retries, instead of loading bars for ~7s.
+    loading: plan.isLoading && plan.failureCount === 0,
   };
 }
