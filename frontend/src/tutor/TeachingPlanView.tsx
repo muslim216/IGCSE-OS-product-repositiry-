@@ -43,6 +43,7 @@ import {
   homeworkByLesson,
   homeworkLine,
   isTaught,
+  unplacedHomework,
   lessonTimes,
   planStatus,
   planWeeks,
@@ -638,6 +639,7 @@ function WeekCard({
     <section
       // Only the live plan's weeks are what the year outline jumps to.
       id={extras ? `plan-week-${week.number}` : undefined}
+      tabIndex={extras ? -1 : undefined}
       aria-labelledby={headingId}
       className={`scroll-mt-4 overflow-hidden rounded-lg border bg-surface ${
         current ? "border-brand-600/40 ring-[3px] ring-brand-100" : "border-line"
@@ -876,6 +878,16 @@ function cancelNotice(result: { shifted?: boolean; message?: string | null }): s
   return result.message ?? "Lesson cancelled.";
 }
 
+/** "On plan." only when lessons were due and none was missed. */
+function isOnPlan(progress: PlanProgress | null | undefined): boolean {
+  return !!progress && progress.missed === 0 && progress.planned_to_date > 0;
+}
+
+function draftLabel(drafting: boolean, accepted: boolean): string {
+  if (drafting) return "Drafting…";
+  return accepted ? "Draft a new plan" : "Draft my plan";
+}
+
 /** The live plan's one notice region shows the most urgent of these. */
 function pickMessage(error: string | null, notice: string | null, behind: string | null) {
   if (error) return { tone: "bg-risk-100 text-risk-600", text: error };
@@ -1021,7 +1033,7 @@ export default function TeachingPlanView({
   // action (AV-120), then the "behind" nudge.
   const message = pickMessage(error, notice, behindMessage);
 
-  const onPlan = plan.data.progress?.missed === 0 && plan.data.progress.planned_to_date > 0;
+  const onPlan = isOnPlan(plan.data.progress);
 
   // The live plan's one notice region and its Re-plan button.
   const messages = (
@@ -1059,7 +1071,7 @@ export default function TeachingPlanView({
       loading={drafting}
       onClick={() => draft.mutate()}
     >
-      {drafting ? "Drafting…" : accepted ? "Draft a new plan" : "Draft my plan"}
+      {draftLabel(drafting, !!accepted)}
     </Button>
   );
 
@@ -1067,11 +1079,7 @@ export default function TeachingPlanView({
     const slots = live.slots ?? [];
     const weeks = planWeeks(slots);
     const open = weeks.length > 0 ? splitWeeks(weeks, today).open : [];
-    // Homework the plan cannot put under a lesson is listed, never dropped.
-    const placed = new Set(
-      [...homeworkByLesson(slots, homework ?? [], timeZone).values()].flat().map((a) => a.id),
-    );
-    const unplaced = (homework ?? []).filter((a) => !placed.has(a.id));
+    const unplaced = unplacedHomework(slots, homework ?? [], timeZone);
     return (
       <div className="xl:grid xl:grid-cols-[210px_minmax(0,1fr)]">
         <h2 className="sr-only xl:col-span-full">Lesson plan</h2>

@@ -1,6 +1,7 @@
 import type { PlanInputs } from "../../api/teachingPlan";
 import { shortDayYear } from "../../lib/dates";
 import { Check } from "lucide-react";
+import { followTarget } from "../SectionedPage";
 import { currentChapter, outline, weekStart, type PlanWeek } from "./planWeeks";
 
 const heading = "mb-2 ml-2 text-[13px] font-medium text-ink-500";
@@ -70,7 +71,16 @@ export default function YearOutline({
                   return (
                     <li key={n}>
                       {linked?.has(n) ? (
-                        <a href={`#plan-week-${n}`} className={`${cls} hover:text-brand-700`}>
+                        <a
+                          href={`#plan-week-${n}`}
+                          className={`${cls} hover:text-brand-700`}
+                          // Not a native jump: that is a history step back the
+                          // app's scroll restore would undo. Scroll and focus here.
+                          onClick={(e) => {
+                            e.preventDefault();
+                            followTarget(`plan-week-${n}`);
+                          }}
+                        >
                           {text}
                         </a>
                       ) : (
@@ -88,7 +98,7 @@ export default function YearOutline({
       <div className="flex gap-2 px-2 py-[7px] leading-snug text-ink-900">
         <span className="w-3.5 shrink-0" />
         <span>
-          Exam
+          <span className="block">Exam</span>
           <span className="mt-px block text-[13px] text-ink-500">
             {shortDayYear(plan.exam_date)}
           </span>

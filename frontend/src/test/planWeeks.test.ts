@@ -218,6 +218,30 @@ describe("T-098 plan board helpers", () => {
     );
   });
 
+  test("a lesson recorded today is behind us: the line names the next one still to teach", () => {
+    const slots = [
+      slot(1, "2027-01-11", 1, { provenance: "confirmed" }),
+      slot(2, "2027-01-13", 1, { provenance: "confirmed" }),
+      slot(3, "2027-01-18", 2),
+    ];
+    expect(st(slots, "2027-05-03", "2027-01-13")).toMatch(/^2 Chapter 2 starts on Mon 18 Jan\./);
+    // Every lesson to come recorded: the sentence is left out, not guessed.
+    const allDone = [slot(1, "2027-01-13", 1, { provenance: "confirmed" })];
+    expect(st(allDone, "2027-05-03", "2027-01-13")).toBe(
+      "The last planned lesson is on Wed 13 Jan, leaving 15 weeks for revision before the exam on Mon 3 May.",
+    );
+  });
+
+  test("two lessons on one day across a chapter boundary: the chapter runs on, it does not 'return'", () => {
+    const slots = [
+      slot(1, "2027-01-04", 1),
+      slot(2, "2027-01-13", 1),
+      slot(3, "2027-01-13", 2),
+      slot(4, "2027-01-18", 2),
+    ];
+    expect(st(slots, "2027-05-03", "2027-01-13")).toMatch(/^1 Chapter 1 runs until Wed 13 Jan\./);
+  });
+
   test("currentChapter is the latest lesson's while not all recorded, and none once the plan is past", () => {
     expect(currentChapter(FOUR, "2027-01-12")).toBe(1);
     expect(currentChapter(FOUR, "2027-02-10")).toBe(2);

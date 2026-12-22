@@ -1,5 +1,5 @@
 import type { PlanBreak, PlanSlot } from "../../api/teachingPlan";
-import { formatCalendarDate, shortDayYear, weekdayOf } from "../../lib/dates";
+import { formatCalendarDate, shortDayYear } from "../../lib/dates";
 import { assignmentStatus } from "../../lib/assignmentStatus";
 import { dayKeyIn } from "../../lib/timezones";
 
@@ -85,6 +85,12 @@ export interface OutlineChapter {
   when: string;
 }
 
+/** The last item that passes, or undefined. (`findLast` needs ES2023.) */
+function lastWhere<T>(items: readonly T[], test: (item: T) => boolean): T | undefined {
+  for (let i = items.length - 1; i >= 0; i -= 1) if (test(items[i])) return items[i];
+  return undefined;
+}
+
 const inOrder = (a: PlanSlot, b: PlanSlot) =>
   a.scheduled_date.localeCompare(b.scheduled_date) || a.sequence - b.sequence;
 
@@ -94,7 +100,7 @@ const inOrder = (a: PlanSlot, b: PlanSlot) =>
 export function currentChapter(slots: readonly PlanSlot[], today: string): number | null {
   const live = slots.filter((s) => !s.cancelled).sort(inOrder);
   if (!live.some((s) => s.scheduled_date >= today)) return null;
-  const latest = live.filter((s) => s.scheduled_date <= today).at(-1);
+  const latest = lastWhere(live, (s) => s.scheduled_date <= today);
   if (!latest) return null;
   const own = live.filter((s) => s.chapter_id === latest.chapter_id);
   return own.every(isTaught) ? null : latest.chapter_id;
@@ -134,7 +140,7 @@ export function outline(weeks: readonly PlanWeek[], today: string): OutlineChapt
 }
 
 /** "Monday" from a calendar date. */
-export const dayName = weekdayOf;
+export { weekdayOf as dayName } from "../../lib/dates";
 
 /** Whole days from one calendar date to another. */
 function daysBetween(from: string, to: string): number {
@@ -162,7 +168,7 @@ export function homeworkByLesson<T extends { due_at?: string | null }>(
   for (const item of homework) {
     if (!item.due_at) continue;
     const due = dayKeyIn(new Date(item.due_at), timeZone);
-    const owner = lessons.filter((s) => s.scheduled_date < due).at(-1);
+    const owner = lastWhere(lessons, (s) => s.scheduled_date < due);
     if (owner) by.set(owner.id, [...(by.get(owner.id) ?? []), item]);
   }
   return by;
@@ -178,12 +184,45 @@ export function weekChapters(week: PlanWeek): string {
   return names.join(" → ");
 }
 
-/** The plan in one or two plain sentences: on plan or not, the chapter being
- *  taught and until when, and the time left between the last planned lesson and
- *  the exam. Only what the plan knows: a part it cannot work out is left out,
- *  never shown as nought (`PROD-2`). It says "last planned lesson", not "the
- *  syllabus finishes": a lesson lost to a cancel, or a chapter a failed reflow
- *  left out, would make that untrue. */
+/** What comes next, never a date already past: the chapter of the next lesson
+ *  still to teach, and until when it runs. "Runs until" when the lesson before
+ *  it is the same chapter (also earlier the same day), "returns" when the
+ *  chapter was taught before, else "starts". Null when every lesson to come is
+ *  already recorded. */
+function nextSentence(live: readonly PlanSlot[], today: string): string | null {
+  const at = live.findIndex((s) => s.scheduled_date >= today && !isTaught(s));
+  if (at < 0) return null;
+  const next = live[at];
+  const name = `${next.chapter_code} ${next.chapter_title}`;
+  if (live[at - 1]?.chapter_id === next.chapter_id) {
+    let end = at;
+    while (live[end + 1]?.chapter_id === next.chapter_id) end += 1;
+    return `${name} runs until ${shortDayYear(live[end].scheduled_date)}.`;
+  }
+  const before = live.slice(0, at).some((s) => s.chapter_id === next.chapter_id);
+  return `${name} ${before ? "returns" : "starts"} on ${shortDayYear(next.scheduled_date)}.`;
+}
+
+/** The time between the last planned lesson and the exam, never "0 weeks". */
+function gapSentence(end: string, examDate: string): string {
+  const exam = shortDayYear(examDate);
+  const gap = daysBetween(end, examDate);
+  const last = `The last planned lesson is on ${shortDayYear(end)}`;
+  if (gap >= 7) {
+    const n = Math.floor(gap / 7);
+    return `${last}, leaving ${n} ${n === 1 ? "week" : "weeks"} for revision before the exam on ${exam}.`;
+  }
+  if (gap > 0) return `${last}, ${gap} ${gap === 1 ? "day" : "days"} before the exam on ${exam}.`;
+  if (gap === 0) return `${last}, the day of the exam.`;
+  return `The last planned lesson, on ${shortDayYear(end)}, is after the exam on ${exam}.`;
+}
+
+/** The plan in one or two plain sentences: on plan or not, what comes next,
+ *  and the time left between the last planned lesson and the exam. Only what
+ *  the plan knows: a part it cannot work out is left out, never shown as
+ *  nought (`PROD-2`). It says "last planned lesson", not "the syllabus
+ *  finishes": a lesson lost to a cancel, or a chapter a failed reflow left out,
+ *  would make that untrue. */
 export function planStatus({
   slots,
   examDate,
@@ -203,36 +242,21 @@ export function planStatus({
     const past = `The last planned lesson was on ${shortDayYear(end)}.`;
     return examDate >= today ? `${past} The exam is on ${exam}.` : past;
   }
-  const parts: string[] = [];
-  if (onPlan) parts.push("On plan.");
-  // About what comes next, never a date already past: the next lesson's
-  // chapter, and until when it runs from there.
-  const nextAt = live.findIndex((s) => s.scheduled_date >= today);
-  const next = live[nextAt];
-  const name = `${next.chapter_code} ${next.chapter_title}`;
-  if (next.chapter_id === currentChapter(live, today)) {
-    let end = nextAt;
-    while (live[end + 1]?.chapter_id === next.chapter_id) end += 1;
-    parts.push(`${name} runs until ${shortDayYear(live[end].scheduled_date)}.`);
-  } else {
-    const before = live.slice(0, nextAt).some((s) => s.chapter_id === next.chapter_id);
-    parts.push(`${name} ${before ? "returns" : "starts"} on ${shortDayYear(next.scheduled_date)}.`);
-  }
-  const gap = daysBetween(end, examDate);
-  const last = `The last planned lesson is on ${shortDayYear(end)}`;
-  if (gap >= 7) {
-    const n = Math.floor(gap / 7);
-    parts.push(
-      `${last}, leaving ${n} ${n === 1 ? "week" : "weeks"} for revision before the exam on ${exam}.`,
-    );
-  } else if (gap > 0) {
-    parts.push(`${last}, ${gap} ${gap === 1 ? "day" : "days"} before the exam on ${exam}.`);
-  } else if (gap === 0) {
-    parts.push(`${last}, the day of the exam.`);
-  } else {
-    parts.push(`The last planned lesson, on ${shortDayYear(end)}, is after the exam on ${exam}.`);
-  }
-  return parts.join(" ");
+  const next = nextSentence(live, today);
+  return [onPlan ? "On plan." : null, next, gapSentence(end, examDate)].filter(Boolean).join(" ");
+}
+
+/** The homework the plan cannot put under a lesson: no due date, or due on or
+ *  before its first lesson. Listed beside the plan, never dropped. */
+export function unplacedHomework<T extends { id: number; due_at?: string | null }>(
+  slots: readonly PlanSlot[],
+  homework: readonly T[],
+  timeZone: string | null | undefined,
+): T[] {
+  const placed = new Set(
+    [...homeworkByLesson(slots, homework, timeZone).values()].flat().map((a) => a.id),
+  );
+  return homework.filter((a) => !placed.has(a.id));
 }
 
 /** A homework's line under its lesson: "Due Mon 23 Nov · 5 of 6 handed in", or

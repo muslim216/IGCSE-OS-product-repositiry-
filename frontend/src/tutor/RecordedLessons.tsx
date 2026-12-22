@@ -65,11 +65,10 @@ export default function RecordedLessons({ groupId }: { groupId: number }) {
       <h2 className="text-lg text-ink-900">Recorded lessons</h2>
       {(showAll ? items : items.slice(0, RECENT)).map((lesson) => (
         // The plan's "Lesson overview" lands here, on this lesson.
-        <div
+        <article
           key={lesson.id}
           id={`lesson-${lesson.id}`}
           tabIndex={-1}
-          role="group"
           aria-labelledby={`lesson-${lesson.id}-title`}
           className="scroll-mt-6"
         >
@@ -83,7 +82,7 @@ export default function RecordedLessons({ groupId }: { groupId: number }) {
               </span>
             </div>
             {lesson.origin === "plan" && (
-              <p className="text-xs text-ink-500">Recorded from the plan</p>
+              <p className="text-[13px] text-ink-500">Recorded from the plan</p>
             )}
             <LessonEdit lesson={lesson} groupId={groupId} />
             <div className="mt-3">
@@ -94,7 +93,7 @@ export default function RecordedLessons({ groupId }: { groupId: number }) {
               )}
             </div>
           </SectionCard>
-        </div>
+        </article>
       ))}
       {!showAll && items.length > RECENT && (
         <Button variant="secondary" size="sm" onClick={() => setShowAll(true)}>

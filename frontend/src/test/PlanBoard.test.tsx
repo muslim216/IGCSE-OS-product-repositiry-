@@ -83,7 +83,7 @@ test("only the chapter being taught opens out, into the weeks that teach it", as
   );
   renderView({ homework: [] });
   const year = within(await screen.findByRole("complementary", { name: "The year" }));
-  // Chapter C1 is taught in weeks 1, 2 and 5 (week 3 is chapter C2, week 4 has no lessons).
+  // Chapter C1 is taught in weeks 1, 2 and 4; week 3 is chapter C2. Weeks count only weeks with lessons.
   const weeks = year.getAllByText(/^Week \d/).map((w) => w.textContent);
   expect(weeks).toEqual(["Week 1", "Week 2 · this week", "Week 4"]);
   expect(year.getByText(/C2 Bonding/)).toBeInTheDocument();
@@ -139,7 +139,30 @@ test("Lesson overview brings its lesson into view every time it is pressed", asy
     // The same link pressed again is a new navigation to the same address.
     fireEvent.click(screen.getByRole("button", { name: "Lesson overview" }));
     await waitFor(() => expect(scrolled.length).toBeGreaterThan(first));
-    expect(screen.getByRole("group", { name: "2026-10-02" })).toBeInTheDocument();
+    expect(screen.getByRole("article", { name: "2026-10-02" })).toBeInTheDocument();
+  } finally {
+    Element.prototype.scrollIntoView = original;
+  }
+});
+
+test("a week in the year outline scrolls to its card and takes focus, with no history step", async () => {
+  stubPlanApi(() =>
+    overviewWith({ accepted: plan([slot(1, "2027-01-11"), slot(2, "2027-01-18")]) }),
+  );
+  const scrolled: string[] = [];
+  const original = Element.prototype.scrollIntoView;
+  Element.prototype.scrollIntoView = function (this: Element) {
+    scrolled.push(this.id);
+  };
+  try {
+    renderView({ homework: [] });
+    const year = within(await screen.findByRole("complementary", { name: "The year" }));
+    const link = year.getByRole("link", { name: "Week 2" });
+    const event = new MouseEvent("click", { bubbles: true, cancelable: true });
+    link.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+    await waitFor(() => expect(scrolled).toContain("plan-week-2"));
+    expect(document.getElementById("plan-week-2")).toHaveFocus();
   } finally {
     Element.prototype.scrollIntoView = original;
   }
