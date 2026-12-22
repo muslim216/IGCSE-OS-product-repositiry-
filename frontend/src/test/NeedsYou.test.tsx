@@ -115,6 +115,19 @@ test("marking past six waits behind See all, and the count still includes it", (
   expect(screen.getByRole("heading", { name: /Needs you/ })).toHaveTextContent("9");
 });
 
+test("re-marks count towards the six shown and towards See all", () => {
+  const remark = (n: number) => ({
+    submission_id: 100 + n,
+    assignment_title: `Re-mark ${n}`,
+    student_name: `Student ${n}`,
+    group_name: "Year 10",
+    reason: null,
+  });
+  renderList({ items: [1, 2, 3, 4, 5, 6].map(work), remarks: [1, 2].map(remark) });
+  expect(screen.getAllByRole("listitem")).toHaveLength(6);
+  expect(screen.getByRole("link", { name: "See all 8 to check" })).toBeInTheDocument();
+});
+
 test("nothing waiting renders nothing at all", () => {
   const { container } = renderList();
   expect(container).toBeEmptyDOMElement();

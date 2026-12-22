@@ -12,9 +12,16 @@ const lessonKey = (l: WeekLesson) =>
  *  that is over and is not asks how it went, which is what keeps the plan true. */
 function Lesson({
   lesson,
+  group,
   today,
   ended,
-}: Readonly<{ lesson: WeekLesson; today: string; ended: ReadonlySet<number> }>) {
+}: Readonly<{
+  lesson: WeekLesson;
+  /** The class's name, so each "How did it go?" says which lesson it means. */
+  group: string | undefined;
+  today: string;
+  ended: ReadonlySet<number>;
+}>) {
   const record = `/tutor/groups/${lesson.group_id}/plan?slot=${lesson.slot_id}&date=${lesson.lesson_date}`;
   return (
     <div className="text-sm leading-snug">
@@ -45,14 +52,19 @@ function Lesson({
             className="mt-0.5 block font-medium text-brand-600 hover:text-brand-700"
           >
             How did it go?
+            <span className="sr-only">
+              {" "}
+              {[group, shortDay(lesson.lesson_date)].filter(Boolean).join(", ")}
+            </span>
           </Link>
         )}
     </div>
   );
 }
 
-/** The same week on a phone: the days that have lessons, one under another, as a
- *  phone's own calendar shows them. Seven columns would hide today off the edge. */
+/** The same week on a phone or tablet: the days that have lessons, one under
+ *  another, as a phone's own calendar shows them. Seven columns would hide today
+ *  off the edge. */
 function WeekList({
   days,
   lessons,
@@ -68,7 +80,7 @@ function WeekList({
 }>) {
   const names = new Map(classes.map((c) => [c.group_id, c.name]));
   return (
-    <ul className="border-y border-line-strong md:hidden">
+    <ul className="border-y border-line-strong min-[1200px]:hidden">
       {days.map((day) => {
         const here = lessons.filter((l) => l.lesson_date === day);
         if (here.length === 0) return null;
@@ -92,7 +104,7 @@ function WeekList({
                     />
                     {names.get(l.group_id)}
                   </span>
-                  <Lesson lesson={l} today={today} ended={ended} />
+                  <Lesson lesson={l} group={names.get(l.group_id)} today={today} ended={ended} />
                 </div>
               ))}
             </div>
@@ -132,8 +144,8 @@ export default function WeekGrid({
         <>
           <WeekList days={days} lessons={lessons} classes={classes} today={today} ended={ended} />
           {/* Each row holds links, so a keyboard scrolls it by moving through them. */}
-          <div className="overflow-x-auto border-y border-line-strong max-md:hidden">
-            <table className="w-full min-w-[56rem] table-fixed border-collapse text-left">
+          <div className="overflow-x-auto border-y border-line-strong max-[1199px]:hidden">
+            <table className="w-full min-w-[48rem] table-fixed border-collapse text-left">
               <thead>
                 <tr>
                   <th scope="col" className="w-44">
@@ -186,7 +198,13 @@ export default function WeekGrid({
                         {lessons
                           .filter((l) => l.group_id === c.group_id && l.lesson_date === day)
                           .map((l) => (
-                            <Lesson key={lessonKey(l)} lesson={l} today={today} ended={ended} />
+                            <Lesson
+                              key={lessonKey(l)}
+                              lesson={l}
+                              group={c.name}
+                              today={today}
+                              ended={ended}
+                            />
                           ))}
                       </td>
                     ))}

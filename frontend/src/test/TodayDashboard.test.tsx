@@ -71,6 +71,7 @@ function stubFetch(
   narrative: string | null = null,
   attention?: unknown[] | "fail",
   overview: TodayOverview | "fail" = EMPTY_OVERVIEW,
+  { reminders = [], homeFails = false }: { reminders?: unknown[]; homeFails?: boolean } = {},
 ) {
   vi.stubGlobal(
     "fetch",
@@ -95,6 +96,8 @@ function stubFetch(
         if (overview === "fail") return new Response("{}", { status: 500 });
         return json(overview);
       }
+      if (url.includes("/api/v1/today/reminders")) return json(reminders);
+      if (url.includes("/api/v1/today") && homeFails) return new Response("{}", { status: 500 });
       if (url.includes("/api/v1/today")) return json(view);
       if (url.includes("/assignments/attention")) {
         if (attention === "fail") return new Response("{}", { status: 500 });
@@ -443,6 +446,36 @@ test("Needs you says why: a re-mark request quotes the student, other work its r
   );
 });
 
+const SOON = {
+  slot_id: 7,
+  group_id: 5,
+  group_name: "Physics A",
+  scheduled_date: "2026-10-13",
+  start_time: "17:00:00",
+  starts_at: new Date(Date.now() + 10 * 60_000).toISOString(),
+  chapter: { id: 1, code: "4", title: "Waves" },
+  topics: [],
+};
+
+// The only place on Today to cancel a lesson that is about to start.
+test("a lesson about to start is on Today, with its way to review it", async () => {
+  stubFetch(ONE_CLASS, null, [], EMPTY_OVERVIEW, { reminders: [SOON] });
+  renderDashboard();
+  expect(
+    await screen.findByRole("link", { name: "Review the Physics A lesson" }),
+  ).toBeInTheDocument();
+  expect(screen.getByRole("heading", { level: 1, name: "This week" })).toBeInTheDocument();
+});
+
+test("a lesson about to start still shows when the rest of Today fails to load", async () => {
+  stubFetch(ONE_CLASS, null, [], EMPTY_OVERVIEW, { reminders: [SOON], homeFails: true });
+  renderDashboard();
+  expect(await screen.findByText("Overview couldn't be loaded")).toBeInTheDocument();
+  expect(
+    await screen.findByRole("link", { name: "Review the Physics A lesson" }),
+  ).toBeInTheDocument();
+});
+
 test("a failed overview never prints the sign-off", async () => {
   stubFetch({ ...ONE_CLASS }, null, [], "fail");
   renderDashboard();
@@ -497,8 +530,8 @@ test("the week grid puts each lesson under its day and asks about one nobody rec
     const cells = within(table).getAllByRole("cell").slice(-7);
     expect(cells[0]).toHaveTextContent("16:00Bondingrecorded");
     // Yesterday's, not recorded: the one thing on the grid to act on.
-    expect(within(table).getAllByRole("link", { name: "How did it go?" })).toHaveLength(1);
-    expect(within(cells[1]).getByRole("link", { name: "How did it go?" })).toHaveAttribute(
+    expect(within(table).getAllByRole("link", { name: /^How did it go\?/ })).toHaveLength(1);
+    expect(within(cells[1]).getByRole("link", { name: /^How did it go\?/ })).toHaveAttribute(
       "href",
       "/tutor/groups/5/plan?slot=2&date=2026-10-06",
     );
@@ -700,10 +733,10 @@ test("a lesson that ended earlier today and nobody recorded asks how it went (T-
     );
     renderDashboard();
     const table = await screen.findByRole("table");
-    expect(within(table).getAllByRole("link", { name: "How did it go?" })).toHaveLength(1);
+    expect(within(table).getAllByRole("link", { name: /^How did it go\?/ })).toHaveLength(1);
     // The phone's list of the same week asks too (both layouts are in the page).
-    expect(screen.getAllByRole("link", { name: "How did it go?" })).toHaveLength(2);
-    expect(within(table).getByRole("link", { name: "How did it go?" })).toHaveAttribute(
+    expect(screen.getAllByRole("link", { name: /^How did it go\?/ })).toHaveLength(2);
+    expect(within(table).getByRole("link", { name: /^How did it go\?/ })).toHaveAttribute(
       "href",
       "/tutor/groups/5/plan?slot=4&date=2026-10-07",
     );
@@ -757,11 +790,13 @@ test("a lesson that ends while Today is open asks how it went at the next poll (
     renderDashboard();
     const table = await screen.findByRole("table");
     // Under way: not asked yet.
-    expect(within(table).queryByRole("link", { name: "How did it go?" })).toBeNull();
+    expect(within(table).queryByRole("link", { name: /^How did it go\?/ })).toBeNull();
     // The lesson ends; the next poll brings the very same data.
     vi.setSystemTime(new Date("2026-10-07T17:05:00Z"));
     await lastClient.refetchQueries({ queryKey: ["today-overview"] });
-    expect(await within(table).findByRole("link", { name: "How did it go?" })).toBeInTheDocument();
+    expect(
+      await within(table).findByRole("link", { name: /^How did it go\?/ }),
+    ).toBeInTheDocument();
   } finally {
     vi.useRealTimers();
   }

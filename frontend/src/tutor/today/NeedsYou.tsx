@@ -54,7 +54,7 @@ function Row({
   // identical links.
   const id = useId();
   return (
-    <li className="relative grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3.5 gap-y-1.5 border-t border-line px-2 py-3 hover:bg-surface-muted sm:grid-cols-[auto_minmax(0,1fr)_auto_auto]">
+    <li className="relative grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3.5 gap-y-1.5 border-t border-line px-2 py-3 hover:bg-surface-muted lg:grid-cols-[auto_minmax(0,1fr)_auto_auto]">
       <span aria-hidden className={`h-2 w-2 rounded-full ${DOT[kind]}`} />
       <span className="min-w-0">
         <Link
@@ -72,11 +72,11 @@ function Row({
       </span>
       <span
         id={`${id}-when`}
-        className="col-start-2 min-w-0 text-[13px] break-words text-ink-500 sm:col-start-auto sm:max-w-[16rem]"
+        className="col-start-2 line-clamp-3 min-w-0 text-[13px] break-words text-ink-500 lg:col-start-auto lg:max-w-[16rem]"
       >
         {when}
       </span>
-      <span className="col-start-2 flex items-center gap-2 sm:col-start-auto">
+      <span className="col-start-2 flex items-center gap-2 lg:col-start-auto">
         <span aria-hidden className={buttonClasses("secondary", "sm")}>
           {verb}
         </span>
