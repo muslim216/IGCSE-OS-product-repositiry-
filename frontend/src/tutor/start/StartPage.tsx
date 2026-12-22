@@ -183,8 +183,8 @@ export default function StartPage() {
     document.querySelector<HTMLElement>("main h1, h1")?.focus();
   }, [shownStep]);
 
-  const go = (to: number, id = groupId) =>
-    setParams(to === 1 ? {} : { class: String(id), step: String(to) });
+  const go = (to: number, id = groupId, more = {}) =>
+    setParams(to === 1 ? {} : { class: String(id), step: String(to), ...more });
   // After something is made, the step that made it is replaced: Back to its form,
   // blank again, would invite making a second one.
   const made = (to: number, id = groupId, more = {}) =>
@@ -272,7 +272,7 @@ export default function StartPage() {
             <HomeworkStep
               group={group.data}
               onBack={() => go(2)}
-              onSkip={() => go(4)}
+              onSkip={(alreadySet) => go(4, groupId, alreadySet ? { homework: "set" } : {})}
               onSet={(set) => {
                 setHomework(set);
                 made(4, groupId, { homework: "set" });

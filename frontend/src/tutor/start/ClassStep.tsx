@@ -1,5 +1,5 @@
 import { useRef, useState, type FormEvent } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useIsMutating, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   WEEKDAYS,
   createGroup,
@@ -106,9 +106,13 @@ export default function ClassStep({
     },
   });
 
+  // Any save of these steps, not only this form's: one left running by going back
+  // must end first, or a second press would make a second class.
+  const saving = useIsMutating({ mutationKey: START_MUTATION }) > 0;
+
   function onSubmit(e: FormEvent) {
     e.preventDefault();
-    if (!ready || create.isPending) return;
+    if (!ready || saving) return;
     // Given here and not to the hook, so a tutor who has gone to another page
     // while it saved is not pulled back to this one.
     create.mutate(undefined, {
@@ -121,7 +125,6 @@ export default function ClassStep({
   // What a failed press already made is settled: pressing again carries on from
   // there, so a change to it would be quietly ignored. Lock it instead, and lock
   // everything while a press is being saved.
-  const saving = create.isPending;
   const subjectSettled = saving || (create.isError && made.current.subjectId !== undefined);
   const settled = saving || (create.isError && made.current.groupId !== undefined);
   const timesSettled = saving || (create.isError && made.current.days.size > 0);
@@ -323,7 +326,7 @@ export default function ClassStep({
           type="submit"
           size="lg"
           disabled={!ready}
-          loading={create.isPending}
+          loading={saving}
           aria-describedby={ready ? undefined : "class-needs"}
         >
           Continue

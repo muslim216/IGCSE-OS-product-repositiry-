@@ -16,6 +16,8 @@ let invites: { code: string }[];
 let hidden: string[];
 let failLessons: number;
 let failSyllabus: boolean;
+let failOnboarding: boolean;
+let homework: { id: number; title: string }[];
 
 const OFF = { key: "account_basics", kind: "defaulted", state: "set_by_you" };
 
@@ -43,6 +45,7 @@ function stub() {
       if (method !== "GET") calls.push({ method, path, body });
       const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status });
       if (path === "/auth/me") return json({ id: 1, email: "t@e.com", role: "tutor", name: "T" });
+      if (path === "/onboarding" && failOnboarding) return json({ detail: "Down" }, 500);
       if (path === "/onboarding")
         return json({
           complete: false,
@@ -88,7 +91,11 @@ function stub() {
       if (path === "/syllabus-uploads" && failSyllabus) return json({ detail: "Too big" }, 413);
       if (path === "/today") return json({ ...NOTHING_TODAY, class_count: groups.length });
       if (path === "/today/overview") return json({ detail: "Not needed here" }, 500);
-      if (path === "/assignments/upload") return json({ id: 9 }, 201);
+      if (path === "/assignments/upload") {
+        homework.push({ id: 9, title: String(body.title) });
+        return json({ id: 9 }, 201);
+      }
+      if (path === "/assignments/group/5") return json(homework);
       return json([]);
     }),
   );
@@ -131,6 +138,8 @@ beforeEach(() => {
   hidden = [];
   failLessons = 0;
   failSyllabus = false;
+  failOnboarding = false;
+  homework = [];
   stub();
 });
 afterEach(() => {
@@ -397,4 +406,53 @@ test("a syllabus that uploads says it still needs checking, and where", async ()
   await screen.findByRole("heading", { level: 1, name: "Add your students" });
   const note = screen.getByText(/Avora is reading your syllabus/);
   expect(note.querySelector("a")).toHaveAttribute("href", "/tutor/subject-setup");
+});
+
+test("a homework left uploading by going back can't be set twice, and is named once it is in", async () => {
+  groups = [{ id: 5, name: "Year 10" }];
+  invites = [{ code: "LIVE" }];
+  open("/tutor/start?class=5&step=2");
+  await screen.findByText(/\/join\/LIVE$/);
+  next();
+  await screen.findByRole("heading", { level: 1, name: "Set the first homework" });
+  let finish = () => {};
+  const original = globalThis.fetch as typeof fetch;
+  vi.stubGlobal("fetch", async (...args: Parameters<typeof fetch>) => {
+    if (String(args[0]).includes("/assignments/upload"))
+      await new Promise<void>((done) => (finish = done));
+    return original(...args);
+  });
+  const choose = () =>
+    fireEvent.change(document.querySelectorAll<HTMLInputElement>('input[type="file"]')[0], {
+      target: { files: [new File(["x"], "energetics_A.pdf")] },
+    });
+  choose();
+  fireEvent.click(screen.getByRole("button", { name: "Set homework" }));
+  await waitFor(() => expect(screen.getByRole("button", { name: "Back" })).toBeDisabled());
+  fireEvent.click(screen.getByRole("button", { name: "Browser back" }));
+  await screen.findByRole("heading", { level: 1, name: "Add your students" });
+  next();
+  await screen.findByRole("heading", { level: 1, name: "Set the first homework" });
+  choose();
+  fireEvent.submit(document.querySelector("form")!);
+  expect(screen.getByRole("button", { name: "Skip for now" })).toBeDisabled();
+  finish();
+  expect(await screen.findByText(/Already set for this class: energetics A/)).toBeInTheDocument();
+  expect(made("/assignments/upload")).toHaveLength(1);
+  fireEvent.click(screen.getByRole("button", { name: "Carry on" }));
+  expect(await screen.findByText(/The first homework is set/)).toBeInTheDocument();
+});
+
+test("when Today can't check again, a tutor is not sent back to make the class twice", async () => {
+  open();
+  await fillClass();
+  // From here the server can't say, so "no class yet" is all Today still holds.
+  failOnboarding = true;
+  next();
+  await screen.findByRole("heading", { level: 1, name: "Add your students" });
+  next();
+  fireEvent.click(await screen.findByRole("button", { name: "Skip for now" }));
+  fireEvent.click(await screen.findByRole("link", { name: "Go to Today" }));
+  expect(await screen.findByRole("button", { name: "Schedule a lesson" })).toBeInTheDocument();
+  expect(screen.queryByLabelText("Class name")).not.toBeInTheDocument();
 });

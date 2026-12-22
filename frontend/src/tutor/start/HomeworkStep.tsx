@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useIsMutating, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { GroupDetail } from "../../api/groups";
-import { uploadAssignment } from "../../api/homework";
+import { listGroupAssignments, uploadAssignment } from "../../api/homework";
 import { Button, Field, FileInput, Input } from "../../components/controls";
 import { PageHeader } from "../../components/page";
 import { friendlyError } from "../../lib/errors";
@@ -25,7 +25,8 @@ export default function HomeworkStep({
 }: Readonly<{
   group: GroupDetail;
   onBack: () => void;
-  onSkip: () => void;
+  /** On to the last page, and whether the class already has homework. */
+  onSkip: (alreadySet: boolean) => void;
   onSet: (homework: SetHomework) => void;
 }>) {
   const queryClient = useQueryClient();
@@ -55,13 +56,22 @@ export default function HomeworkStep({
         void queryClient.invalidateQueries({ queryKey: [key] });
     },
   });
+  // Counts a save begun here before the tutor went back a step, which this copy
+  // of the form knows nothing about: sending again would set it twice.
+  const saving = useIsMutating({ mutationKey: START_MUTATION }) > 0;
+  // The server's answer to "did I set it already?", for a tutor who comes back.
+  const already = useQuery({
+    queryKey: ["assignments", group.id],
+    queryFn: () => listGroupAssignments(group.id),
+  }).data?.map((a) => a.title);
+  const alreadySet = !saving && (already?.length ?? 0) > 0;
   const ready = paper !== null && title.trim() !== "";
 
   function onSubmit(e: FormEvent) {
     e.preventDefault();
     // Given here and not to the hook, so a tutor who has gone to another page
     // while it uploaded is not pulled back to this one.
-    if (ready && !set.isPending) set.mutate(undefined, { onSuccess: onSet });
+    if (ready && !saving) set.mutate(undefined, { onSuccess: onSet });
   }
 
   return (
@@ -70,6 +80,11 @@ export default function HomeworkStep({
         title="Set the first homework"
         description="Upload your questions and mark scheme. Students hand in photos of their work, Avora marks them, and you check every mark before anyone sees it."
       />
+      {alreadySet && (
+        <p className="rounded-lg bg-surface-muted px-4 py-3 text-sm text-ink-700">
+          Already set for this class: {already!.join(", ")}. Anything you add here is another one.
+        </p>
+      )}
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Questions">
           <FileInput
@@ -117,24 +132,24 @@ export default function HomeworkStep({
           type="button"
           variant="ghost"
           className="mr-auto"
-          disabled={set.isPending}
-          onClick={onSkip}
+          disabled={saving}
+          onClick={() => onSkip(alreadySet)}
         >
-          Skip for now
+          {alreadySet ? "Carry on" : "Skip for now"}
         </Button>
         {!ready && (
           <p id="homework-needs" className="text-sm text-ink-500">
             Needs the questions and a title.
           </p>
         )}
-        <Button type="button" variant="secondary" disabled={set.isPending} onClick={onBack}>
+        <Button type="button" variant="secondary" disabled={saving} onClick={onBack}>
           Back
         </Button>
         <Button
           type="submit"
           size="lg"
           disabled={!ready}
-          loading={set.isPending}
+          loading={saving}
           aria-describedby={ready ? undefined : "homework-needs"}
         >
           Set homework
