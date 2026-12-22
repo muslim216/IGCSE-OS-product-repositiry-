@@ -110,8 +110,13 @@ export default function PlanTab() {
       {/* The tab's two actions sit at the right of the class header, as on the
           board; where there is no header (the tab on its own) they stay here. */}
       {headerActions ? createPortal(actions, headerActions) : actions}
-      {/* Mounted for good, so a change to its text is announced. */}
-      <p role="status" aria-live="polite" className="text-sm text-ok-700 empty:hidden">
+      {/* The live region stays mounted (and in the accessibility tree) so a
+          change to its text is announced; it takes no space while empty. */}
+      <p
+        role="status"
+        aria-live="polite"
+        className={recordedNote ? "text-sm text-ok-700" : "sr-only"}
+      >
         {recordedNote}
       </p>
       {recording && (

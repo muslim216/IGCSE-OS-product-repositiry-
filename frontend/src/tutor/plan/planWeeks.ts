@@ -1,5 +1,5 @@
 import type { PlanBreak, PlanSlot } from "../../api/teachingPlan";
-import { formatCalendarDate, shortDay, shortDayYear, weekdayOf } from "../../lib/dates";
+import { formatCalendarDate, shortDayYear, weekdayOf } from "../../lib/dates";
 import { assignmentStatus } from "../../lib/assignmentStatus";
 import { dayKeyIn } from "../../lib/timezones";
 
@@ -78,13 +78,31 @@ export const isTaught = (slot: PlanSlot) =>
 export interface OutlineChapter {
   id: number;
   name: string;
-  state: "taught" | "now" | "next";
+  /** taught: every lesson recorded. now: the chapter of the latest lesson,
+   *  not all recorded, while lessons are still to come. behind: lessons have
+   *  passed unrecorded but the class has moved on. next: not reached yet. */
+  state: "taught" | "now" | "behind" | "next";
   when: string;
 }
 
+const inOrder = (a: PlanSlot, b: PlanSlot) =>
+  a.scheduled_date.localeCompare(b.scheduled_date) || a.sequence - b.sequence;
+
+/** The chapter being taught: that of the latest lesson on or before today,
+ *  unless all its lessons are recorded, and only while the plan has lessons to
+ *  come. The one rule the year outline and the status line both use. */
+export function currentChapter(slots: readonly PlanSlot[], today: string): number | null {
+  const live = slots.filter((s) => !s.cancelled).sort(inOrder);
+  if (!live.some((s) => s.scheduled_date >= today)) return null;
+  const latest = live.filter((s) => s.scheduled_date <= today).at(-1);
+  if (!latest) return null;
+  const own = live.filter((s) => s.chapter_id === latest.chapter_id);
+  return own.every(isTaught) ? null : latest.chapter_id;
+}
+
 /** The year in chapters. "Taught" is read from the lessons recorded, never from
- *  the date alone: a chapter whose lessons have passed unrecorded is still the
- *  one being taught. */
+ *  the date alone: a chapter whose lessons have passed unrecorded is never
+ *  called taught. */
 export function outline(weeks: readonly PlanWeek[], today: string): OutlineChapter[] {
   const chapters = new Map<number, { name: string; rows: [PlanWeek, PlanSlot][] }>();
   for (const week of weeks)
@@ -97,14 +115,19 @@ export function outline(weeks: readonly PlanWeek[], today: string): OutlineChapt
       entry.rows.push([week, slot]);
       chapters.set(slot.chapter_id, entry);
     }
+  const now = currentChapter(
+    weeks.flatMap((w) => w.slots),
+    today,
+  );
   return [...chapters.entries()].map(([id, { name, rows }]) => {
     const from = rows[0][0].number;
     const to = rows.at(-1)![0].number;
     const span = from === to ? `Week ${from}` : `Weeks ${from} to ${to}`;
     if (rows.every(([, slot]) => isTaught(slot)))
       return { id, name, state: "taught" as const, when: `${span} · taught` };
-    if (rows.some(([, slot]) => isTaught(slot) || slot.scheduled_date <= today))
-      return { id, name, state: "now" as const, when: `${span} · teaching now` };
+    if (id === now) return { id, name, state: "now" as const, when: `${span} · teaching now` };
+    if (rows.some(([, slot]) => !isTaught(slot) && slot.scheduled_date <= today))
+      return { id, name, state: "behind" as const, when: `${span} · not all recorded` };
     const lessons = `${rows.length} ${rows.length === 1 ? "lesson" : "lessons"}`;
     return { id, name, state: "next" as const, when: `From week ${from} · ${lessons}` };
   });
@@ -155,16 +178,6 @@ export function weekChapters(week: PlanWeek): string {
   return names.join(" → ");
 }
 
-const byDate = (a: PlanSlot, b: PlanSlot) =>
-  a.scheduled_date.localeCompare(b.scheduled_date) || a.sequence - b.sequence;
-
-/** The chapter being taught: the one of the next lesson, today's included.
- *  Null once the plan's lessons are all behind it. */
-export function currentChapter(slots: readonly PlanSlot[], today: string): number | null {
-  const next = slots.filter((s) => !s.cancelled && s.scheduled_date >= today).sort(byDate)[0];
-  return next ? next.chapter_id : null;
-}
-
 /** The plan in one or two plain sentences: on plan or not, the chapter being
  *  taught and until when, and the time left between the last planned lesson and
  *  the exam. Only what the plan knows: a part it cannot work out is left out,
@@ -182,7 +195,7 @@ export function planStatus({
   today: string;
   onPlan: boolean;
 }): string {
-  const live = slots.filter((s) => !s.cancelled).sort(byDate);
+  const live = slots.filter((s) => !s.cancelled).sort(inOrder);
   const exam = shortDayYear(examDate);
   if (live.length === 0) return `Exam on ${exam}.`;
   const end = live.at(-1)!.scheduled_date;
@@ -192,15 +205,18 @@ export function planStatus({
   }
   const parts: string[] = [];
   if (onPlan) parts.push("On plan.");
-  const chapterId = currentChapter(live, today);
-  const own = live.filter((s) => s.chapter_id === chapterId);
-  if (own.length > 0) {
-    const name = `${own[0].chapter_code} ${own[0].chapter_title}`;
-    parts.push(
-      own[0].scheduled_date > today
-        ? `${name} starts on ${shortDayYear(own[0].scheduled_date)}.`
-        : `${name} runs until ${shortDayYear(own.at(-1)!.scheduled_date)}.`,
-    );
+  // About what comes next, never a date already past: the next lesson's
+  // chapter, and until when it runs from there.
+  const nextAt = live.findIndex((s) => s.scheduled_date >= today);
+  const next = live[nextAt];
+  const name = `${next.chapter_code} ${next.chapter_title}`;
+  if (next.chapter_id === currentChapter(live, today)) {
+    let end = nextAt;
+    while (live[end + 1]?.chapter_id === next.chapter_id) end += 1;
+    parts.push(`${name} runs until ${shortDayYear(live[end].scheduled_date)}.`);
+  } else {
+    const before = live.slice(0, nextAt).some((s) => s.chapter_id === next.chapter_id);
+    parts.push(`${name} ${before ? "returns" : "starts"} on ${shortDayYear(next.scheduled_date)}.`);
   }
   const gap = daysBetween(end, examDate);
   const last = `The last planned lesson is on ${shortDayYear(end)}`;
@@ -220,15 +236,16 @@ export function planStatus({
 }
 
 /** A homework's line under its lesson: "Due Mon 23 Nov · 5 of 6 handed in", or
- *  where it stands when students cannot see it yet. "Of 6" only when it is true:
- *  a student who left can make the count higher than the class. */
+ *  where it stands when students cannot see it yet. The count includes anyone
+ *  who handed in, a student who has since left too, so "of 6" is dropped when
+ *  the count is above the class rather than show "7 of 6". */
 export function homeworkLine(
   a: { status: string; due_at?: string | null; submission_count: number },
   { timeZone, memberCount }: { timeZone: string | null | undefined; memberCount?: number },
 ): string {
   if (a.status !== "published" && a.status !== "closed")
     return `${assignmentStatus(a.status).label} · not set yet`;
-  const due = a.due_at ? `Due ${shortDay(dayKeyIn(new Date(a.due_at), timeZone))} · ` : "";
+  const due = a.due_at ? `Due ${shortDayYear(dayKeyIn(new Date(a.due_at), timeZone))} · ` : "";
   const of =
     memberCount !== undefined && a.submission_count <= memberCount ? ` of ${memberCount}` : "";
   return `${due}${a.submission_count}${of} handed in`;

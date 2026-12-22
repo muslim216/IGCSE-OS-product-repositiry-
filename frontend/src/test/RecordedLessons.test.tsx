@@ -70,9 +70,11 @@ test("a link to an older lesson opens the full list and brings that lesson into 
     }),
   );
   const scrolled: string[] = [];
+  const original = Element.prototype.scrollIntoView;
   Element.prototype.scrollIntoView = function (this: Element) {
     scrolled.push(this.id);
   };
+
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
@@ -84,4 +86,5 @@ test("a link to an older lesson opens the full list and brings that lesson into 
   await waitFor(() => expect(document.getElementById("lesson-1")).not.toBeNull());
   await waitFor(() => expect(scrolled).toContain("lesson-1"));
   expect(document.getElementById("lesson-1")).toHaveFocus();
+  Element.prototype.scrollIntoView = original;
 });

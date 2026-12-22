@@ -54,6 +54,10 @@ import {
 
 const POLL_MS = 3000;
 
+/** A plan adopted mid-year has every earlier homework before its first lesson;
+ *  a few are named here and the rest are on the Homework tab. */
+const UNPLACED_SHOWN = 5;
+
 /** "17:00:00" -> "17:00". null stays null: an unknown time is not midnight. */
 function hhmm(time: string | null | undefined): string | null {
   return time ? time.slice(0, 5) : null;
@@ -164,7 +168,7 @@ function ReflowNote({ reflow }: { reflow: ReflowOutcome | null | undefined }) {
   }
   if (reflow.status === "skipped") {
     return (
-      <p className="mt-2 text-xs text-ink-500">
+      <p className="mt-2 text-[13px] text-ink-500">
         Your syllabus changed on {when}; the plan was left as it was
         {reflow.reason ? ` (${reflow.reason})` : ""}.
       </p>
@@ -172,7 +176,7 @@ function ReflowNote({ reflow }: { reflow: ReflowOutcome | null | undefined }) {
   }
   if (reflow.status === "reflowed") {
     return (
-      <p className="mt-2 text-xs text-ink-500">Updated for your syllabus changes on {when}.</p>
+      <p className="mt-2 text-[13px] text-ink-500">Updated for your syllabus changes on {when}.</p>
     );
   }
   // An unknown status is not guessed at: say nothing rather than something false.
@@ -269,7 +273,7 @@ function SlotRow({
     return (
       <li className="flex flex-wrap items-end gap-3 border-b border-line px-4 py-3 lg:col-span-full">
         <label ref={dateLabelRef} className="text-sm text-ink-700">
-          <span className="block text-xs text-ink-500">Date</span>
+          <span className="block text-[13px] text-ink-500">Date</span>
           <Input
             type="date"
             aria-label="Lesson date"
@@ -278,7 +282,7 @@ function SlotRow({
           />
         </label>
         <label className="text-sm text-ink-700">
-          <span className="block text-xs text-ink-500">Starts at</span>
+          <span className="block text-[13px] text-ink-500">Starts at</span>
           <Input
             type="time"
             aria-label="Lesson start time"
@@ -287,7 +291,7 @@ function SlotRow({
           />
         </label>
         <label className="min-w-40 text-sm text-ink-700">
-          <span className="block text-xs text-ink-500">Chapter</span>
+          <span className="block text-[13px] text-ink-500">Chapter</span>
           <Select
             aria-label="Lesson chapter"
             disabled={!chaptersReady}
@@ -301,7 +305,7 @@ function SlotRow({
             ))}
           </Select>
           {chaptersError && (
-            <span role="alert" className="mt-1 block text-xs text-risk-600">
+            <span role="alert" className="mt-1 block text-[13px] text-risk-600">
               The chapter list didn&apos;t load.{" "}
               <button type="button" className="underline" onClick={onRetryChapters}>
                 Retry
@@ -370,12 +374,12 @@ function SlotRow({
         <span className={`text-[15px] font-semibold ${quiet ? "text-ink-500" : "text-ink-900"}`}>
           {dayName(slot.scheduled_date)}
         </span>
-        <span className="text-[12.5px] tabular-nums text-ink-500">
+        <span className="text-[13px] tabular-nums text-ink-500">
           {shortDay(slot.scheduled_date).split(" ").slice(1).join(" ")}
         </span>
         {times && (
           <span
-            className={`inline-flex h-6 items-center gap-1.5 rounded-full px-2.5 text-[12.5px] font-semibold tabular-nums ${
+            className={`inline-flex h-6 items-center gap-1.5 rounded-full px-2.5 text-[13px] font-semibold tabular-nums ${
               quiet ? "bg-surface-muted text-ink-500" : "bg-brand-100 text-brand-700"
             }`}
           >
@@ -385,7 +389,7 @@ function SlotRow({
         )}
       </p>
       {chapterStarts && (
-        <span className="mb-0.5 text-[11.5px] font-semibold text-remark-600">
+        <span className="mb-0.5 text-[13px] font-semibold text-remark-600">
           Chapter {slot.chapter_code} starts
         </span>
       )}
@@ -406,16 +410,16 @@ function SlotRow({
             <span className="sr-only"> taught</span>
           </span>
         )}
-        {slot.cancelled && <span className="ml-2 text-xs text-ink-500">cancelled</span>}
+        {slot.cancelled && <span className="ml-2 text-[13px] text-ink-500">cancelled</span>}
         {slot.lesson_origin === "plan" && <span className="sr-only"> Recorded from the plan</span>}
         {slot.provenance === "manually_modified" && (
-          <span className="ml-2 text-xs text-ink-500">hand-edited</span>
+          <span className="ml-2 text-[13px] text-ink-500">hand-edited</span>
         )}
       </span>
       {overviewLink && (
         <Link
           to={overviewLink}
-          className="mt-2 inline-flex h-7 items-center rounded-md border border-line-strong bg-surface px-2.5 text-xs font-medium text-ink-900 hover:bg-surface-muted"
+          className="mt-2 inline-flex h-7 items-center rounded-md border border-line-strong bg-surface px-2.5 text-[13px] font-medium text-ink-900 hover:bg-surface-muted"
         >
           Lesson overview<span className="sr-only">, {which}</span>
         </Link>
@@ -519,7 +523,7 @@ function Fold({
     <details open={open} className="mt-3">
       <summary
         ref={summaryRef}
-        className="cursor-pointer text-xs font-medium uppercase tracking-wide text-ink-500"
+        className="cursor-pointer text-[13px] font-medium text-ink-500"
         onClick={(e) => {
           e.preventDefault();
           setOpen((o) => !o);
@@ -536,7 +540,8 @@ const weeksLabel = (n: number) => `${n} ${n === 1 ? "week" : "weeks"}`;
 
 type PlanExtras = {
   groupId: number;
-  homework: Assignment[];
+  /** Undefined while loading or after a failed load: only the homework row goes. */
+  homework?: Assignment[];
   timeZone: string | null;
   /** Students in the class, for "5 of 6 handed in"; unknown leaves it out. */
   memberCount?: number;
@@ -544,7 +549,7 @@ type PlanExtras = {
 
 function RowLabel({ children }: Readonly<{ children: ReactNode }>) {
   return (
-    <div className="border-b border-line bg-surface-muted/60 px-4 pt-3.5 pb-2 text-[11px] font-semibold uppercase tracking-[0.06em] text-ink-500 sm:px-[18px]">
+    <div className="border-b border-line bg-surface-muted/60 px-4 pt-3.5 pb-2 text-[13px] font-medium text-ink-500 sm:px-[18px]">
       {children}
     </div>
   );
@@ -578,9 +583,11 @@ function HomeworkCell({
     <li className="min-w-0 border-b border-line px-3.5 py-3 lg:border-l">
       {/* Below lg the homework stacks under all the lessons, so it says which
           lesson it follows; a screen reader always hears it. */}
-      <span className="mb-1 block text-[11.5px] font-medium text-ink-500 lg:sr-only">
-        After {lesson}
-      </span>
+      {!slot.cancelled && (
+        <span className="mb-1 block text-[13px] font-medium text-ink-500 lg:sr-only">
+          After {lesson}
+        </span>
+      )}
       {items.map((a) => (
         <Link
           key={a.id}
@@ -588,7 +595,7 @@ function HomeworkCell({
           className="-mx-1.5 block rounded-[5px] px-1.5 py-0.5 text-[13.5px] leading-snug text-ink-900 hover:bg-brand-50"
         >
           {a.title}
-          <span className="block text-xs text-ink-500">
+          <span className="block text-[13px] text-ink-500">
             {homeworkLine(a, { timeZone: extras.timeZone, memberCount: extras.memberCount })}
           </span>
         </Link>
@@ -596,13 +603,13 @@ function HomeworkCell({
       {items.length === 0 && canAdd && (
         <Link
           to={`/tutor/groups/${extras.groupId}/new-homework`}
-          className="-ml-1.5 rounded-[5px] px-1.5 py-0.5 text-[12.5px] text-ink-500 hover:bg-surface-muted hover:text-ink-900"
+          className="-ml-1.5 rounded-[5px] px-1.5 py-0.5 text-[13px] text-ink-500 hover:bg-surface-muted hover:text-ink-900"
         >
           + Add homework<span className="sr-only"> after {lesson}</span>
         </Link>
       )}
       {items.length === 0 && !canAdd && !slot.cancelled && (
-        <span className="text-[12.5px] text-ink-500">None</span>
+        <span className="text-[13px] text-ink-500">None</span>
       )}
     </li>
   );
@@ -637,17 +644,17 @@ function WeekCard({
       }`}
     >
       <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1 border-b border-line px-4 py-3 sm:px-[18px]">
-        <h5 id={headingId} className="text-[15px] font-semibold text-ink-900">
+        <h4 id={headingId} className="text-[15px] font-semibold text-ink-900">
           Week {week.number}
-        </h5>
+        </h4>
         <span className="text-[13px] text-ink-500">{weekRange(week.start)}</span>
         {current && (
-          <span className="self-center rounded-full bg-brand-100 px-2 py-0.5 text-xs font-medium text-brand-700">
+          <span className="self-center rounded-full bg-brand-100 px-2 py-0.5 text-[13px] font-medium text-brand-700">
             This week
           </span>
         )}
         {chapters && (
-          <span className="w-full text-[12.5px] text-ink-500 sm:ml-auto sm:w-auto">{chapters}</span>
+          <span className="w-full text-[13px] text-ink-500 sm:ml-auto sm:w-auto">{chapters}</span>
         )}
       </div>
       <div className="grid lg:grid-cols-[96px_minmax(0,1fr)]">
@@ -714,7 +721,7 @@ function SlotList({
   extras?: PlanExtras;
 }) {
   const weeks = planWeeks(slots);
-  const homeworkBy = extras && homeworkByLesson(slots, extras.homework, extras.timeZone);
+  const homeworkBy = extras?.homework && homeworkByLesson(slots, extras.homework, extras.timeZone);
   const { earlier, open, later } = splitWeeks(weeks, today);
   const firstOfChapter = new Map<number, number>();
   for (const slot of weeks.flatMap((w) => w.slots))
@@ -804,7 +811,7 @@ function SlotList({
         {breaksAfter(week.start, weeks[week.number]?.start, breaks).map((b) => (
           <p
             key={b.id}
-            className="rounded-lg border border-dashed border-line-strong bg-surface-muted/60 px-4 py-2.5 text-center text-[12.5px] text-ink-500"
+            className="rounded-lg border border-dashed border-line-strong bg-surface-muted/60 px-4 py-2.5 text-center text-[13px] text-ink-500"
           >
             {b.label} · {shortDay(b.start_date)}
             {b.end_date !== b.start_date && ` to ${shortDay(b.end_date)}`} · no lessons
@@ -853,7 +860,7 @@ function Reasons({ outcome }: { outcome: DraftOutcome }) {
             <span className="tabular-nums text-ink-500">weight {c.weight}</span>
             {c.reason ? ` — ${c.reason}` : ""}
             {!c.reason && outcome.weight_source === "ai" && outcome.defaulted_chapters > 0 && (
-              <span className="ml-2 rounded-full bg-warn-100 px-2 py-0.5 text-xs text-warn-700">
+              <span className="ml-2 rounded-full bg-warn-100 px-2 py-0.5 text-[13px] text-warn-700">
                 default share
               </span>
             )}
@@ -1067,8 +1074,8 @@ export default function TeachingPlanView({
     const unplaced = (homework ?? []).filter((a) => !placed.has(a.id));
     return (
       <div className="xl:grid xl:grid-cols-[210px_minmax(0,1fr)]">
-        <h3 className="sr-only xl:col-span-full">Lesson plan</h3>
-        <h4 className="sr-only xl:col-span-full">Live plan</h4>
+        <h2 className="sr-only xl:col-span-full">Lesson plan</h2>
+        <h3 className="sr-only xl:col-span-full">Live plan</h3>
         <YearOutline
           weeks={weeks}
           plan={live}
@@ -1104,7 +1111,7 @@ export default function TeachingPlanView({
               version={queryClient.getQueryState(["plan", groupId])?.dataUpdateCount ?? 0}
               lessonMinutes={live.lesson_minutes}
               breaks={live.breaks}
-              extras={homework && { groupId, homework, timeZone, memberCount }}
+              extras={{ groupId, homework, timeZone, memberCount }}
             />
           )}
           {unplaced.length > 0 && (
@@ -1112,21 +1119,21 @@ export default function TeachingPlanView({
               aria-labelledby={`unplaced-${groupId}`}
               className="mt-4 rounded-lg border border-line bg-surface px-4 py-3"
             >
-              <h5 id={`unplaced-${groupId}`} className="text-[13px] font-semibold text-ink-900">
+              <h4 id={`unplaced-${groupId}`} className="text-[13px] font-semibold text-ink-900">
                 Homework not under a lesson
-              </h5>
-              <p className="text-xs text-ink-500">
-                No due date, or due before the plan&apos;s first lesson.
+              </h4>
+              <p className="text-[13px] text-ink-500">
+                No due date, or due on or before the plan&apos;s first lesson.
               </p>
               <ul className="mt-2 space-y-1">
-                {unplaced.map((a) => (
+                {unplaced.slice(0, UNPLACED_SHOWN).map((a) => (
                   <li key={a.id}>
                     <Link
                       to={`/tutor/assignments/${a.id}`}
                       className="text-[13.5px] text-ink-900 hover:text-brand-600"
                     >
                       {a.title}
-                      <span className="text-xs text-ink-500">
+                      <span className="text-[13px] text-ink-500">
                         {" "}
                         · {homeworkLine(a, { timeZone, memberCount })}
                       </span>
@@ -1134,6 +1141,14 @@ export default function TeachingPlanView({
                   </li>
                 ))}
               </ul>
+              {unplaced.length > UNPLACED_SHOWN && (
+                <Link
+                  to={`/tutor/groups/${groupId}/homework`}
+                  className="mt-1 inline-block text-[13px] text-brand-600 hover:text-brand-700"
+                >
+                  And {unplaced.length - UNPLACED_SHOWN} more on the Homework tab
+                </Link>
+              )}
             </section>
           )}
         </div>
@@ -1144,9 +1159,9 @@ export default function TeachingPlanView({
   const proposedSection = proposed &&
     (proposedSlots.length > 0 || proposed.outcome || proposed.draft_job_failed) && (
       <div className={accepted ? "" : "mt-6 border-t border-line pt-4"}>
-        <h4 className="text-sm font-medium text-ink-900">
+        <h3 className="text-sm font-medium text-ink-900">
           {accepted ? "Proposed changes" : "Draft plan"}
-        </h4>
+        </h3>
         {outcomeList.length > 0 && <OutcomeBanner notes={outcomeList} />}
         <ReflowNote reflow={proposed.outcome?.reflow} />
         {proposed.outcome && <Reasons outcome={proposed.outcome} />}
@@ -1217,7 +1232,7 @@ export default function TeachingPlanView({
     <SectionCard>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h3 className="font-medium text-ink-900">Lesson plan</h3>
+          <h2 className="font-medium text-ink-900">Lesson plan</h2>
           <p className="mt-1 text-sm text-ink-500">
             Chapters laid across the calendar up to the exam. Nothing counts until you accept it.
           </p>

@@ -3,7 +3,7 @@ import { shortDayYear } from "../../lib/dates";
 import { Check } from "lucide-react";
 import { currentChapter, outline, weekStart, type PlanWeek } from "./planWeeks";
 
-const heading = "mb-2 ml-2 text-[11px] font-semibold uppercase tracking-[0.06em] text-ink-500";
+const heading = "mb-2 ml-2 text-[13px] font-medium text-ink-500";
 
 /** The year down the side of the plan: which chapters are taught, which one is
  *  being taught with its weeks, and when the exam is. Wide screens only, since
@@ -37,7 +37,7 @@ export default function YearOutline({
       aria-label="The year"
       className="sticky top-0 hidden self-start py-6 pr-2.5 pl-[18px] text-[13px] xl:block"
     >
-      <h4 className={heading}>The year</h4>
+      <p className={heading}>The year</p>
       <ol>
         {outline(weeks, today).map((c) => (
           <li key={c.id}>
@@ -56,7 +56,7 @@ export default function YearOutline({
               </span>
               <span className={c.state === "taught" ? "text-ink-500" : "text-ink-900"}>
                 {c.name}
-                <span className="mt-px block text-xs text-ink-500">{c.when}</span>
+                <span className="mt-px block text-[13px] text-ink-500">{c.when}</span>
               </span>
             </div>
             {c.id === current && (
@@ -64,7 +64,7 @@ export default function YearOutline({
                 {weeksOf(c.id).map((n) => {
                   const now = n === thisWeek;
                   const text = `Week ${n}${now ? " · this week" : ""}`;
-                  const cls = `block py-[3px] pr-2 pl-[30px] text-[12.5px] ${
+                  const cls = `block py-[3px] pr-2 pl-[30px] text-[13px] ${
                     now ? "font-semibold text-brand-600" : "text-ink-700"
                   }`;
                   return (
@@ -84,12 +84,14 @@ export default function YearOutline({
           </li>
         ))}
       </ol>
-      <h4 className={`${heading} mt-5`}>Exams</h4>
+      <p className={`${heading} mt-5`}>Exams</p>
       <div className="flex gap-2 px-2 py-[7px] leading-snug text-ink-900">
         <span className="w-3.5 shrink-0" />
         <span>
           Exam
-          <span className="mt-px block text-xs text-ink-500">{shortDayYear(plan.exam_date)}</span>
+          <span className="mt-px block text-[13px] text-ink-500">
+            {shortDayYear(plan.exam_date)}
+          </span>
         </span>
       </div>
     </aside>

@@ -218,8 +218,30 @@ describe("T-098 plan board helpers", () => {
     );
   });
 
-  test("currentChapter is the next lesson's, and none once the plan is past", () => {
-    expect(currentChapter(FOUR, "2027-01-12")).toBe(2);
+  test("currentChapter is the latest lesson's while not all recorded, and none once the plan is past", () => {
+    expect(currentChapter(FOUR, "2027-01-12")).toBe(1);
+    expect(currentChapter(FOUR, "2027-02-10")).toBe(2);
     expect(currentChapter(FOUR, "2027-03-02")).toBeNull();
+    // Before the first lesson nothing is being taught yet.
+    expect(currentChapter(FOUR, "2027-01-01")).toBeNull();
+  });
+
+  test("a chapter met again later 'returns', and a chapter left behind is 'not all recorded'", () => {
+    const slots = [
+      slot(1, "2027-01-04", 1, { provenance: "confirmed" }),
+      slot(2, "2027-01-18", 2),
+      slot(3, "2027-03-01", 2),
+      slot(4, "2027-04-05", 1),
+    ];
+    expect(st(slots, "2027-05-03", "2027-03-10")).toMatch(/^1 Chapter 1 returns on Mon 5 Apr\./);
+    expect(outline(planWeeks(slots), "2027-03-10").map((c) => [c.name, c.state])).toEqual([
+      ["1 Chapter 1", "next"],
+      ["2 Chapter 2", "now"],
+    ]);
+    const behind = [slot(1, "2027-01-04", 1), slot(2, "2027-01-18", 2), slot(3, "2027-02-01", 2)];
+    expect(outline(planWeeks(behind), "2027-01-20").map((c) => c.when)).toEqual([
+      "Week 1 · not all recorded",
+      "Weeks 2 to 3 · teaching now",
+    ]);
   });
 });
