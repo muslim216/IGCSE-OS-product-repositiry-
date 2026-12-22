@@ -2,6 +2,7 @@ import { useId, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import type { AssignmentAttention } from "../../api/homework";
 import type { BehindClass, ChapterPrompt, RemarkItem } from "../../api/today";
+import { buttonClasses } from "../../components/controls";
 import NotNow from "../../components/NotNow";
 import { attentionHref } from "../../lib/attention";
 import { useReportHidden, type Dismissals } from "../../lib/dismissals";
@@ -76,10 +77,7 @@ function Row({
         {when}
       </span>
       <span className="col-start-2 flex items-center gap-2 sm:col-start-auto">
-        <span
-          aria-hidden
-          className="rounded-md border border-ink-900 bg-surface px-3 py-1 text-[13px] font-medium text-ink-900"
-        >
+        <span aria-hidden className={buttonClasses("secondary", "sm")}>
           {verb}
         </span>
         {aside && <span className="relative z-10">{aside}</span>}
