@@ -162,3 +162,38 @@ test("a plan that fails to load still lets the homework show, without chapters",
   expect(await screen.findByRole("link", { name: "Lesson 9 homework" })).toBeInTheDocument();
   expect(screen.queryByRole("heading", { name: /Physical chemistry/ })).not.toBeInTheDocument();
 });
+
+test("homework goes by its due day in the tutor's zone, and a due day on a lesson is the lesson before", async () => {
+  const ok = vi.mocked(fetch).getMockImplementation()!;
+  const due = (id: number, title: string, at: string) => ({
+    ...HOMEWORK[0],
+    id,
+    title,
+    due_at: at,
+  });
+  vi.mocked(fetch).mockImplementation(async (input, init) => {
+    const path = new URL(String(input), "http://localhost").pathname;
+    const json = (b: unknown) => new Response(JSON.stringify(b), { status: 200 });
+    if (path.endsWith("/me/organization"))
+      return json({ id: 1, name: "Org", timezone: "Asia/Dubai" });
+    if (path.startsWith("/api/v1/assignments/group/"))
+      return json([
+        // 11 Jan in Dubai, the day chapter 3 starts: set at the lesson before.
+        due(1, "Due on the first chapter 3 lesson", "2027-01-11T05:00:00Z"),
+        // 11 Jan in UTC but already 12 Jan in Dubai.
+        due(2, "Due late on the 11th", "2027-01-11T22:00:00Z"),
+      ]);
+    return ok(input, init);
+  });
+  renderTab();
+  const done = await screen.findByRole("heading", { name: /2 Inorganic chemistry/ });
+  expect(
+    within(done.closest("section")!).getByRole("link", {
+      name: "Due on the first chapter 3 lesson",
+    }),
+  ).toBeInTheDocument();
+  const now = screen.getByRole("heading", { name: /3 Physical chemistry/ });
+  expect(
+    within(now.closest("section")!).getByRole("link", { name: "Due late on the 11th" }),
+  ).toBeInTheDocument();
+});

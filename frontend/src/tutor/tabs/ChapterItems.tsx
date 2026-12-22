@@ -27,9 +27,8 @@ export interface ChapterItem {
   title: string;
   meta: string;
   stats?: ItemStat[];
-  /** Where the row goes: a page in the app, or a file or recording elsewhere. */
+  /** The page in the app the row opens; a row without one is not a link. */
   to?: string;
-  href?: string;
   /** One quiet action at the row's end, such as Remove. */
   action?: ReactNode;
 }
@@ -40,7 +39,9 @@ function Row({ item }: Readonly<{ item: ChapterItem }>) {
   const stretched =
     "font-medium text-ink-900 after:absolute after:inset-0 after:content-[''] focus-visible:outline-none";
   return (
-    <li className="relative grid grid-cols-[40px_minmax(0,1fr)_auto] items-center gap-3.5 border-b border-line px-2 py-3 focus-within:bg-brand-50 hover:bg-brand-50 sm:gap-4">
+    <li
+      className={`relative grid grid-cols-[40px_minmax(0,1fr)_auto] items-center gap-3.5 border-b border-line px-2 py-3 sm:gap-4 ${item.to ? "focus-within:bg-brand-50 hover:bg-brand-50" : ""}`}
+    >
       <span
         aria-hidden
         className={`inline-flex h-[38px] w-[38px] items-center justify-center rounded-full ${MARK[item.kind]}`}
@@ -52,10 +53,6 @@ function Row({ item }: Readonly<{ item: ChapterItem }>) {
           <Link to={item.to} className={stretched}>
             {item.title}
           </Link>
-        ) : item.href ? (
-          <a href={item.href} target="_blank" rel="noreferrer" className={stretched}>
-            {item.title}
-          </a>
         ) : (
           <span className="font-medium text-ink-900">{item.title}</span>
         )}
@@ -97,7 +94,10 @@ export function ChapterItems<T>({
   const [chapter, setChapter] = useState("all");
   const filterId = useId();
   const named = groups.filter((g) => g.name !== null);
-  const shown = chapter === "all" ? groups : groups.filter((g) => g.key === chapter);
+  // A chosen chapter can disappear (its last item removed, or a refetch), so
+  // fall back to all of them rather than showing an empty list.
+  const active = named.some((g) => g.key === chapter) ? chapter : "all";
+  const shown = active === "all" ? groups : groups.filter((g) => g.key === active);
   return (
     <div className="mx-auto flex w-full max-w-[960px] flex-col gap-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -109,7 +109,7 @@ export function ChapterItems<T>({
             </label>
             <select
               id={filterId}
-              value={chapter}
+              value={active}
               onChange={(e) => setChapter(e.target.value)}
               className="h-9 w-56 rounded-md border border-line-strong bg-surface px-2.5 text-sm text-ink-900"
             >

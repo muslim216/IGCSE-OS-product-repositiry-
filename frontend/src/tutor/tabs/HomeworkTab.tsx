@@ -7,7 +7,7 @@ import { EmptyState, SectionCard } from "../../components/ui";
 import { buttonClasses } from "../../components/controls";
 import { ErrorState, SectionSkeleton } from "../../components/page";
 import { assignmentStatus } from "../../lib/assignmentStatus";
-import { shortDay } from "../../lib/dates";
+import { shortDayYear } from "../../lib/dates";
 import { dayKeyIn } from "../../lib/timezones";
 import { groupByChapter } from "../plan/byChapter";
 import { ChapterItems, type ChapterItem } from "./ChapterItems";
@@ -72,7 +72,10 @@ export default function HomeworkTab() {
       title: a.title,
       to: `/tutor/assignments/${a.id}`,
       meta: out
-        ? [due ? `Due ${shortDay(due)}` : "No due date", a.status === "closed" ? "closed" : null]
+        ? [
+            due ? `Due ${shortDayYear(due)}` : "No due date",
+            a.status === "closed" ? "closed" : null,
+          ]
             .filter(Boolean)
             .join(" · ")
         : `${assignmentStatus(a.status).label} · not set yet`,

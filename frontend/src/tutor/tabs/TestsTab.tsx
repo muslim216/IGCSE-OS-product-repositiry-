@@ -6,7 +6,7 @@ import { listAssessments } from "../../api/readiness";
 import { buttonClasses } from "../../components/controls";
 import { ErrorState, SectionSkeleton } from "../../components/page";
 import { EmptyState, SectionCard } from "../../components/ui";
-import { formatCalendarDate, shortDay } from "../../lib/dates";
+import { formatCalendarDate, shortDayYear } from "../../lib/dates";
 import { groupByChapter } from "../plan/byChapter";
 import { ChapterItems, type ChapterItem } from "./ChapterItems";
 import { usePlanDays } from "./usePlanDays";
@@ -21,7 +21,7 @@ export default function TestsTab() {
   const mocks = useQuery({ queryKey: ["mocks"], queryFn: listMocks });
   const entered = useQuery({ queryKey: ["assessments"], queryFn: () => listAssessments() });
 
-  const { slots, today } = usePlanDays(groupId);
+  const { slots, today, loading } = usePlanDays(groupId);
   const actions = (
     <div className="flex flex-wrap gap-2">
       <Link to={`/tutor/groups/${groupId}/mock`} className={buttonClasses("primary", "lg")}>
@@ -34,7 +34,7 @@ export default function TestsTab() {
     </div>
   );
 
-  if (mocks.isLoading || entered.isLoading)
+  if (mocks.isLoading || entered.isLoading || loading)
     return <SectionSkeleton rows={3} label="Loading this class's tests" />;
   // Either list missing must not read as "no tests": that is a claim about work
   // nobody has looked at.
@@ -68,7 +68,7 @@ export default function TestsTab() {
     kind: m.status === "extracting" || m.status === "extraction_failed" ? "unset" : "test",
     title: m.title,
     to: `/tutor/mocks/${m.id}`,
-    meta: [m.sat_on ? `Sat ${shortDay(m.sat_on)}` : null, mockStatusLine(m)]
+    meta: [m.sat_on ? `Sat ${shortDayYear(m.sat_on)}` : null, mockStatusLine(m)]
       .filter(Boolean)
       .join(" · "),
   });

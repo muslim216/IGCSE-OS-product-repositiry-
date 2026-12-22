@@ -67,16 +67,40 @@ test("strict: an item dated on a lesson's day belongs to the lesson before (home
   expect(groupByChapter(items, day, SLOTS, "2027-01-13")[0].name).toBe("3 Chapter 3");
 });
 
-test("an item with no date, or before the plan, sits in its own group at the end", () => {
+test("an item with no date comes first; one before the plan sits at the end", () => {
   const items: Item[] = [
     { id: 1, day: null },
     { id: 2, day: "2026-12-01" },
     { id: 3, day: "2027-01-12" },
   ];
   const groups = groupByChapter(items, day, SLOTS, "2027-01-13");
-  expect(groups.map((g) => g.name)).toEqual(["3 Chapter 3", "Not in the plan"]);
-  expect(groups[1].sub).toBeNull();
-  expect(groups[1].items.map((i) => i.id)).toEqual([2, 1]);
+  expect(groups.map((g) => g.name)).toEqual(["No date yet", "3 Chapter 3", "Not in the plan"]);
+  expect(groups[0].items.map((i) => i.id)).toEqual([1]);
+  expect(groups[2].sub).toBeNull();
+  expect(groups[2].items.map((i) => i.id)).toEqual([2]);
+});
+
+test("strict: homework due after a lesson still to come stays with the lesson already taught", () => {
+  // Set today in chapter 3, due after chapter 4 starts on 25 Jan.
+  const groups = groupByChapter([{ id: 1, day: "2027-01-27" }], day, SLOTS, "2027-01-13", {
+    strict: true,
+  });
+  expect(groups.map((g) => g.name)).toEqual(["3 Chapter 3"]);
+  // A test sat on that day (not strict) is under the chapter of its day.
+  expect(groupByChapter([{ id: 1, day: "2027-01-27" }], day, SLOTS, "2027-01-13")[0].name).toBe(
+    "4 Chapter 4",
+  );
+});
+
+test("a chapter the plan returns to says when it returns, and sits by its newest item", () => {
+  const slots = [...SLOTS.slice(0, 5), slot(7, "2027-02-01", 2)];
+  const items: Item[] = [
+    { id: 1, day: "2027-01-12" },
+    { id: 2, day: "2027-02-02" },
+  ];
+  const groups = groupByChapter(items, day, slots, "2027-01-13");
+  expect(groups.map((g) => g.name)).toEqual(["2 Chapter 2", "3 Chapter 3"]);
+  expect(groups[0].sub).toBe("Returns 1 Feb");
 });
 
 test("cancelled lessons own nothing", () => {

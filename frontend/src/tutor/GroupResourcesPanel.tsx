@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   createFileResource,
@@ -14,7 +14,7 @@ import { Button, Field, FileInput, Input, Select } from "../components/controls"
 import { ConfirmDialog, ErrorState, SectionSkeleton } from "../components/page";
 import { Plus } from "lucide-react";
 import { EmptyState, SectionCard } from "../components/ui";
-import { shortDay } from "../lib/dates";
+import { shortDayYear } from "../lib/dates";
 import { dayKeyIn } from "../lib/timezones";
 import { groupByChapter } from "./plan/byChapter";
 import { ChapterItems, type ChapterItem } from "./tabs/ChapterItems";
@@ -55,7 +55,13 @@ function ResourcesPanel({ groupId }: { groupId: number }) {
   // The add form opens from "Add material"; kept mounted while closed so a
   // half-filled form is not lost.
   const [adding, setAdding] = useState(false);
-  const { slots, today, timeZone } = usePlanDays(groupId);
+  // The form sits below the list, so opening it moves focus (and the page)
+  // there; otherwise with a long list the button seems to do nothing.
+  const formRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (adding) formRef.current?.querySelector<HTMLElement>("select, input")?.focus();
+  }, [adding]);
+  const { slots, today, timeZone, loading } = usePlanDays(groupId);
 
   const create = useMutation({
     mutationFn: () =>
@@ -91,7 +97,7 @@ function ResourcesPanel({ groupId }: { groupId: number }) {
     key: r.id,
     kind: "material",
     title: r.title,
-    meta: `${KIND_LABEL[r.kind]} · posted ${shortDay(dayKeyIn(new Date(r.created_at), timeZone))}`,
+    meta: `${KIND_LABEL[r.kind]} · posted ${shortDayYear(dayKeyIn(new Date(r.created_at), timeZone))}`,
     action: (
       <span className="flex items-center gap-3 text-sm">
         {r.kind === "file" ? (
@@ -136,7 +142,7 @@ function ResourcesPanel({ groupId }: { groupId: number }) {
 
   return (
     <div className="mx-auto flex w-full max-w-[960px] flex-col gap-6">
-      {resources.isLoading ? (
+      {resources.isLoading || loading ? (
         <SectionSkeleton rows={3} label="Loading files and recordings" />
       ) : resources.isError ? (
         <ErrorState error={resources.error} onRetry={() => resources.refetch()} />
@@ -162,7 +168,7 @@ function ResourcesPanel({ groupId }: { groupId: number }) {
         />
       )}
 
-      <div id={`add-material-${groupId}`} hidden={!adding}>
+      <div id={`add-material-${groupId}`} ref={formRef} hidden={!adding}>
         <SectionCard>
           <h2 className="text-lg text-ink-900">Add material</h2>
           <p className="text-[13px] text-ink-500">Shared with every student in this class.</p>
