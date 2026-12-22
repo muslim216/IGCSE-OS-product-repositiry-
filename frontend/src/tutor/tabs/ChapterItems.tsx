@@ -138,7 +138,9 @@ export function ChapterItems<T>({
               className="mb-1 flex flex-wrap items-baseline justify-between gap-2 border-b border-ink-900 pb-2 text-lg text-ink-900"
             >
               {g.name}
-              {g.sub && <span className="font-sans text-[13px] font-normal text-ink-500">{g.sub}</span>}
+              {g.sub && (
+                <span className="font-sans text-[13px] font-normal text-ink-500">{g.sub}</span>
+              )}
             </h2>
             <ul>
               {g.items.map((item) => {
