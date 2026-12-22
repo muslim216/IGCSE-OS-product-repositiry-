@@ -569,11 +569,15 @@ test("a class left saving can't be made twice, and is there to carry on with", a
   fireEvent.click(screen.getByRole("button", { name: "Start again" }));
   // A new form, shut while the first one is still saving.
   expect(await screen.findByLabelText("Class name")).toBeDisabled();
-  fireEvent.submit(document.querySelector("form")!);
   // Monday's lesson, then Wednesday's.
   lessons.release();
   await waitFor(() => expect(lessons.held).toBe(2));
+  // And shut until the list of classes knows about it, or it could be made again.
+  const list = hold((path, method) => path.endsWith("/groups") && method === "GET");
   lessons.release();
+  await waitFor(() => expect(list.held).toBe(1));
+  expect(screen.getByLabelText("Class name")).toBeDisabled();
+  list.release();
   // The form's own link, not the menu's.
   const already = await screen.findByText(/^You already have/);
   fireEvent.click(within(already).getByRole("link", { name: "Year 10" }));
@@ -581,4 +585,18 @@ test("a class left saving can't be made twice, and is there to carry on with", a
     await screen.findByRole("heading", { level: 1, name: "Add your students" }),
   ).toBeInTheDocument();
   expect(made("/groups")).toHaveLength(1);
+});
+
+test("a tutor who leaves before the class exists is not pulled back when it does", async () => {
+  open("/tutor/start", ["/tutor/tour"]);
+  await fillClass();
+  const creating = hold((path, method) => path.endsWith("/groups") && method === "POST");
+  next();
+  await waitFor(() => expect(creating.held).toBe(1));
+  fireEvent.click(screen.getByRole("button", { name: "Browser back" }));
+  await waitFor(() => expect(address()).toBe("/tutor/tour"));
+  creating.release();
+  // Both lessons are saved after the class, so by now it has had its chance.
+  await waitFor(() => expect(made("/groups/5/lessons")).toHaveLength(2));
+  expect(address()).toBe("/tutor/tour");
 });
