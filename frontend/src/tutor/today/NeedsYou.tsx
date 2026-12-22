@@ -20,6 +20,12 @@ const DOT: Record<Kind, string> = {
   upload: "bg-ink-500",
 };
 
+/** "on chapter 4 now", or "chapter 4 starts Fri 9 Oct". */
+function chapterWhere(p: ChapterPrompt): string {
+  const chapter = `chapter ${p.chapter_code}`;
+  return p.started ? `on ${chapter} now` : `${chapter} starts ${shortDay(p.starts_on)}`;
+}
+
 export const promptKey = (p: ChapterPrompt) => `chapter_prompt:${p.group_id}:${p.chapter_id}`;
 
 /** One thing waiting, as on the once-built board: what it is, where it is from,
@@ -191,7 +197,7 @@ export default function NeedsYou({
             kind="upload"
             to={`/tutor/groups/${p.group_id}/new-homework`}
             title={`Upload the classified for ${p.chapter_title}`}
-            detail={`${p.group_name} · ${p.started ? `on chapter ${p.chapter_code} now` : `chapter ${p.chapter_code} starts ${shortDay(p.starts_on)}`} · no homework for it yet`}
+            detail={[p.group_name, chapterWhere(p), "no homework for it yet"].join(" · ")}
             when={p.started ? "Chapter started" : `Needed by ${shortDayYear(p.starts_on)}`}
             verb="Upload"
             aside={
