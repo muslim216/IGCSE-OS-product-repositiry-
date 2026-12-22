@@ -418,6 +418,9 @@ async def compute_readiness_v2(session: AsyncSession, payload: dict) -> None:
                     .join(GroupMember, GroupMember.group_id == Group.id)
                     .where(GroupMember.student_id == student_id)
                     .distinct()
+                    # Postgres returns a bare DISTINCT in any order; this fixes
+                    # the run order, and so which of several failures is raised.
+                    .order_by(Group.subject_id)
                 )
             ).all()
         )
