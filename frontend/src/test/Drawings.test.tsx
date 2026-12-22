@@ -16,7 +16,9 @@ describe("the readiness feather", () => {
   test("a measured zero is not drawn like missing work", () => {
     const svg = feather(0);
     expect(svg.querySelector("[stroke-dasharray]")).toBeNull();
-    expect(svg.querySelector(".avora-fill")).not.toBeNull();
+    // At least one barb is drawn, or it would be a feather filled to nothing.
+    expect(svg.getAttribute("data-feather")).toBe("1");
+    expect(svg.querySelector(".avora-fill")?.getAttribute("d")).toMatch(/^M/);
   });
 
   test("it fills with the score and never past the tip", () => {

@@ -93,7 +93,7 @@ function HomeSection({ title, children }: { title: string; children: ReactNode }
   return (
     <section>
       <h2 className="avora-label mb-2">{title}</h2>
-      <SectionCard className="py-1">{children}</SectionCard>
+      <SectionCard className="py-1!">{children}</SectionCard>
     </section>
   );
 }

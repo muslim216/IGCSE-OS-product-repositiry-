@@ -69,11 +69,7 @@ export function SectionCard({
   children: ReactNode;
   className?: string;
 }) {
-  return (
-    <section className={`avora-section border-t border-line-strong py-5 ${className}`}>
-      {children}
-    </section>
-  );
+  return <section className={`border-t border-line-strong py-5 ${className}`}>{children}</section>;
 }
 
 export type TabItem = {

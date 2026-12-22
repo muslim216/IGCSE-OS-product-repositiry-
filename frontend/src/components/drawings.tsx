@@ -64,6 +64,7 @@ export function Feather({
   const share = score === null ? 0 : Math.min(100, Math.max(0, score)) / 100;
   // A real score always shows at least one barb, so a low one never looks empty.
   const filled = score === null ? 0 : Math.max(1, Math.round(share * BARBS));
+  // The outline keeps its weight on screen at every size, or the small one fades.
   return (
     <svg
       aria-hidden
@@ -75,9 +76,9 @@ export function Feather({
       strokeLinejoin="round"
     >
       {score === null ? (
-        <g className="stroke-line-control" strokeWidth="1.6" strokeDasharray="0.1 5">
-          <path d={OUTLINE} />
-          <path d={STEM} />
+        <g className="stroke-line-control" strokeWidth="1.5" strokeDasharray="0.1 3.4">
+          <path d={OUTLINE} vectorEffect="non-scaling-stroke" />
+          <path d={STEM} vectorEffect="non-scaling-stroke" />
         </g>
       ) : (
         <>
@@ -87,9 +88,9 @@ export function Feather({
             className="avora-fill stroke-brand-600"
             strokeWidth="2.3"
           />
-          <g className="stroke-ink-900" strokeWidth="1.1">
-            <path d={OUTLINE} />
-            <path d={STEM} />
+          <g className="stroke-ink-900" strokeWidth="0.9">
+            <path d={OUTLINE} vectorEffect="non-scaling-stroke" />
+            <path d={STEM} vectorEffect="non-scaling-stroke" />
           </g>
         </>
       )}

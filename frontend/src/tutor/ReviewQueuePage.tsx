@@ -79,12 +79,12 @@ export default function ReviewQueuePage() {
           queueItems.length > 0 && (
             <SectionCard>
               <SectionTitle title="Needs your review" count={queueItems.length} />
-              <ul className="-mx-5 mt-3 divide-y divide-line border-t border-line">
+              <ul className="mt-3 divide-y divide-line border-t border-line">
                 {queueItems.map((item) => (
                   <li key={item.submission_id}>
                     <Link
                       to={`/tutor/submissions/${item.submission_id}?queue=review`}
-                      className="flex items-center justify-between gap-3 px-5 py-3 text-sm transition-colors hover:bg-surface-muted"
+                      className="flex items-center justify-between gap-3 py-3 text-sm transition-colors hover:bg-surface-muted"
                     >
                       <span className="min-w-0">
                         <span className="flex flex-wrap items-center gap-2">
@@ -135,12 +135,12 @@ export default function ReviewQueuePage() {
         {attentionReady && attentionItems.length > 0 && (
           <SectionCard>
             <SectionTitle title="Needs your attention" count={attentionItems.length} />
-            <ul className="-mx-5 mt-3 divide-y divide-line border-t border-line">
+            <ul className="mt-3 divide-y divide-line border-t border-line">
               {attentionItems.map((a, i) => (
                 <li key={i}>
                   <Link
                     to={attentionHref(a)}
-                    className="flex items-center justify-between gap-3 px-5 py-3 text-sm transition-colors hover:bg-surface-muted"
+                    className="flex items-center justify-between gap-3 py-3 text-sm transition-colors hover:bg-surface-muted"
                   >
                     <span className="min-w-0">
                       <span className="flex flex-wrap items-center gap-2">

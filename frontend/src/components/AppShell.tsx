@@ -371,7 +371,7 @@ export default function AppShell({
           <div className="mt-2 flex items-center gap-1 px-1">
             <NavLink
               to={accountPath}
-              className="-ml-1 flex min-w-0 flex-1 items-center gap-2.5 rounded-md p-1 transition hover:bg-surface"
+              className="-ml-1 flex min-w-0 flex-1 items-center gap-2.5 rounded-md p-1 transition hover:bg-surface-muted"
               aria-label={`Your account: ${user?.name ?? ""}`}
             >
               <InitialsAvatar name={user?.name ?? "?"} />
@@ -384,7 +384,7 @@ export default function AppShell({
             <button
               onClick={signOut}
               aria-label="Sign out"
-              className="rounded-md p-1.5 text-ink-500 transition hover:bg-surface hover:text-ink-900"
+              className="rounded-md p-1.5 text-ink-500 transition hover:bg-surface-muted hover:text-ink-900"
             >
               <LogOut aria-hidden className="h-4 w-4" />
             </button>

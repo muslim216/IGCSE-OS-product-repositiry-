@@ -145,7 +145,7 @@ export function SubjectReadinessCard({
                 key={t.topic_id}
                 type="button"
                 onClick={() => onTopicClick?.(t.topic_id)}
-                className="inline-flex min-h-8 items-center gap-1.5 text-sm text-risk-600 underline-offset-4 hover:underline"
+                className="inline-flex min-h-8 items-center gap-1.5 text-sm text-risk-600 underline decoration-1 underline-offset-4 hover:decoration-2"
                 title={`${t.topic_code} · ${Math.round(t.score)}%`}
               >
                 <span className="font-medium">{t.topic_title}</span>
