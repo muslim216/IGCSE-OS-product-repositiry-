@@ -168,11 +168,21 @@ test("the tutor, the student and the parent each have their own view", () => {
   expect(views.map((h) => h.textContent)).toEqual(["You", "Your student", "Their parent"]);
 });
 
-test("marking is mentioned only where the price is explained", () => {
+test("the prices are the owner's, in riyals, and the worked examples add up", () => {
   const { container } = renderPage();
-  const pricing = container.querySelector("#pricing");
-  expect(pricing?.textContent).toMatch(/\$19 a month plus \$5 for each student with work marked/);
-  pricing?.remove();
+  // A price never breaks across two lines, so its space is a fixed one.
+  const words = container.querySelector("#pricing")?.textContent ?? "";
+  expect(words).not.toMatch(/\d QAR/);
+  const pricing = words.replaceAll("\u00a0", " ");
+  expect(pricing).toContain("200 QAR a month plus 50 QAR for each student");
+  expect(pricing).toContain("150 QAR a month plus 30 QAR for each student");
+  expect(pricing).toContain(`with 15 students that is ${200 + 50 * 15} QAR a month`);
+  expect(pricing).toContain(`or ${150 + 30 * 15} QAR for one of the first 10`);
+  expect(pricing).not.toMatch(/\$|40%/);
+});
+
+test("marking is never mentioned", () => {
+  renderPage();
   expect(screen.getByRole("main").textContent).not.toMatch(/\bmark(s|ed|ing|er)?\b/i);
 });
 

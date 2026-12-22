@@ -20,8 +20,8 @@ import { SiteFooter, SiteHeader } from "./SiteChrome";
 import "./landing.css";
 
 /* The public front page (T-097). The teaching plan leads and avora is pitched as
-   the tutor's whole practice, never as a marking app: marking appears only where
-   the price is worked out. The pictures are decoration drawn by landingScenes.ts
+   the tutor's whole practice, never as a marking app, so marking is not
+   mentioned. The pictures are decoration drawn by landingScenes.ts
    into the `data-scene` elements; everything they show is also here in words, so
    the page reads completely if nothing can be drawn. */
 
@@ -239,8 +239,9 @@ function PricingSection() {
         <div>
           <h2>Free while we're in the pilot</h2>
           <p className="sl-lead">
-            After that it's $19 a month plus $5 for each student with work marked that month.
-            Students and parents never pay.
+            After that it's 200&nbsp;QAR a month plus 50&nbsp;QAR for each student. The first 10
+            tutors pay 150&nbsp;QAR a month plus 30&nbsp;QAR for each student. Students and parents
+            never pay.
           </p>
         </div>
         <div id="faq">

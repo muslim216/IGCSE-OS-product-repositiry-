@@ -139,7 +139,7 @@ const FAQ = [
   },
   {
     q: "What does it cost after the pilot?",
-    a: "$19 a month plus $5 for each student with work marked that month, so a tutor with 15 students pays $94. Pilot tutors get 40% off for their first 12 months.",
+    a: "200\u00a0QAR a month plus 50\u00a0QAR for each student. The first 10 tutors pay less: 150\u00a0QAR a month plus 30\u00a0QAR for each student. For a tutor with 15 students that is 950\u00a0QAR a month, or 600\u00a0QAR for one of the first 10.",
   },
 ];
 
