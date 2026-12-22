@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
@@ -144,7 +144,13 @@ test("a failed refresh keeps the details already shown", async () => {
       </MemoryRouter>
     </QueryClientProvider>,
   );
-  await client.refetchQueries();
+  // Inside act, so the page re-renders with the failure before it is checked.
+  await act(async () => {
+    await client.refetchQueries();
+    // The query library tells the page on the next tick.
+    await new Promise((r) => setTimeout(r, 10));
+  });
+  expect(client.getQueryState(["plan", 4])?.status).toBe("error");
   expect(screen.getByText("Mondays, 17:00")).toBeInTheDocument();
   expect(screen.getByText("Exam on 4 May 2027")).toBeInTheDocument();
   expect(screen.queryByText(/Couldn't load/)).toBeNull();
