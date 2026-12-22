@@ -65,8 +65,9 @@ test("days, subject and calendar, with days and dates changed in plan settings",
           { name: "Paper 2", exam_date: "2027-05-04" },
           { name: "Paper 4", exam_date: "2027-05-11" },
         ],
-        // The first lesson that took place: a cancelled one earlier does not count.
-        slots: [slot(1, "2026-09-02", true), slot(2, "2026-09-07"), slot(3, "2026-09-09")],
+        // Its first lesson is not claimed as when the class started: it may be
+        // ahead, or later than the real start after a re-plan.
+        slots: [slot(1, "2026-11-02"), slot(2, "2026-11-04")],
       },
       timetable_defaults: {},
     },
@@ -75,7 +76,7 @@ test("days, subject and calendar, with days and dates changed in plan settings",
   expect(await screen.findByText("Mondays and Wednesdays, 17:00")).toBeInTheDocument();
   expect(screen.getByText("Cambridge IGCSE Chemistry (0620)")).toBeInTheDocument();
   expect(
-    await screen.findByText("Started 7 Sep · Paper 2 on 4 May 2027, Paper 4 on 11 May 2027"),
+    await screen.findByText("Paper 2 on 4 May 2027, Paper 4 on 11 May 2027"),
   ).toBeInTheDocument();
   expect(screen.getByRole("link", { name: "Change lessons" })).toHaveAttribute(
     "href",
@@ -102,4 +103,24 @@ test("a plan with no papers names its one exam date", async () => {
   });
   renderIt();
   expect(await screen.findByText("Exam on 4 May 2027")).toBeInTheDocument();
+});
+
+test("a plan drafted and not accepted yet says so, not that there is none", async () => {
+  stub([], {
+    draft: { id: 2, exam_date: "2027-05-04", papers: [], slots: [] },
+    accepted: null,
+    timetable_defaults: {},
+  });
+  renderIt();
+  expect(await screen.findByText("Plan drafted, not accepted yet")).toBeInTheDocument();
+});
+
+test("a failed read says so in words", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => new Response("{}", { status: 500 })),
+  );
+  renderIt();
+  expect(await screen.findByText("Couldn't load the lesson days.")).toBeInTheDocument();
+  expect(await screen.findByText("Couldn't load the plan.")).toBeInTheDocument();
 });
