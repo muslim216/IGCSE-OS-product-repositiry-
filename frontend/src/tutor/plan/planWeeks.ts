@@ -1,5 +1,5 @@
 import type { PlanBreak, PlanSlot } from "../../api/teachingPlan";
-import { formatCalendarDate, shortDay } from "../../lib/dates";
+import { formatCalendarDate, shortDay, weekdayOf } from "../../lib/dates";
 import { dayKeyIn } from "../../lib/timezones";
 
 /* The year plan's arithmetic, on ISO dates throughout: a planned lesson is a day
@@ -79,6 +79,9 @@ export interface OutlineChapter {
   name: string;
   state: "taught" | "now" | "next";
   when: string;
+  /** The first and last week numbers it is taught in. */
+  from: number;
+  to: number;
 }
 
 /** The year in chapters. "Taught" is read from the lessons recorded, never from
@@ -101,22 +104,16 @@ export function outline(weeks: readonly PlanWeek[], today: string): OutlineChapt
     const to = rows.at(-1)![0].number;
     const span = from === to ? `Week ${from}` : `Weeks ${from} to ${to}`;
     if (rows.every(([, slot]) => isTaught(slot)))
-      return { id, name, state: "taught" as const, when: `${span} · taught` };
+      return { id, name, from, to, state: "taught" as const, when: `${span} · taught` };
     if (rows.some(([, slot]) => isTaught(slot) || slot.scheduled_date <= today))
-      return { id, name, state: "now" as const, when: `${span} · teaching now` };
+      return { id, name, from, to, state: "now" as const, when: `${span} · teaching now` };
     const lessons = `${rows.length} ${rows.length === 1 ? "lesson" : "lessons"}`;
-    return { id, name, state: "next" as const, when: `From week ${from} · ${lessons}` };
+    return { id, name, from, to, state: "next" as const, when: `From week ${from} · ${lessons}` };
   });
 }
 
-/** "Monday" from a calendar date. Read in UTC so no zone moves the day. */
-export function dayName(iso: string): string {
-  const [y, m, d] = iso.split("-").map(Number);
-  return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString("en-GB", {
-    weekday: "long",
-    timeZone: "UTC",
-  });
-}
+/** "Monday" from a calendar date. */
+export const dayName = weekdayOf;
 
 /** Whole days from one calendar date to another. */
 function daysBetween(from: string, to: string): number {
@@ -191,7 +188,9 @@ export function planStatus({
   const finish = `The syllabus finishes on ${shortDay(end)}`;
   if (gap >= 7) {
     const n = Math.floor(gap / 7);
-    parts.push(`${finish}, leaving ${n} ${n === 1 ? "week" : "weeks"} of revision before the exam on ${exam}.`);
+    parts.push(
+      `${finish}, leaving ${n} ${n === 1 ? "week" : "weeks"} of revision before the exam on ${exam}.`,
+    );
   } else if (gap > 0) {
     parts.push(`${finish}, ${gap} ${gap === 1 ? "day" : "days"} before the exam on ${exam}.`);
   } else {

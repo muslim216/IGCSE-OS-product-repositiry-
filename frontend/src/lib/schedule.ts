@@ -60,7 +60,7 @@ const joinAnd = (items: string[]) =>
 export function lessonDaysText(
   lessons: readonly { weekday: number; start_time: string }[],
 ): string | null {
-  if (lessons.length === 0) return null;
+  if (!Array.isArray(lessons) || lessons.length === 0) return null;
   const rows = [...lessons].sort(
     (a, b) => a.weekday - b.weekday || a.start_time.localeCompare(b.start_time),
   );

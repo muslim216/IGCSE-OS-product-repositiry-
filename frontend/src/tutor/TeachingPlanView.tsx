@@ -1,4 +1,13 @@
-import { Fragment, useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
 import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -19,7 +28,7 @@ import { myOrganization } from "../api/auth";
 import { useMyTimezone } from "../auth/AuthContext";
 import type { Assignment } from "../api/homework";
 import { listChapters, type Chapter } from "../api/syllabus";
-import { Check, MoreHorizontal } from "lucide-react";
+import { Check, Clock, MoreHorizontal } from "lucide-react";
 import { friendlyError } from "../lib/errors";
 import { formatCalendarDate, formatDate, shortDay } from "../lib/dates";
 import { dayKeyIn } from "../lib/timezones";
@@ -30,9 +39,13 @@ import YearOutline from "./plan/YearOutline";
 import {
   addDays,
   breaksAfter,
+  dayName,
+  homeworkByLesson,
   isTaught,
   lessonTimes,
+  planStatus,
   planWeeks,
+  weekChapters,
   weekRange,
   weekStart,
   type PlanWeek,
@@ -194,6 +207,7 @@ function SlotRow({
   lessonMinutes,
   chapterStarts = false,
   recordLink,
+  overviewLink,
 }: {
   slot: PlanSlot;
   chapters: Chapter[];
@@ -221,6 +235,8 @@ function SlotRow({
   chapterStarts?: boolean;
   /** Where to record this lesson, once its day has passed and nobody has. */
   recordLink?: string;
+  /** Where to see what happened in this lesson, once it is recorded. */
+  overviewLink?: string;
 }) {
   const [editing, setEditing] = useState(false);
   // On a phone the row's actions sit behind a "…" button; on a wide screen hover
@@ -250,7 +266,7 @@ function SlotRow({
     const startChanged = startTime !== "" && startTime !== hhmm(slot.start_time);
     const changed = date !== slot.scheduled_date || chapterId !== slot.chapter_id || startChanged;
     return (
-      <li className="flex flex-wrap items-end gap-3 border-t border-line px-4 py-3 sm:col-span-full">
+      <li className="flex flex-wrap items-end gap-3 border-b border-line px-4 py-3 sm:col-span-full">
         <label ref={dateLabelRef} className="text-sm text-ink-700">
           <span className="block text-xs text-ink-500">Date</span>
           <Input
@@ -330,7 +346,6 @@ function SlotRow({
   }
   const taught = isTaught(slot);
   const quiet = taught || slot.cancelled;
-  const [weekday, ...day] = shortDay(slot.scheduled_date).split(" ");
   const times = lessonTimes(slot.start_time, lessonMinutes);
   const label = formatCalendarDate(slot.scheduled_date);
   // Two lessons can share a date: the time, then the chapter, tell them apart.
@@ -348,27 +363,32 @@ function SlotRow({
   return (
     <li
       data-slot-id={slot.id}
-      className="group flex min-w-0 flex-col items-start gap-1.5 border-t border-line px-4 py-3 sm:even:border-l"
+      className="group flex min-w-0 flex-col items-start border-b border-line px-3.5 py-3 sm:border-l"
     >
-      <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
-        <span className={`font-semibold ${quiet ? "text-ink-500" : "text-ink-900"}`}>
-          {weekday}
+      <p className="mb-2 flex w-full flex-wrap items-center gap-2 border-b border-dashed border-line pb-2">
+        <span className={`text-[15px] font-semibold ${quiet ? "text-ink-500" : "text-ink-900"}`}>
+          {dayName(slot.scheduled_date)}
         </span>
-        <span className="tabular-nums text-ink-500">{day.join(" ")}</span>
+        <span className="text-[12.5px] tabular-nums text-ink-500">
+          {shortDay(slot.scheduled_date).split(" ").slice(1).join(" ")}
+        </span>
         {times && (
           <span
-            className={`rounded-full px-2 py-0.5 text-xs font-medium tabular-nums ${
-              quiet ? "bg-surface-muted text-ink-500" : "bg-brand-50 text-brand-700"
+            className={`inline-flex h-6 items-center gap-1.5 rounded-full px-2.5 text-[12.5px] font-semibold tabular-nums ${
+              quiet ? "bg-surface-muted text-ink-500" : "bg-brand-100 text-brand-700"
             }`}
           >
+            <Clock aria-hidden className="h-3 w-3" />
             {times}
           </span>
         )}
       </p>
       {chapterStarts && (
-        <span className="text-xs font-semibold text-brand-700">Chapter starts</span>
+        <span className="mb-0.5 text-[11.5px] font-semibold text-remark-600">
+          Chapter {slot.chapter_code} starts
+        </span>
       )}
-      <span className="min-w-0 text-sm text-ink-700">
+      <span className="min-w-0 text-sm leading-snug">
         <span
           className={`${slot.cancelled ? "line-through" : ""} ${
             quiet ? "text-ink-500" : "font-medium text-ink-900"
@@ -380,7 +400,7 @@ function SlotRow({
             still said, to screen readers. Hand-edited marks a lesson a redraft
             keeps, so it is said in words (PROD-7). */}
         {taught && (
-          <span className="ml-2 inline-flex align-middle text-ok-700">
+          <span className="ml-1.5 inline-flex align-middle text-ok-700">
             <Check aria-hidden className="h-4 w-4" />
             <span className="sr-only"> taught</span>
           </span>
@@ -391,8 +411,16 @@ function SlotRow({
           <span className="ml-2 text-xs text-ink-500">hand-edited</span>
         )}
       </span>
+      {overviewLink && (
+        <Link
+          to={overviewLink}
+          className="mt-2 inline-flex h-7 items-center rounded-md border border-line-strong bg-surface px-2.5 text-xs font-medium text-ink-900 hover:bg-surface-muted"
+        >
+          Lesson overview<span className="sr-only">, {which}</span>
+        </Link>
+      )}
       {!slot.cancelled && (
-        <span className="-ml-2.5 flex flex-wrap items-center gap-1">
+        <span className="-ml-2.5 mt-1.5 flex flex-wrap items-center gap-1">
           {recordLink && (
             <Link
               to={recordLink}
@@ -417,12 +445,12 @@ function SlotRow({
           </Button>
           <span
             id={actionsId}
-            className={`${shown ? "flex" : "hidden"} items-center gap-1 md:flex${hoverOnly}`}
+            className={`${shown ? "flex" : "hidden"} items-center gap-1 pl-2.5 md:flex${hoverOnly}`}
           >
             {onCancel && !taught && (
               <Button
                 size="sm"
-                variant="ghost"
+                variant="secondary"
                 className="max-md:min-h-11 max-md:min-w-11"
                 data-slot-action
                 aria-label={`Cancel lesson, ${which}`}
@@ -439,7 +467,7 @@ function SlotRow({
             <Button
               ref={editRef}
               size="sm"
-              variant="ghost"
+              variant="secondary"
               className="max-md:min-h-11 max-md:min-w-11"
               data-slot-action
               aria-label={`Edit, ${which}`}
@@ -505,68 +533,137 @@ function Fold({
 
 const weeksLabel = (n: number) => `${n} ${n === 1 ? "week" : "weeks"}`;
 
-/** One week as a card: its lessons side by side, and the homework due in it. */
+type PlanExtras = {
+  groupId: number;
+  homework: Assignment[];
+  timeZone: string | null;
+  /** Students in the class, for "5 of 6 handed in"; unknown leaves it out. */
+  memberCount?: number;
+};
+
+function RowLabel({ children }: Readonly<{ children: ReactNode }>) {
+  return (
+    <div className="border-b border-line bg-surface-muted/60 px-4 pt-3.5 pb-2 text-[11px] font-semibold uppercase tracking-[0.06em] text-ink-500 sm:px-[18px]">
+      {children}
+    </div>
+  );
+}
+
+/** The week's lessons, or their homework, one column a lesson on a wide screen
+ *  so a lesson's homework sits under it; one below the other on a phone. */
+function Cells({ count, children }: Readonly<{ count: number; children: ReactNode }>) {
+  return (
+    <ul
+      className="grid min-w-0 sm:[grid-template-columns:repeat(var(--cols),minmax(0,1fr))]"
+      style={{ "--cols": Math.max(count, 1) } as CSSProperties}
+    >
+      {children}
+    </ul>
+  );
+}
+
+/** "Due Mon 23 Nov · 5 of 6 handed in", or "Draft · not set yet". */
+function homeworkLine(a: Assignment, extras: PlanExtras): string {
+  if (a.status === "draft") return "Draft · not set yet";
+  const due = a.due_at ? `Due ${shortDay(dayKeyIn(new Date(a.due_at), extras.timeZone))} · ` : "";
+  const of = extras.memberCount ? ` of ${extras.memberCount}` : "";
+  return `${due}${a.submission_count}${of} handed in`;
+}
+
+function HomeworkCell({
+  slot,
+  items,
+  extras,
+}: Readonly<{ slot: PlanSlot; items: Assignment[]; extras: PlanExtras }>) {
+  return (
+    <li className="min-w-0 border-b border-line px-3.5 py-3 sm:border-l">
+      {items.map((a) => (
+        <Link
+          key={a.id}
+          to={`/tutor/assignments/${a.id}`}
+          className="-mx-1.5 block rounded-[5px] px-1.5 py-0.5 text-[13.5px] leading-snug text-ink-900 hover:bg-brand-50"
+        >
+          {a.title}
+          <span className="block text-xs text-ink-500">{homeworkLine(a, extras)}</span>
+        </Link>
+      ))}
+      {items.length === 0 && !slot.cancelled && !isTaught(slot) && (
+        <Link
+          to={`/tutor/groups/${extras.groupId}/new-homework`}
+          className="-ml-1.5 rounded-[5px] px-1.5 py-0.5 text-[12.5px] text-ink-500 hover:bg-surface-muted hover:text-ink-900"
+        >
+          + Add homework
+          <span className="sr-only">
+            {" "}
+            for {formatCalendarDate(slot.scheduled_date)}, {slot.chapter_code} {slot.chapter_title}
+          </span>
+        </Link>
+      )}
+      {items.length === 0 && isTaught(slot) && (
+        <span className="text-[12.5px] text-ink-500">None</span>
+      )}
+    </li>
+  );
+}
+
+/** One week as a card: a row of its lessons and, on the live plan, a row of the
+ *  homework set after each one. */
 function WeekCard({
   week,
   current,
   extras,
+  homeworkBy,
   children,
 }: Readonly<{
   week: PlanWeek;
   current: boolean;
-  extras?: { groupId: number; homework: Assignment[]; timeZone: string | null };
+  extras?: PlanExtras;
+  homeworkBy?: Map<number, Assignment[]>;
   children: ReactNode;
 }>) {
   const headingId = useId();
-  const due = (extras?.homework ?? []).filter(
-    (a) => a.due_at && weekStart(dayKeyIn(new Date(a.due_at), extras?.timeZone)) === week.start,
-  );
+  const chapters = weekChapters(week);
   return (
     <section
+      id={`plan-week-${week.number}`}
       aria-labelledby={headingId}
-      className={`overflow-hidden rounded-lg border bg-surface ${
-        current ? "border-brand-600/40 ring-2 ring-brand-100" : "border-line"
+      className={`scroll-mt-4 overflow-hidden rounded-lg border bg-surface ${
+        current ? "border-brand-600/40 ring-[3px] ring-brand-100" : "border-line"
       }`}
     >
-      <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1 px-4 py-2.5">
-        <h5 id={headingId} className="text-sm font-semibold text-ink-900">
+      <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1 border-b border-line px-4 py-3 sm:px-[18px]">
+        <h5 id={headingId} className="text-[15px] font-semibold text-ink-900">
           Week {week.number}
         </h5>
-        <span className="text-sm text-ink-500">{weekRange(week.start)}</span>
+        <span className="text-[13px] text-ink-500">{weekRange(week.start)}</span>
         {current && (
-          <span className="rounded-full bg-brand-50 px-2 py-0.5 text-xs font-medium text-brand-700">
+          <span className="self-center rounded-full bg-brand-100 px-2 py-0.5 text-xs font-medium text-brand-700">
             This week
           </span>
         )}
+        {chapters && (
+          <span className="w-full text-[12.5px] text-ink-500 sm:ml-auto sm:w-auto">{chapters}</span>
+        )}
       </div>
-      <ul className="grid sm:grid-cols-2">{children}</ul>
-      {extras && (due.length > 0 || current) && (
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-line bg-surface-muted/50 px-4 py-2 text-sm">
-          <span className="text-xs font-medium text-ink-500">Homework due</span>
-          {due.map((a) => (
-            <Link
-              key={a.id}
-              to={`/tutor/assignments/${a.id}`}
-              className="text-ink-900 hover:text-brand-600"
-            >
-              {a.title}{" "}
-              <span className="text-ink-500">
-                {shortDay(dayKeyIn(new Date(a.due_at!), extras.timeZone))} · {a.submission_count}{" "}
-                handed in
-              </span>
-            </Link>
-          ))}
-          {due.length === 0 && <span className="text-ink-500">None this week</span>}
-          {current && (
-            <Link
-              to={`/tutor/groups/${extras.groupId}/new-homework`}
-              className="font-medium text-brand-600 hover:text-brand-700"
-            >
-              Set homework
-            </Link>
-          )}
-        </div>
-      )}
+      <div className="grid sm:grid-cols-[96px_minmax(0,1fr)]">
+        <RowLabel>Lessons</RowLabel>
+        <Cells count={week.slots.length}>{children}</Cells>
+        {extras && homeworkBy && (
+          <>
+            <RowLabel>Homework</RowLabel>
+            <Cells count={week.slots.length}>
+              {week.slots.map((slot) => (
+                <HomeworkCell
+                  key={slot.id}
+                  slot={slot}
+                  items={homeworkBy.get(slot.id) ?? []}
+                  extras={extras}
+                />
+              ))}
+            </Cells>
+          </>
+        )}
+      </div>
     </section>
   );
 }
@@ -608,9 +705,10 @@ function SlotList({
   breaks: PlanBreak[];
   /** What only the live plan shows beside a week: its homework, and the way to
    *  record a lesson whose day has passed. */
-  extras?: { groupId: number; homework: Assignment[]; timeZone: string | null };
+  extras?: PlanExtras;
 }) {
   const weeks = planWeeks(slots);
+  const homeworkBy = extras && homeworkByLesson(slots, extras.homework, extras.timeZone);
   const { earlier, open, later } = splitWeeks(weeks, today);
   const firstOfChapter = new Map<number, number>();
   for (const slot of weeks.flatMap((w) => w.slots))
@@ -658,7 +756,12 @@ function SlotList({
   const renderWeeks = (some: PlanWeek[]) =>
     some.map((week) => (
       <Fragment key={week.start}>
-        <WeekCard week={week} current={week.start === weekStart(today)} extras={extras}>
+        <WeekCard
+          week={week}
+          current={week.start === weekStart(today)}
+          extras={extras}
+          homeworkBy={homeworkBy}
+        >
           {week.slots.map((slot) => (
             <SlotRow
               key={slot.id}
@@ -683,13 +786,18 @@ function SlotList({
                   ? `/tutor/groups/${extras.groupId}/plan?slot=${slot.id}`
                   : undefined
               }
+              overviewLink={
+                extras && slot.lesson_id
+                  ? `/tutor/groups/${extras.groupId}/plan#lesson-${slot.lesson_id}`
+                  : undefined
+              }
             />
           ))}
         </WeekCard>
         {breaksAfter(week.start, weeks[week.number]?.start, breaks).map((b) => (
           <p
             key={b.id}
-            className="rounded-lg border border-dashed border-line-control px-4 py-2.5 text-center text-sm text-ink-500"
+            className="rounded-lg border border-dashed border-line-strong bg-surface-muted/60 px-4 py-2.5 text-center text-[12.5px] text-ink-500"
           >
             {b.label} · {shortDay(b.start_date)}
             {b.end_date !== b.start_date && ` to ${shortDay(b.end_date)}`} · no lessons
@@ -768,11 +876,14 @@ export default function TeachingPlanView({
   groupId,
   subjectId,
   homework,
+  memberCount,
 }: {
   groupId: number;
   subjectId: number;
-  /** The class's homework, where the page has it: shown beside the week it is due. */
+  /** The class's homework, where the page has it: shown under the lesson it follows. */
   homework?: Assignment[];
+  /** Students in the class, for "5 of 6 handed in". */
+  memberCount?: number;
 }) {
   const queryClient = useQueryClient();
   const plan = useQuery({
@@ -896,139 +1007,134 @@ export default function TeachingPlanView({
   // action (AV-120), then the "behind" nudge.
   const message = pickMessage(error, notice, behindMessage);
 
-  const liveSection = (live: PlanInputs) => (
-    <div className="mt-4 min-w-0">
-      <h4 className="sr-only">Live plan</h4>
-      <p className="text-sm text-ink-500">
-        {plan.data.progress?.missed === 0 && plan.data.progress.planned_to_date > 0 && (
-          <span className="font-medium text-ink-900">On plan. </span>
-        )}
-        Exam on {formatCalendarDate(live.exam_date)}.
-      </p>
-      <ReflowNote reflow={live.outcome?.reflow} />
-      {(live.slots ?? []).length === 0 ? (
-        <p className="mt-2 text-sm text-ink-500">This plan has no lessons.</p>
-      ) : (
-        <SlotList
-          slots={live.slots ?? []}
-          chapters={chapterList}
-          chaptersReady={chaptersReady}
-          chaptersError={chapters.isError}
-          onRetryChapters={() => chapters.refetch()}
-          saving={edit.isPending}
-          onSave={onSave}
-          onCancel={(slotId, done) => cancelSlot.mutate(slotId, { onSuccess: done })}
-          cancellingId={cancelSlot.isPending ? (cancelSlot.variables ?? null) : null}
-          cancelBusy={cancelSlot.isPending}
-          today={today}
-          version={queryClient.getQueryState(["plan", groupId])?.dataUpdateCount ?? 0}
-          lessonMinutes={live.lesson_minutes}
-          breaks={live.breaks}
-          extras={homework && { groupId, homework, timeZone }}
-        />
+  const onPlan = plan.data.progress?.missed === 0 && plan.data.progress.planned_to_date > 0;
+
+  // The live plan's one notice region and its Re-plan button.
+  const messages = (
+    <div className={`${message || behind ? "mt-3 " : ""}flex flex-wrap items-center gap-3`}>
+      <div className="min-w-0 flex-1">
+        <div role="alert">
+          {error && (
+            <p className="rounded-md bg-risk-100 px-3 py-2 text-sm text-risk-600">{error}</p>
+          )}
+        </div>
+        <div role="status" aria-live="polite">
+          {!error && message && (
+            <p className={`rounded-md px-3 py-2 text-sm ${message.tone}`}>{message.text}</p>
+          )}
+        </div>
+      </div>
+      {behind && (
+        <Button
+          size="sm"
+          variant="secondary"
+          loading={replan.isPending || drafting}
+          disabled={replan.isPending || drafting}
+          onClick={startReplan}
+        >
+          Re-plan
+        </Button>
       )}
     </div>
   );
 
-  return (
-    <SectionCard>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h3 className="font-medium text-ink-900">Lesson plan</h3>
-          {!accepted && (
-            <p className="mt-1 text-sm text-ink-500">
-              Chapters laid across the calendar up to the exam. Nothing counts until you accept it.
+  const draftButton = (proposed || !accepted) && (
+    <Button
+      variant={accepted ? "secondary" : "primary"}
+      disabled={!proposed || drafting}
+      loading={drafting}
+      onClick={() => draft.mutate()}
+    >
+      {drafting ? "Drafting…" : accepted ? "Draft a new plan" : "Draft my plan"}
+    </Button>
+  );
+
+  const liveSection = (live: PlanInputs) => {
+    const slots = live.slots ?? [];
+    const weeks = planWeeks(slots);
+    const open = weeks.length > 0 ? splitWeeks(weeks, today).open : [];
+    return (
+      <div className="xl:grid xl:grid-cols-[210px_minmax(0,1fr)]">
+        <YearOutline
+          weeks={weeks}
+          plan={live}
+          today={today}
+          linked={new Set(open.map((w) => w.number))}
+        />
+        <div className="min-w-0 p-4 sm:p-6">
+          <h3 className="sr-only">Lesson plan</h3>
+          <h4 className="sr-only">Live plan</h4>
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <p className="max-w-[760px] text-[14.5px] leading-relaxed text-ink-700">
+              {planStatus({ slots, examDate: live.exam_date, today, onPlan })}
             </p>
-          )}
-        </div>
-        {/* With a live plan and nothing proposed there is nothing to draft from:
-            changing the plan settings is what starts a new draft. */}
-        {(proposed || !accepted) && (
-          <Button
-            variant={accepted ? "secondary" : "primary"}
-            disabled={!proposed || drafting}
-            loading={drafting}
-            onClick={() => draft.mutate()}
-          >
-            {drafting ? "Drafting…" : accepted ? "Draft a new plan" : "Draft my plan"}
-          </Button>
-        )}
-      </div>
-      {!proposed && !accepted && (
-        <p className="mt-3 text-sm text-ink-500">
-          Open Plan settings and save the plan inputs to draft a plan.
-        </p>
-      )}
-      {/* Two always-mounted regions, so a change of text is announced: an
-          error is an alert, any other note is polite. The text is the most
-          important thing to say: an error, then a note from the last action,
-          then the "behind" nudge. Re-plan sits outside both so it is not read
-          again with each message, and stays whenever the plan is behind. */}
-      <div className={`${message || behind ? "mt-3 " : ""}flex flex-wrap items-center gap-3`}>
-        <div className="min-w-0 flex-1">
-          <div role="alert">
-            {error && (
-              <p className="rounded-md bg-risk-100 px-3 py-2 text-sm text-risk-600">{error}</p>
-            )}
+            {/* A new draft only starts from changed settings, so the button
+                shows once there is one to draft from. */}
+            {proposed && draftButton}
           </div>
-          <div role="status" aria-live="polite">
-            {!error && message && (
-              <p className={`rounded-md px-3 py-2 text-sm ${message.tone}`}>{message.text}</p>
-            )}
-          </div>
-        </div>
-        {behind && (
-          <Button
-            size="sm"
-            variant="secondary"
-            loading={replan.isPending || drafting}
-            disabled={replan.isPending || drafting}
-            onClick={startReplan}
-          >
-            Re-plan
-          </Button>
-        )}
-      </div>
-
-      {accepted && (
-        <div className="xl:grid xl:grid-cols-[13rem_minmax(0,1fr)] xl:gap-6">
-          <YearOutline weeks={planWeeks(accepted.slots ?? [])} plan={accepted} today={today} />
-          {liveSection(accepted)}
-        </div>
-      )}
-
-      {proposed && (proposedSlots.length > 0 || proposed.outcome || proposed.draft_job_failed) && (
-        <div className="mt-6 border-t border-line pt-4">
-          <h4 className="text-sm font-medium text-ink-900">
-            {accepted ? "Proposed changes" : "Draft plan"}
-          </h4>
-          {outcomeList.length > 0 && <OutcomeBanner notes={outcomeList} />}
-          <ReflowNote reflow={proposed.outcome?.reflow} />
-          {proposed.outcome && <Reasons outcome={proposed.outcome} />}
-          {proposedSlots.length > 0 && (
+          {messages}
+          <ReflowNote reflow={live.outcome?.reflow} />
+          {slots.length === 0 ? (
+            <p className="mt-2 text-sm text-ink-500">This plan has no lessons.</p>
+          ) : (
             <SlotList
-              slots={proposedSlots}
+              slots={slots}
               chapters={chapterList}
               chaptersReady={chaptersReady}
               chaptersError={chapters.isError}
               onRetryChapters={() => chapters.refetch()}
-              locked={drafting}
               saving={edit.isPending}
               onSave={onSave}
+              onCancel={(slotId, done) => cancelSlot.mutate(slotId, { onSuccess: done })}
+              cancellingId={cancelSlot.isPending ? (cancelSlot.variables ?? null) : null}
+              cancelBusy={cancelSlot.isPending}
               today={today}
               version={queryClient.getQueryState(["plan", groupId])?.dataUpdateCount ?? 0}
-              lessonMinutes={proposed.lesson_minutes}
-              breaks={proposed.breaks}
+              lessonMinutes={live.lesson_minutes}
+              breaks={live.breaks}
+              extras={homework && { groupId, homework, timeZone, memberCount }}
             />
           )}
-          <div className="mt-4 flex justify-end">
-            <Button disabled={!canAccept} onClick={() => setConfirming(true)}>
-              Accept plan
-            </Button>
-          </div>
         </div>
-      )}
+      </div>
+    );
+  };
 
+  const proposedSection = proposed &&
+    (proposedSlots.length > 0 || proposed.outcome || proposed.draft_job_failed) && (
+      <div className={accepted ? "" : "mt-6 border-t border-line pt-4"}>
+        <h4 className="text-sm font-medium text-ink-900">
+          {accepted ? "Proposed changes" : "Draft plan"}
+        </h4>
+        {outcomeList.length > 0 && <OutcomeBanner notes={outcomeList} />}
+        <ReflowNote reflow={proposed.outcome?.reflow} />
+        {proposed.outcome && <Reasons outcome={proposed.outcome} />}
+        {proposedSlots.length > 0 && (
+          <SlotList
+            slots={proposedSlots}
+            chapters={chapterList}
+            chaptersReady={chaptersReady}
+            chaptersError={chapters.isError}
+            onRetryChapters={() => chapters.refetch()}
+            locked={drafting}
+            saving={edit.isPending}
+            onSave={onSave}
+            today={today}
+            version={queryClient.getQueryState(["plan", groupId])?.dataUpdateCount ?? 0}
+            lessonMinutes={proposed.lesson_minutes}
+            breaks={proposed.breaks}
+          />
+        )}
+        <div className="mt-4 flex justify-end">
+          <Button disabled={!canAccept} onClick={() => setConfirming(true)}>
+            Accept plan
+          </Button>
+        </div>
+      </div>
+    );
+
+  const dialogs = (
+    <>
       <ConfirmDialog
         open={confirming}
         title="Accept this plan?"
@@ -1051,6 +1157,40 @@ export default function TeachingPlanView({
         onConfirm={() => replan.mutate()}
         onCancel={() => setConfirmingReplan(false)}
       />
+    </>
+  );
+
+  if (accepted) {
+    return (
+      <div className="space-y-4">
+        {/* The plan as on the board: a grey page, the year down the side, the
+            weeks as white cards. */}
+        <div className="-mx-4 bg-surface-muted md:mx-0 md:rounded-xl">{liveSection(accepted)}</div>
+        {proposedSection && <SectionCard>{proposedSection}</SectionCard>}
+        {dialogs}
+      </div>
+    );
+  }
+
+  return (
+    <SectionCard>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h3 className="font-medium text-ink-900">Lesson plan</h3>
+          <p className="mt-1 text-sm text-ink-500">
+            Chapters laid across the calendar up to the exam. Nothing counts until you accept it.
+          </p>
+        </div>
+        {draftButton}
+      </div>
+      {!proposed && (
+        <p className="mt-3 text-sm text-ink-500">
+          Open Plan settings and save the plan inputs to draft a plan.
+        </p>
+      )}
+      {messages}
+      {proposedSection}
+      {dialogs}
     </SectionCard>
   );
 }

@@ -44,25 +44,28 @@ export default function RecordedLessons({ groupId }: { groupId: number }) {
     <div className="space-y-3">
       <h2 className="text-lg text-ink-900">Recorded lessons</h2>
       {(showAll ? items : items.slice(0, RECENT)).map((lesson) => (
-        <SectionCard key={lesson.id}>
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h3 className="font-medium text-ink-900">{when(lesson.date, lesson.start_time)}</h3>
-            <span className="text-sm text-ink-500">
-              {lesson.mode === "online" ? "Online" : "In person"}
-            </span>
-          </div>
-          {lesson.origin === "plan" && (
-            <p className="text-xs text-ink-500">Recorded from the plan</p>
-          )}
-          <LessonEdit lesson={lesson} groupId={groupId} />
-          <div className="mt-3">
-            {lesson.mode === "online" ? (
-              <OnlineAttendance lessonId={lesson.id} />
-            ) : (
-              <AttendanceRegister lessonId={lesson.id} />
+        // The plan's "Lesson overview" lands here, on this lesson.
+        <div key={lesson.id} id={`lesson-${lesson.id}`} className="scroll-mt-6">
+          <SectionCard>
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h3 className="font-medium text-ink-900">{when(lesson.date, lesson.start_time)}</h3>
+              <span className="text-sm text-ink-500">
+                {lesson.mode === "online" ? "Online" : "In person"}
+              </span>
+            </div>
+            {lesson.origin === "plan" && (
+              <p className="text-xs text-ink-500">Recorded from the plan</p>
             )}
-          </div>
-        </SectionCard>
+            <LessonEdit lesson={lesson} groupId={groupId} />
+            <div className="mt-3">
+              {lesson.mode === "online" ? (
+                <OnlineAttendance lessonId={lesson.id} />
+              ) : (
+                <AttendanceRegister lessonId={lesson.id} />
+              )}
+            </div>
+          </SectionCard>
+        </div>
       ))}
       {!showAll && items.length > RECENT && (
         <Button variant="secondary" size="sm" onClick={() => setShowAll(true)}>

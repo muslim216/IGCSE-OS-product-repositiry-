@@ -65,6 +65,11 @@ export function formatCalendarDate(iso: string): string {
   return parts ? write(parts, Number(dayKeyIn(new Date()).slice(0, 4))) : iso;
 }
 
+/** "Tuesday" from a calendar date, for a lesson's day in the plan. */
+export function weekdayOf(iso: string): string {
+  return partsOf(iso)?.weekday ?? iso;
+}
+
 /** "Tue 6 Oct" from a calendar date: for a lesson or an exam, where the weekday
     is what the reader plans by. */
 export function shortDay(iso: string): string {

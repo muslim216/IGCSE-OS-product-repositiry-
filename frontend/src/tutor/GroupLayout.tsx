@@ -1,10 +1,9 @@
 import { useLayoutEffect, useState } from "react";
 import { Outlet, useLocation, useOutletContext, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { CalendarClock, Users } from "lucide-react";
-import { getGroup, type GroupDetail } from "../api/groups";
+import { getGroup, listLessons, type GroupDetail } from "../api/groups";
 import { ApiError } from "../api/client";
-import { formatSlot } from "../lib/schedule";
+import { lessonDaysText } from "../lib/schedule";
 import { ErrorState, NotFoundState, PageHeader, PageSkeleton } from "../components/page";
 import { Tabs } from "../components/ui";
 import { groupColour } from "../lib/groupColour";
@@ -12,6 +11,9 @@ import { groupColour } from "../lib/groupColour";
 interface GroupContext {
   group: GroupDetail;
   groupId: number;
+  /** The right of the class header, where a tab may put its one action (the
+   *  Plan tab's "Plan settings"). Null until it has mounted. */
+  headerActions?: HTMLElement | null;
 }
 
 /** Read the class the surrounding layout already loaded, from any tab. */
@@ -67,6 +69,14 @@ export default function GroupLayout() {
     queryFn: () => getGroup(id),
     enabled: validId,
   });
+  // When the class meets, for the header. The Plan tab asks for the same list,
+  // so on it this is no second request. A failed load leaves the words out.
+  const lessons = useQuery({
+    queryKey: ["lessons", id],
+    queryFn: () => listLessons(id),
+    enabled: validId,
+  });
+  const [headerActions, setHeaderActions] = useState<HTMLElement | null>(null);
 
   if (group.isLoading) return <PageSkeleton label="Loading class" />;
   if (
@@ -92,6 +102,7 @@ export default function GroupLayout() {
   }
 
   const g = group.data;
+  const days = lessonDaysText(lessons.data ?? []);
   const base = `/tutor/groups/${id}`;
   const tabs = [
     { id: "plan", label: "Plan" },
@@ -123,30 +134,26 @@ export default function GroupLayout() {
             </span>
           }
           documentTitle={g.name}
-          back={ALL_CLASSES}
-          description={`${g.subject.exam_board} ${g.subject.code} · ${g.subject.name}`}
           meta={
-            <>
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-surface-muted px-2.5 py-1 text-xs text-ink-700">
-                <Users aria-hidden className="h-3.5 w-3.5" />
+            <span className="flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-ink-500">
+              {days && <span>{days}</span>}
+              <span>
                 {g.member_count} {g.member_count === 1 ? "student" : "students"}
               </span>
-              {g.next_lesson && (
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-100 px-2.5 py-1 text-xs font-medium text-brand-600">
-                  <CalendarClock aria-hidden className="h-3.5 w-3.5" />
-                  Next lesson {formatSlot(g.next_lesson.weekday, g.next_lesson.start_time)}
-                </span>
-              )}
-            </>
+              <span>
+                {g.subject.exam_board} {g.subject.name}
+              </span>
+            </span>
           }
+          actions={<div ref={setHeaderActions} className="contents" />}
         />
       </div>
 
       <MarkOnScreen groupId={id} onTab={onTab} />
-      <Tabs label="Class sections" items={tabs} className="mt-8" />
+      <Tabs label="Class sections" items={tabs} className="mt-4" />
 
       <div className="py-6">
-        <Outlet context={{ group: g, groupId: id } satisfies GroupContext} />
+        <Outlet context={{ group: g, groupId: id, headerActions } satisfies GroupContext} />
       </div>
     </div>
   );
