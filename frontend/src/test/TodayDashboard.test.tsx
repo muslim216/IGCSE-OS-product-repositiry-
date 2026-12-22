@@ -566,6 +566,47 @@ test("what needs the tutor comes before the week, as on the board", async () => 
   expect(headings).toEqual(order);
 });
 
+const WAVES_PROMPT = {
+  group_id: 5,
+  group_name: "Physics A",
+  subject_name: "Physics",
+  chapter_id: 9,
+  chapter_code: "4",
+  chapter_title: "Waves",
+  starts_on: "2026-10-01",
+  ends_on: "2026-10-20",
+  started: true,
+};
+/** One planned lesson on 7 October, 16:00 to 17:00, as today's list sends it... */
+const BONDING_TODAY = {
+  key: "slot-4",
+  group_id: 5,
+  group_name: "Physics A",
+  subject_name: "Physics",
+  slot_id: 4,
+  lesson_id: null,
+  source: "plan",
+  start_time: "16:00:00",
+  starts_at: "2026-10-07T16:00:00Z",
+  ends_at: "2026-10-07T17:00:00Z",
+  duration_min: 60,
+  chapter_id: 2,
+  chapter_code: "2",
+  chapter_title: "Bonding",
+  topics: [],
+  local_date: "2026-10-07",
+  recorded: false,
+};
+/** ...and as the week's grid does. */
+const BONDING_WEEK = {
+  group_id: 5,
+  lesson_date: "2026-10-07",
+  start_time: "16:00:00",
+  chapter_title: "Bonding",
+  slot_id: 4,
+  recorded: false,
+};
+
 /** The sign-off waits on both reads, so a check that it is absent means
  *  nothing until both have answered. */
 async function bothReadsAnswered() {
@@ -608,19 +649,7 @@ test("the sign-off never prints while a lesson or a chapter is still in Needs yo
   stubFetch(
     {
       ...clearDay,
-      chapter_prompts: [
-        {
-          group_id: 5,
-          group_name: "Physics A",
-          subject_name: "Physics",
-          chapter_id: 9,
-          chapter_code: "4",
-          chapter_title: "Waves",
-          starts_on: "2026-10-01",
-          ends_on: "2026-10-20",
-          started: true,
-        },
-      ],
+      chapter_prompts: [WAVES_PROMPT],
     } as TodayView,
     null,
     [],
@@ -646,23 +675,9 @@ test("a lesson still on today keeps the sign-off back, counted from the agenda (
     overviewWith({
       agenda: [
         {
-          key: "slot-7",
-          group_id: 5,
-          group_name: "Physics A",
-          subject_name: "Physics",
-          slot_id: 7,
-          lesson_id: null,
-          source: "plan",
-          start_time: "16:00:00",
+          ...BONDING_TODAY,
           starts_at: new Date(Date.now() + 3 * 3_600_000).toISOString(),
           ends_at: new Date(Date.now() + 4 * 3_600_000).toISOString(),
-          duration_min: 60,
-          chapter_id: 2,
-          chapter_code: "2",
-          chapter_title: "Bonding",
-          topics: [],
-          local_date: "2026-10-07",
-          recorded: false,
         },
       ] as TodayOverview["agenda"],
     }),
@@ -678,35 +693,6 @@ test("a lesson that ended earlier today and nobody recorded asks how it went (T-
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-10-07T18:00:00Z"));
   try {
-    const week_lessons = [
-      {
-        group_id: 5,
-        lesson_date: "2026-10-07",
-        start_time: "16:00:00",
-        chapter_title: "Bonding",
-        slot_id: 4,
-        recorded: false,
-      },
-    ];
-    const agendaItem = {
-      key: "slot-4",
-      group_id: 5,
-      group_name: "Physics A",
-      subject_name: "Physics",
-      slot_id: 4,
-      lesson_id: null,
-      source: "plan",
-      start_time: "16:00:00",
-      starts_at: "2026-10-07T16:00:00Z",
-      ends_at: "2026-10-07T17:00:00Z",
-      duration_min: 60,
-      chapter_id: 2,
-      chapter_code: "2",
-      chapter_title: "Bonding",
-      topics: [],
-      local_date: "2026-10-07",
-      recorded: false,
-    };
     stubFetch(
       ONE_CLASS,
       null,
@@ -714,14 +700,14 @@ test("a lesson that ended earlier today and nobody recorded asks how it went (T-
       overviewWith({
         week: { ...EMPTY_OVERVIEW.week, week_start: "2026-10-05", week_end: "2026-10-11" },
         week_lessons: [
-          ...week_lessons,
+          BONDING_WEEK,
           // Later today: not over yet, so not asked about.
-          { ...week_lessons[0], start_time: "19:00:00", slot_id: 5 },
+          { ...BONDING_WEEK, start_time: "19:00:00", slot_id: 5 },
         ],
         agenda: [
-          agendaItem,
+          BONDING_TODAY,
           {
-            ...agendaItem,
+            ...BONDING_TODAY,
             key: "slot-5",
             slot_id: 5,
             start_time: "19:00:00",
@@ -749,42 +735,14 @@ test("a lesson that ends while Today is open asks how it went at the next poll (
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-10-07T16:30:00Z"));
   try {
-    const agendaItem = {
-      key: "slot-4",
-      group_id: 5,
-      group_name: "Physics A",
-      subject_name: "Physics",
-      slot_id: 4,
-      lesson_id: null,
-      source: "plan",
-      start_time: "16:00:00",
-      starts_at: "2026-10-07T16:00:00Z",
-      ends_at: "2026-10-07T17:00:00Z",
-      duration_min: 60,
-      chapter_id: 2,
-      chapter_code: "2",
-      chapter_title: "Bonding",
-      topics: [],
-      local_date: "2026-10-07",
-      recorded: false,
-    };
     stubFetch(
       ONE_CLASS,
       null,
       [],
       overviewWith({
         week: { ...EMPTY_OVERVIEW.week, week_start: "2026-10-05", week_end: "2026-10-11" },
-        week_lessons: [
-          {
-            group_id: 5,
-            lesson_date: "2026-10-07",
-            start_time: "16:00:00",
-            chapter_title: "Bonding",
-            slot_id: 4,
-            recorded: false,
-          },
-        ],
-        agenda: [agendaItem] as TodayOverview["agenda"],
+        week_lessons: [BONDING_WEEK],
+        agenda: [BONDING_TODAY] as TodayOverview["agenda"],
       }),
     );
     renderDashboard();
@@ -808,19 +766,7 @@ test("a chapter put aside with Not now lets the day end with its sentence (T-115
       ...ONE_CLASS,
       classes: [classRow({ status: "on_track", predicted_grade: "8", score: 82 })],
       review_count: 0,
-      chapter_prompts: [
-        {
-          group_id: 5,
-          group_name: "Physics A",
-          subject_name: "Physics",
-          chapter_id: 9,
-          chapter_code: "4",
-          chapter_title: "Waves",
-          starts_on: "2026-10-01",
-          ends_on: "2026-10-20",
-          started: true,
-        },
-      ],
+      chapter_prompts: [WAVES_PROMPT],
     } as TodayView,
     null,
     [],

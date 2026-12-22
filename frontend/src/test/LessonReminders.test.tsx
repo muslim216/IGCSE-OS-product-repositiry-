@@ -198,15 +198,7 @@ test("Not now hides that lesson's reminder under its slot, and the section with 
 });
 
 test("a cancel refreshes the week on Today as well as the reminder (T-115)", async () => {
-  vi.stubGlobal(
-    "fetch",
-    vi.fn(async (input: RequestInfo | URL) => {
-      const url = new URL(String(input), "http://localhost");
-      if (url.pathname.endsWith("/cancel"))
-        return new Response(JSON.stringify({ shifted: true, moved: 1, message: null, plan: {} }));
-      return new Response(JSON.stringify([REMINDER]));
-    }),
-  );
+  stub([REMINDER], { shifted: true, moved: 1, message: null, plan: {} });
   const client = renderIt();
   client.setQueryData(["today-overview"], { week_lessons: [] });
   fireEvent.click(
