@@ -189,6 +189,6 @@ describe("filled controls", () => {
 
 describe("heading defaults", () => {
   test("the h1/h2 weight default is in @layer base, so utilities can override it", () => {
-    expect(css).toMatch(/@layer base\s*\{\s*h1,\s*h2\s*\{[^}]*font-weight:\s*600/);
+    expect(css).toMatch(/@layer base\s*\{\s*h1,\s*h2\s*\{[^}]*font-weight:\s*500/);
   });
 });

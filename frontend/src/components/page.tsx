@@ -9,10 +9,11 @@ import {
   type ReactNode,
 } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { AlertTriangle, ArrowLeft, Compass, RefreshCw } from "lucide-react";
+import { AlertTriangle, ArrowLeft, RefreshCw } from "lucide-react";
 import { Button, buttonClasses } from "./controls";
 import { Modal } from "./ui";
-import { AvoraGrain, AvoraLockup, GhostMark } from "./brand";
+import { AvoraLockup } from "./brand";
+import { LooseFeather } from "./drawings";
 import { friendlyError } from "../lib/errors";
 
 /* Page-level primitives: the title every screen opens with, and the states a
@@ -118,10 +119,7 @@ export function PageHeader({
           {eyebrow && <p className="avora-label mb-2">{eyebrow}</p>}
           {/* tabIndex -1: not a tab stop, but a page can move focus here after an
               action that changes what the page is about. */}
-          <h1
-            tabIndex={-1}
-            className="text-xl font-semibold leading-tight tracking-tight text-ink-900 outline-none"
-          >
+          <h1 tabIndex={-1} className="text-[28px] leading-tight text-ink-900 outline-none">
             {title}
           </h1>
           {meta && <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">{meta}</div>}
@@ -190,12 +188,12 @@ export function ErrorState({
   return (
     <div
       role="alert"
-      className="flex flex-col items-center rounded-xl border border-line bg-surface px-6 py-10 text-center"
+      className="flex flex-col items-center border-y border-line-strong px-6 py-10 text-center"
     >
-      <span className="grid h-10 w-10 place-items-center rounded-full bg-risk-100 text-risk-600">
+      <span className="text-risk-600">
         <AlertTriangle aria-hidden className="h-5 w-5" />
       </span>
-      <p className="mt-4 font-display text-lg text-ink-900">{title}</p>
+      <p className="mt-4 font-serif text-xl text-ink-900">{title}</p>
       <p className="mt-1 max-w-sm text-sm text-ink-500">{friendlyError(error)}</p>
       {onRetry && (
         <Button variant="secondary" size="sm" className="mt-5" onClick={onRetry}>
@@ -223,9 +221,7 @@ export function NotFoundState({
   useDocumentTitle("Not found");
   return (
     <div className="flex flex-col items-center px-6 py-16 text-center">
-      <span className="grid h-12 w-12 place-items-center rounded-full bg-brand-50 text-brand-600">
-        <Compass aria-hidden className="h-6 w-6" />
-      </span>
+      <LooseFeather className="h-20" />
       <h1 className="mt-5 text-2xl text-ink-900">{title}</h1>
       <p className="mt-2 max-w-sm text-ink-500">{body}</p>
       {back && (
@@ -244,21 +240,19 @@ export function NotFoundPage() {
   const navigate = useNavigate();
   return (
     <div className="flex min-h-screen flex-col overflow-x-hidden bg-canvas">
-      <AvoraGrain />
       <header className="mx-auto w-full max-w-5xl px-6 py-5">
         <Link to="/" aria-label="avora home" className="inline-block">
           <AvoraLockup />
         </Link>
       </header>
       <main className="relative mx-auto flex w-full max-w-5xl flex-1 items-center px-6">
-        <GhostMark className="-right-24 top-1/2 -translate-y-1/2" />
         <div className="relative py-20">
-          <p className="avora-label">Error 404</p>
+          <LooseFeather className="h-24" />
           <h1 className="mt-4 max-w-xl text-4xl leading-tight text-ink-900 sm:text-5xl">
             This page doesn't exist.
           </h1>
           <p className="mt-4 max-w-md text-lg text-ink-500">
-            The link may be old or mistyped. Nothing is lost — everything else is where you left it.
+            The link may be old or mistyped. Everything else is where you left it.
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
             <Link to="/" className={buttonClasses("primary", "lg")}>
@@ -365,7 +359,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
     if (!this.state.failed) return this.props.children;
     return (
       <div role="alert" className="flex flex-col items-center px-6 py-20 text-center">
-        <span className="grid h-12 w-12 place-items-center rounded-full bg-risk-100 text-risk-600">
+        <span className="text-risk-600">
           <AlertTriangle aria-hidden className="h-6 w-6" />
         </span>
         <h1 className="mt-5 text-2xl text-ink-900">Something went wrong on this page</h1>

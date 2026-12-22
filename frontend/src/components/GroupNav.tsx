@@ -9,8 +9,7 @@ import { Skeleton } from "./page";
     as the Groups page (`["groups"]`), so opening either warms the other.
     Loading, failure and "none yet" each say so: an empty silent list would read
     as a broken menu. `phone` is the larger touch-target version for the phone's
-    Groups panel. The current group has a bar and weight as well as a fill,
-    because the fill alone is barely visible against the sidebar. */
+    Groups panel. The current group is shown by a bar and by weight. */
 export function GroupLinks({
   phone = false,
   onNavigate,
@@ -37,14 +36,14 @@ export function GroupLinks({
                 onClick={onNavigate}
                 className={`avora-press flex ${tall} items-center gap-2.5 rounded-md border-l-2 text-sm transition ${pad} ${
                   current
-                    ? "border-brand-600 bg-surface-pressed font-semibold text-ink-900"
-                    : "border-transparent text-ink-700 hover:bg-surface-pressed/50 hover:text-ink-900"
+                    ? "border-ink-900 font-semibold text-ink-900"
+                    : "border-transparent text-ink-700 hover:bg-surface-muted hover:text-ink-900"
                 }`}
               >
                 <span
                   aria-hidden
                   data-swatch={groupColour(g.id)}
-                  className="h-[9px] w-[9px] shrink-0 rounded-[3px]"
+                  className="h-[9px] w-[9px] shrink-0 rounded-full"
                   style={{ backgroundColor: groupColour(g.id) }}
                 />
                 <span className="min-w-0 truncate">{g.name}</span>

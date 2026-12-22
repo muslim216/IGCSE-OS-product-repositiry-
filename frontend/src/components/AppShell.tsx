@@ -5,7 +5,7 @@ import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { LogOut, MoreHorizontal, Users, type LucideIcon } from "lucide-react";
 import { useAuth } from "../auth/AuthContext";
 import { InitialsAvatar } from "./ui";
-import { AvoraGrain, AvoraLockup } from "./brand";
+import { AvoraLockup } from "./brand";
 import ActivityMenu from "./ActivityMenu";
 import { ErrorBoundary } from "./page";
 import { useQuery } from "@tanstack/react-query";
@@ -65,25 +65,20 @@ function Brand() {
   return <AvoraLockup className="px-1" />;
 }
 
-function sidebarTone(flat: boolean, current: boolean) {
-  if (flat) {
-    return current
-      ? "border-l-2 border-brand-600 bg-surface-pressed font-semibold text-ink-900"
-      : "border-l-2 border-transparent text-ink-700 hover:bg-surface-pressed/50 hover:text-ink-900";
-  }
+function sidebarTone(current: boolean) {
   return current
-    ? "bg-brand-600 font-medium text-canvas"
-    : "text-ink-500 hover:bg-surface hover:text-ink-900";
+    ? "border-l-2 border-ink-900 font-semibold text-ink-900"
+    : "border-l-2 border-transparent text-ink-700 hover:bg-surface-muted hover:text-ink-900";
 }
 
-function SidebarLink({ item, flat = false }: Readonly<{ item: NavItem; flat?: boolean }>) {
+function SidebarLink({ item }: Readonly<{ item: NavItem }>) {
   const { pathname } = useLocation();
   const current = isCurrent(item, pathname);
   return (
     <Link
       to={item.to}
       aria-current={current ? "page" : undefined}
-      className={`avora-press flex items-center gap-2.5 rounded-md px-3 py-2 text-sm transition ${sidebarTone(flat, current)}`}
+      className={`avora-press flex items-center gap-2.5 rounded-md px-3 py-2 text-sm transition ${sidebarTone(current)}`}
     >
       <item.icon aria-hidden className="h-[18px] w-[18px] shrink-0" />
       {item.label}
@@ -95,10 +90,7 @@ function SidebarLink({ item, flat = false }: Readonly<{ item: NavItem; flat?: bo
     out of flow so nothing shifts. Weight changes too, so colour is never alone. */
 function CurrentBar() {
   return (
-    <span
-      aria-hidden
-      className="absolute left-1/2 top-0 h-0.5 w-6 -translate-x-1/2 rounded-full bg-brand-600"
-    />
+    <span aria-hidden className="absolute left-1/2 top-0 h-0.5 w-6 -translate-x-1/2 bg-ink-900" />
   );
 }
 
@@ -113,7 +105,7 @@ function BottomTab({ item, onNavigate }: { item: NavItem; onNavigate?: () => voi
       aria-current={current ? "page" : undefined}
       onClick={onNavigate}
       className={`relative flex min-h-[44px] flex-1 flex-col items-center justify-center gap-0.5 px-1 py-1.5 text-[11px] avora-press transition ${
-        current ? "font-semibold text-brand-600" : "font-medium text-ink-500 hover:text-ink-900"
+        current ? "font-semibold text-ink-900" : "font-medium text-ink-500 hover:text-ink-900"
       }`}
     >
       {current && <CurrentBar />}
@@ -147,7 +139,7 @@ function MoreTab({ items }: { items: NavItem[] }) {
         onClick={() => setOpen((v) => !v)}
         className={`relative flex min-h-[44px] flex-1 flex-col items-center justify-center gap-0.5 px-1 py-1.5 text-[11px] transition ${
           open || inside
-            ? "font-semibold text-brand-600"
+            ? "font-semibold text-ink-900"
             : "font-medium text-ink-500 hover:text-ink-900"
         }`}
       >
@@ -185,7 +177,7 @@ function MoreTab({ items }: { items: NavItem[] }) {
                   aria-current={current ? "page" : undefined}
                   onClick={() => setOpen(false)}
                   className={`flex items-center gap-2.5 px-3 py-2.5 text-sm transition ${
-                    current ? "font-medium text-brand-600" : "text-ink-700 hover:bg-surface-muted"
+                    current ? "font-semibold text-ink-900" : "text-ink-700 hover:bg-surface-muted"
                   }`}
                 >
                   <item.icon aria-hidden className="h-[18px] w-[18px] shrink-0" />
@@ -227,7 +219,7 @@ function GroupsTab({ items }: Readonly<{ items: NavItem[] }>) {
   const row = (on: boolean) =>
     `flex min-h-11 items-center gap-2.5 border-l-2 px-3 text-sm transition ${
       on
-        ? "border-brand-600 bg-surface-pressed font-semibold text-ink-900"
+        ? "border-ink-900 font-semibold text-ink-900"
         : "border-transparent text-ink-700 hover:bg-surface-muted"
     }`;
 
@@ -240,7 +232,7 @@ function GroupsTab({ items }: Readonly<{ items: NavItem[] }>) {
         aria-controls={panelId}
         onClick={() => setOpen((v) => !v)}
         className={`relative flex min-h-[44px] flex-1 flex-col items-center justify-center gap-0.5 px-1 py-1.5 text-[11px] transition ${
-          pageName ? "font-semibold text-brand-600" : "font-medium text-ink-500 hover:text-ink-900"
+          pageName ? "font-semibold text-ink-900" : "font-medium text-ink-500 hover:text-ink-900"
         }`}
       >
         {pageName && <CurrentBar />}
@@ -343,13 +335,8 @@ export default function AppShell({
       >
         Skip to main content
       </a>
-      <AvoraGrain />
       {/* Desktop: fixed left sidebar */}
-      <aside
-        className={`sticky top-0 hidden h-screen w-60 shrink-0 flex-col justify-between overflow-y-auto border-r border-line px-3 py-4 md:flex print:hidden ${
-          showGroups ? "bg-surface-muted" : "bg-canvas"
-        }`}
-      >
+      <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col justify-between overflow-y-auto border-r border-line bg-canvas px-3 py-4 md:flex print:hidden">
         <div className={`flex flex-col ${showGroups ? "gap-4" : "gap-8"}`}>
           <Brand />
           {/* A role heading over an empty list read as a broken sidebar (the
@@ -358,13 +345,11 @@ export default function AppShell({
           {mainNav.length > 0 && (
             <div className="flex flex-col gap-1">
               {!showGroups && (
-                <span className="px-3 text-[11px] font-semibold uppercase tracking-wider text-ink-500">
-                  {title}
-                </span>
+                <span className="px-3 pb-1 text-[13px] font-medium text-ink-500">{title}</span>
               )}
               <nav aria-label={`${title} navigation`} className="flex flex-col gap-0.5">
                 {mainNav.map((item) => (
-                  <SidebarLink key={item.to} item={item} flat={showGroups} />
+                  <SidebarLink key={item.to} item={item} />
                 ))}
                 {showGroups && <GroupNav />}
               </nav>
@@ -374,7 +359,7 @@ export default function AppShell({
 
         <div className="flex flex-col gap-1 border-t border-line pt-4">
           {bottomNav.map((item) => (
-            <SidebarLink key={item.to} item={item} flat={showGroups} />
+            <SidebarLink key={item.to} item={item} />
           ))}
 
           {/* An "AI Guidance" link pointed at /tutor — the Overview page, then called Today, whose
