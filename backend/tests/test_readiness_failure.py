@@ -232,8 +232,33 @@ async def test_one_subject_failing_keeps_the_others_and_prefers_a_retryable_fail
     }
 
 
-async def test_only_permanent_failures_raise_the_first_one(client, tutor, world, monkeypatch):
+async def _swap_the_groups_subjects(world, second_subject_id: int) -> None:  # noqa: F811
+    """Point the older group at the newer subject and the newer group at the
+    older one, so reading enrolments in group order gives subjects backwards."""
+    async with async_session() as session:
+        groups = {
+            g.subject_id: g
+            for g in await session.scalars(
+                select(Group).where(Group.subject_id.in_([world["subject_id"], second_subject_id]))
+            )
+        }
+        groups[world["subject_id"]].subject_id = second_subject_id
+        groups[second_subject_id].subject_id = world["subject_id"]
+        await session.commit()
+
+
+@pytest.mark.parametrize("groups_swapped", [False, True])
+async def test_only_permanent_failures_raise_the_first_one(
+    client, tutor, world, monkeypatch, groups_swapped
+):
+    """The first failure is the one from the lowest subject id, whatever order
+    the enrolments are stored in. Postgres may return an unordered DISTINCT
+    either way round, which failed this test at random (T-112). Swapping the
+    groups makes SQLite read the subjects backwards too, so without the ORDER BY
+    this fails here every time."""
     physics = await _second_subject(world)
+    if groups_swapped:
+        await _swap_the_groups_subjects(world, physics)
     first = AIOutputTruncatedError("cut off")
     outcomes = {world["subject_id"]: first, physics: AIOutputTruncatedError("also cut off")}
 
