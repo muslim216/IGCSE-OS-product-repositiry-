@@ -9251,6 +9251,51 @@
             "HTTPBearer": []
           }
         ]
+      },
+      "post": {
+        "tags": [
+          "subjects"
+        ],
+        "summary": "Add Subject",
+        "description": "A subject by its name, so a tutor can start a class before they have the\nsyllabus to hand (T-093). It has no chapters or topics until one is uploaded,\nso marks count and are returned as usual but feed no topic yet. 200, with the\nsubject as it stands, when the workspace already has this board and code.",
+        "operationId": "add_subject_api_v1_subjects_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubjectCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubjectOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
       }
     },
     "/api/v1/subjects/{subject_id}/topics": {
@@ -18312,6 +18357,48 @@
         "type": "object",
         "title": "OrganizationTimezoneUpdate"
       },
+      "PaperIn": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "default": ""
+          },
+          "exam_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exam Date"
+          }
+        },
+        "type": "object",
+        "title": "PaperIn"
+      },
+      "PaperOut": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "exam_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Exam Date"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "exam_date"
+        ],
+        "title": "PaperOut"
+      },
       "ParentChildFacts": {
         "properties": {
           "child_name": {
@@ -19164,9 +19251,42 @@
       "PlanInputsIn": {
         "properties": {
           "exam_date": {
-            "type": "string",
-            "format": "date",
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Exam Date"
+          },
+          "papers": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/PaperIn"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Papers"
+          },
+          "revision_start_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revision Start Date"
           },
           "lessons_per_week": {
             "type": "integer",
@@ -19195,11 +19315,11 @@
         },
         "type": "object",
         "required": [
-          "exam_date",
           "lessons_per_week",
           "lesson_minutes"
         ],
-        "title": "PlanInputsIn"
+        "title": "PlanInputsIn",
+        "description": "`papers` is the way in; a lone `exam_date` still works and becomes one paper\nnamed \"Exam\", so a client that predates papers keeps working (T-076). Counts,\nnames and the revision rule are checked in the service, so the tutor gets a\nplain message rather than a validation dump."
       },
       "PlanInputsOut": {
         "properties": {
@@ -19211,6 +19331,25 @@
             "type": "string",
             "format": "date",
             "title": "Exam Date"
+          },
+          "papers": {
+            "items": {
+              "$ref": "#/components/schemas/PaperOut"
+            },
+            "type": "array",
+            "title": "Papers"
+          },
+          "revision_start_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revision Start Date"
           },
           "lessons_per_week": {
             "type": "integer",
@@ -19284,6 +19423,7 @@
         "required": [
           "id",
           "exam_date",
+          "papers",
           "lessons_per_week",
           "lesson_minutes",
           "past_paper_start_date",
@@ -21973,6 +22113,47 @@
         ],
         "title": "StudentSubmissionView"
       },
+      "SubjectCreate": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "exam_board": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Exam Board"
+          },
+          "code": {
+            "type": "string",
+            "maxLength": 16,
+            "minLength": 1,
+            "title": "Code"
+          },
+          "level": {
+            "$ref": "#/components/schemas/SubjectLevel"
+          },
+          "grade_scale": {
+            "type": "string",
+            "maxLength": 16,
+            "minLength": 1,
+            "title": "Grade Scale"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "exam_board",
+          "code",
+          "level",
+          "grade_scale"
+        ],
+        "title": "SubjectCreate",
+        "description": "A subject a tutor names themselves, before any syllabus (T-093).\n\nThe same limits an applied syllabus is held to, so the two can never disagree\nabout what a subject's details may be. Everything is asked for and nothing\nassumed: no level or grade scale is guessed for them (AV-7, PROD-2)."
+      },
       "SubjectLevel": {
         "type": "string",
         "enum": [
@@ -22862,6 +23043,11 @@
                 "type": "null"
               }
             ]
+          },
+          "read_in_progress": {
+            "type": "boolean",
+            "title": "Read In Progress",
+            "default": false
           }
         },
         "type": "object",

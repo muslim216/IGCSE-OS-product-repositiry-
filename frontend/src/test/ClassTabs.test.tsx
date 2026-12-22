@@ -155,6 +155,7 @@ test("the plan offers to record a past lesson, not one still to come today", asy
     const due = {
       id: 9,
       title: "Atoms homework",
+      status: "published",
       due_at: "2027-01-14T12:00:00Z",
       submission_count: 2,
     };

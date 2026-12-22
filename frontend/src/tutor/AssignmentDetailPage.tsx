@@ -38,7 +38,7 @@ const SUBMISSION_STATUS: Record<string, { label: string; classes: string }> = {
   ai_failed: { label: "AI couldn't mark — mark it yourself", classes: "bg-risk-100 text-risk-600" },
   needs_review: { label: "Needs your review", classes: "bg-warn-100 text-warn-700" },
   auto_finalized: { label: "Marked automatically", classes: "bg-ok-100 text-ok-700" },
-  finalized: { label: "Finalized", classes: "bg-ok-100 text-ok-700" },
+  finalized: { label: "Returned", classes: "bg-ok-100 text-ok-700" },
 };
 
 /** Statuses where the tutor has something to decide. */

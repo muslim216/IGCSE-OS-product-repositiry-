@@ -522,14 +522,14 @@ test("a refetch with an unchanged next_step keeps what the tutor typed (boundari
 test("a refetch with an unchanged next_step keeps what the tutor typed (plan input)", async () => {
   onboarding = PLAN_FLOW();
   renderApp();
-  const exam = await screen.findByLabelText(/Exam date/);
+  const exam = await screen.findByLabelText("Paper 1 exam date");
   fireEvent.change(exam, { target: { value: "2027-05-01" } });
   await act(async () => {
     await client.invalidateQueries({ queryKey: ["onboarding"] });
   });
-  expect(await screen.findByLabelText(/Exam date/)).toHaveValue("2027-05-01");
-  expect(screen.getByRole("button", { name: "Save plan inputs" })).toHaveAccessibleDescription(
-    "Exam date, lessons a week and lesson length are needed to draft a plan.",
+  expect(await screen.findByLabelText("Paper 1 exam date")).toHaveValue("2027-05-01");
+  expect(screen.getByRole("button", { name: "Save" })).toHaveAccessibleDescription(
+    "Needs a paper with its date, lessons a week and lesson length.",
   );
 });
 

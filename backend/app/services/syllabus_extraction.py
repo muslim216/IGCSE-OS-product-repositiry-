@@ -12,6 +12,7 @@ They are tutor-entered (task 2.4, AV-11)."""
 
 from __future__ import annotations
 
+import logging
 import math
 import re
 from typing import Any
@@ -29,7 +30,6 @@ from app.schemas.syllabus import (
     CONTROL_CHARACTERS,
     EXAM_BOARD_MAX,
     GRADE_SCALE_MAX,
-    SUBJECT_CODE_MAX,
     SUBJECT_NAME_MAX,
     TOPIC_CODE_MAX,
     TOPIC_TITLE_MAX,
@@ -48,6 +48,8 @@ from app.services.ai import (
 )
 from app.services.grade_boundaries import normalise_grade_scale
 from app.services.job_errors import DocumentProblem, safe_job_error
+
+log = logging.getLogger("jobs")
 
 
 class ExtractedSubtopic(BaseModel):
@@ -104,18 +106,31 @@ class SyllabusExtractionResult(BaseModel):
     )
 
 
+#: Where an upload can be while a read is behind it. Anything else means the
+#: tutor has moved on: they corrected the draft by hand, or applied it.
+_AWAITING_A_READ = (SyllabusUploadStatus.extracting, SyllabusUploadStatus.extraction_failed)
+
+
 async def extract_syllabus(session: AsyncSession, payload: dict) -> None:
     upload_id = payload["syllabus_upload_id"]
     upload = await session.get(SyllabusUpload, upload_id)
     if upload is None:
         return
+    if upload.status not in _AWAITING_A_READ:
+        # The tutor fixed the draft by hand while this waited to try again.
+        # Reading now would replace their corrections.
+        return
     try:
         await _run_extraction(session, upload)
-        upload.status = SyllabusUploadStatus.review
-        upload.error = None
+        if upload.status in _AWAITING_A_READ:
+            upload.status = SyllabusUploadStatus.review
+            upload.error = None
     except Exception as exc:
-        upload.status = SyllabusUploadStatus.extraction_failed
-        upload.error = safe_job_error(exc)
+        # As it is now, not as it was when the read began.
+        await session.refresh(upload)
+        if upload.status in _AWAITING_A_READ:
+            upload.status = SyllabusUploadStatus.extraction_failed
+            upload.error = safe_job_error(exc)
         await session.commit()
         raise
 
@@ -175,6 +190,14 @@ async def _run_extraction(session: AsyncSession, upload: SyllabusUpload) -> None
     if not any(chapter.topics for chapter in result.chapters):
         raise DocumentProblem("No topics were found in the document")
 
+    # A read can take most of an hour, and the page lets the tutor correct an
+    # earlier draft meanwhile. Theirs stands. Locked until the job commits, so an
+    # edit arriving now waits and is saved over this one rather than under it.
+    await session.refresh(upload, with_for_update=True)
+    if upload.status not in _AWAITING_A_READ:
+        log.info("syllabus upload %s was corrected by hand; the new read is dropped", upload.id)
+        return
+
     # Through `SyllabusDraft`, so a sub-topic is stored with `children: []` like
     # every other node: the review page and the apply step read that list on
     # every node, and `ExtractedSubtopic` has none to dump.
@@ -221,29 +244,21 @@ def _cut(value: str, length: int) -> str:
     return value[:length].rstrip()
 
 
-# The fields the review page cannot edit, and their columns. They are cut to
-# fit on every path, never refused: a refusal would be a draft nobody could
-# ever apply. Each is visible to the tutor at review.
-_NOT_EDITABLE_ON_THE_PAGE = {
-    "exam_board": EXAM_BOARD_MAX,
-    "name": SUBJECT_NAME_MAX,
-    "code": SUBJECT_CODE_MAX,
-}
+# Names, cut to their columns on every path: a shortened name is harmless and
+# in front of the tutor at review. The subject code is not here. A cut code is
+# silently a different code, and could be another subject's, which apply would
+# then update instead of creating this one (T-034). It stays as read, the tutor
+# can edit it, and apply names it when it does not fit.
+_CUT_TO_FIT = {"exam_board": EXAM_BOARD_MAX, "name": SUBJECT_NAME_MAX}
 
 
 def _tidy(draft: dict) -> dict:
     """What every path does to a draft: strings made storable, the scale put in
-    its known form, and the fields the page cannot edit made to fit.
-
-    The subject code is tidied as free text, inner control characters and all,
-    unlike chapter and topic codes: those the tutor can correct when apply
-    names them, this one they cannot.
-    """
+    its known form, and the subject's names made to fit."""
     tidy = _tidy_strings(draft)
-    for field, length in _NOT_EDITABLE_ON_THE_PAGE.items():
-        value = draft.get(field)
-        if isinstance(value, str):
-            tidy[field] = _cut(_tidy_text(value, is_code=False), length)
+    for field, length in _CUT_TO_FIT.items():
+        if isinstance(tidy.get(field), str):
+            tidy[field] = _cut(tidy[field], length)
     tidy["grade_scale"] = _known_scale(tidy.get("grade_scale"))
     return tidy
 
@@ -272,9 +287,9 @@ def tidy_answer(answer: dict) -> dict:
     The read has been paid for and may have taken most of an hour, so nothing
     here refuses it (T-033). NUL and lone surrogates go everywhere (Postgres
     cannot store them), other control characters from free text. The exam
-    board, subject name and subject code are cut to fit by `_tidy`, as on every
-    path. Titles are cut here too: a shortened title is harmless and in front
-    of the tutor at review. Chapter and topic codes are never cut, because a
+    board and subject name are cut to fit by `_tidy`, as on every path. Titles
+    are cut here too: a shortened title is harmless and in front of the tutor
+    at review. Codes are never cut, because a
     cut code is silently a different code; an over-long one stays as read, the
     tutor can edit it, and apply names it. A grade scale is put in its known
     form, and one that is unknown and too long to store is left empty for the
@@ -346,7 +361,7 @@ _NODE_FIELDS = {
     "topics": "topic list",
     "children": "sub-topic list",
 }
-_OUR_OWN_WORDS = {"too_deep", "repeats_ancestor"}
+_OUR_OWN_WORDS = {"too_deep", "repeats_ancestor", "too_many_rows"}
 _NUMBER_PROBLEMS = {
     "finite_number",
     "greater_than",

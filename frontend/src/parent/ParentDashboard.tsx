@@ -222,21 +222,6 @@ export default function ParentDashboard() {
             error={readiness.error}
             onRetry={() => void readiness.refetch()}
           />
-          {/* Still reachable when the readiness read fails: not being able to
-              see a child is no reason to be unable to stop following them. */}
-          <DownloadChildData
-            key={`dl-${selected}`}
-            asker="parent"
-            studentId={selected!}
-            name={name}
-          />
-          <DeleteChildData
-            key={`del-${selected}`}
-            asker="parent"
-            studentId={selected!}
-            name={name}
-          />
-          <StopFollowing studentId={selected!} name={name} onDone={setStopped} />
         </>
       ) : (
         <>
@@ -292,20 +277,6 @@ export default function ParentDashboard() {
           <Section title="What you can do">
             <p className="max-w-prose text-sm text-ink-700">{whatYouCanDo(subjects)}</p>
           </Section>
-
-          <DownloadChildData
-            key={`dl-${selected}`}
-            asker="parent"
-            studentId={selected!}
-            name={name}
-          />
-          <DeleteChildData
-            key={`del-${selected}`}
-            asker="parent"
-            studentId={selected!}
-            name={name}
-          />
-          <StopFollowing studentId={selected!} name={name} onDone={setStopped} />
         </>
       )}
 
@@ -318,6 +289,29 @@ export default function ParentDashboard() {
 
       {selected !== null && (
         <ReportsPanel studentId={selected} audiences={["parent"]} canGenerate={false} />
+      )}
+
+      {/* Last on the page: rarely wanted, and one of them deletes. Still here when
+          the readiness read fails: not being able to see a child is no reason to
+          be unable to stop following them. */}
+      {!readiness.isLoading && name && (
+        <Section title="Data and access">
+          <div className="flex flex-col items-start gap-3">
+            <DownloadChildData
+              key={`dl-${selected}`}
+              asker="parent"
+              studentId={selected!}
+              name={name}
+            />
+            <DeleteChildData
+              key={`del-${selected}`}
+              asker="parent"
+              studentId={selected!}
+              name={name}
+            />
+            <StopFollowing studentId={selected!} name={name} onDone={setStopped} />
+          </div>
+        </Section>
       )}
     </div>
   );

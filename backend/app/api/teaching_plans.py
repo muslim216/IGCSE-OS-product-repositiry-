@@ -183,6 +183,10 @@ async def save_inputs(
     # "In the future" is the tutor's calendar, not the server's.
     org = await db.get(Organization, group.organization_id)
     today = now_in(effective_timezone(user.time_zone, org.timezone if org else None)).date()
+    # Only what the client sent: an old browser tab sends no `papers` and no
+    # `revision_start_date`, and "not sent" must not read as "clear it".
+    sent = body.model_dump(exclude_unset=True)
+    sent.setdefault("past_paper_start_date", None)
     try:
         await plans.save_plan_inputs(
             db,
@@ -190,7 +194,7 @@ async def save_inputs(
             organization_id=group.organization_id,
             group_id=group.id,
             today=today,
-            **body.model_dump(),
+            **sent,
         )
     except plans.PlanInputError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(exc)) from exc

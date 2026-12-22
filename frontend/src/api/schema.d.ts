@@ -3117,7 +3117,14 @@ export interface paths {
         /** List Subjects */
         get: operations["list_subjects_api_v1_subjects_get"];
         put?: never;
-        post?: never;
+        /**
+         * Add Subject
+         * @description A subject by its name, so a tutor can start a class before they have the
+         *     syllabus to hand (T-093). It has no chapters or topics until one is uploaded,
+         *     so marks count and are returned as usual but feed no topic yet. 200, with the
+         *     subject as it stands, when the workspace already has this board and code.
+         */
+        post: operations["add_subject_api_v1_subjects_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6394,6 +6401,26 @@ export interface components {
             /** Timezone */
             timezone?: string | null;
         };
+        /** PaperIn */
+        PaperIn: {
+            /**
+             * Name
+             * @default
+             */
+            name: string;
+            /** Exam Date */
+            exam_date?: string | null;
+        };
+        /** PaperOut */
+        PaperOut: {
+            /** Name */
+            name: string;
+            /**
+             * Exam Date
+             * Format: date
+             */
+            exam_date: string;
+        };
         /** ParentChildFacts */
         ParentChildFacts: {
             /** Child Name */
@@ -6660,13 +6687,20 @@ export interface components {
             /** Weeks To Exam */
             weeks_to_exam: number | null;
         };
-        /** PlanInputsIn */
+        /**
+         * PlanInputsIn
+         * @description `papers` is the way in; a lone `exam_date` still works and becomes one paper
+         *     named "Exam", so a client that predates papers keeps working (T-076). Counts,
+         *     names and the revision rule are checked in the service, so the tutor gets a
+         *     plain message rather than a validation dump.
+         */
         PlanInputsIn: {
-            /**
-             * Exam Date
-             * Format: date
-             */
-            exam_date: string;
+            /** Exam Date */
+            exam_date?: string | null;
+            /** Papers */
+            papers?: components["schemas"]["PaperIn"][] | null;
+            /** Revision Start Date */
+            revision_start_date?: string | null;
             /** Lessons Per Week */
             lessons_per_week: number;
             /** Lesson Minutes */
@@ -6683,6 +6717,10 @@ export interface components {
              * Format: date
              */
             exam_date: string;
+            /** Papers */
+            papers: components["schemas"]["PaperOut"][];
+            /** Revision Start Date */
+            revision_start_date?: string | null;
             /** Lessons Per Week */
             lessons_per_week: number;
             /** Lesson Minutes */
@@ -7572,6 +7610,25 @@ export interface components {
             marks: components["schemas"]["StudentMarkRow"][];
         };
         /**
+         * SubjectCreate
+         * @description A subject a tutor names themselves, before any syllabus (T-093).
+         *
+         *     The same limits an applied syllabus is held to, so the two can never disagree
+         *     about what a subject's details may be. Everything is asked for and nothing
+         *     assumed: no level or grade scale is guessed for them (AV-7, PROD-2).
+         */
+        SubjectCreate: {
+            /** Name */
+            name: string;
+            /** Exam Board */
+            exam_board: string;
+            /** Code */
+            code: string;
+            level: components["schemas"]["SubjectLevel"];
+            /** Grade Scale */
+            grade_scale: string;
+        };
+        /**
          * SubjectLevel
          * @description The qualification a subject is taught for (AV-7).
          *
@@ -7891,6 +7948,11 @@ export interface components {
              */
             created_at: string;
             draft: components["schemas"]["SyllabusDraft-Output"] | null;
+            /**
+             * Read In Progress
+             * @default false
+             */
+            read_in_progress: boolean;
         };
         /** SyllabusUploadOut */
         SyllabusUploadOut: {
@@ -14467,6 +14529,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SubjectOut"][];
+                };
+            };
+        };
+    };
+    add_subject_api_v1_subjects_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SubjectCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubjectOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

@@ -1,5 +1,6 @@
 import { render } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, vi } from "vitest";
 import TeachingPlanView from "../tutor/TeachingPlanView";
 
@@ -98,11 +99,13 @@ export function stubPlanApi(
   );
 }
 
-export function renderView() {
+export function renderView(props: Partial<Parameters<typeof TeachingPlanView>[0]> = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
-      <TeachingPlanView groupId={5} subjectId={3} />
+      <MemoryRouter>
+        <TeachingPlanView groupId={5} subjectId={3} {...props} />
+      </MemoryRouter>
     </QueryClientProvider>,
   );
 }
