@@ -30,7 +30,7 @@ import { SyllabusOutline, countDescendants } from "./SyllabusOutline";
 /** Each status as a short chip, and in the words a tutor would use. The tone
  *  carries meaning only alongside the words, never instead of them (UX-15). */
 const STATUS: Record<string, { label: string; tone: string }> = {
-  extracting: { label: "Reading it now…", tone: "bg-surface-muted text-ink-700" },
+  extracting: { label: "Reading it now…", tone: "text-ink-700" },
   extraction_failed: { label: "Couldn't read it", tone: "bg-risk-100 text-risk-600" },
   review: { label: "Ready for you to check", tone: "bg-warn-100 text-warn-700" },
   applied: { label: "In use", tone: "bg-ok-100 text-ok-700" },

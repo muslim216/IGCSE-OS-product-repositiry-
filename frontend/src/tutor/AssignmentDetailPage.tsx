@@ -32,8 +32,8 @@ interface EditableQuestion extends QuestionIn {
 
 /** A submission's state, in words — never the raw enum. */
 const SUBMISSION_STATUS: Record<string, { label: string; classes: string }> = {
-  submitted: { label: "Waiting to be marked", classes: "bg-surface-muted text-ink-700" },
-  marking: { label: "Being marked…", classes: "bg-surface-muted text-ink-700" },
+  submitted: { label: "Waiting to be marked", classes: "text-ink-700" },
+  marking: { label: "Being marked…", classes: "text-ink-700" },
   ai_marked: { label: "AI draft ready", classes: "bg-warn-100 text-warn-700" },
   ai_failed: { label: "AI couldn't mark — mark it yourself", classes: "bg-risk-100 text-risk-600" },
   needs_review: { label: "Needs your review", classes: "bg-warn-100 text-warn-700" },
@@ -200,9 +200,7 @@ export default function AssignmentDetailPage() {
         }}
         meta={
           <>
-            <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${status.classes}`}>
-              {status.label}
-            </span>
+            <span className={`py-0.5 text-xs font-medium ${status.classes}`}>{status.label}</span>
             {a.question_range && (
               <span className="text-ink-500">Questions: {a.question_range}</span>
             )}
@@ -501,7 +499,7 @@ export default function AssignmentDetailPage() {
                 const needsTutor = NEEDS_TUTOR.has(s.status);
                 const badge = SUBMISSION_STATUS[s.status] ?? {
                   label: "In progress",
-                  classes: "bg-surface-muted text-ink-700",
+                  classes: "text-ink-700",
                 };
                 return (
                   <li
@@ -515,9 +513,7 @@ export default function AssignmentDetailPage() {
                           {s.total_final}/{s.total_max}
                         </span>
                       ) : (
-                        <span
-                          className={`rounded-full px-2 py-0.5 text-xs font-medium ${badge.classes}`}
-                        >
+                        <span className={`py-0.5 text-xs font-medium ${badge.classes}`}>
                           {badge.label}
                         </span>
                       )}

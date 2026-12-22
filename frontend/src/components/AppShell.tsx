@@ -176,8 +176,10 @@ function MoreTab({ items }: { items: NavItem[] }) {
                   role="menuitem"
                   aria-current={current ? "page" : undefined}
                   onClick={() => setOpen(false)}
-                  className={`flex items-center gap-2.5 px-3 py-2.5 text-sm transition ${
-                    current ? "font-semibold text-ink-900" : "text-ink-700 hover:bg-surface-muted"
+                  className={`flex items-center gap-2.5 border-l-2 px-3 py-2.5 text-sm transition ${
+                    current
+                      ? "border-ink-900 font-semibold text-ink-900"
+                      : "border-transparent text-ink-700 hover:bg-surface-muted forced-colors:border-l-[Canvas]"
                   }`}
                 >
                   <item.icon aria-hidden className="h-[18px] w-[18px] shrink-0" />

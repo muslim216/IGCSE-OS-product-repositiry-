@@ -37,9 +37,9 @@ export default function ExamsPage() {
           />
         </SectionCard>
       ) : (
-        // `p-0!`, not `p-0`: SectionCard always carries `py-5`, and a plain `p-0`
-        // sets the same property in the same layer, so whichever Tailwind emits
-        // last wins and the table could sit away from the section's line. The important modifier is the override that holds.
+        // `p-0!`, not `p-0`: SectionCard always carries `py-5`, which Tailwind
+        // emits after `p-0`, so a plain `p-0` would leave the table away from the
+        // section's line. The important modifier is the override that holds.
         <SectionCard className="overflow-x-auto p-0!">
           <table className="w-full text-sm">
             <caption className="sr-only">Your exam scores</caption>

@@ -24,7 +24,7 @@ const CONFIDENCE_NOTE: Record<string, string> = {
 };
 
 function Badge({ children }: { children: string }) {
-  return <span className="shrink-0 text-xs text-ink-500">{children}</span>;
+  return <span className="shrink-0 text-xs font-medium text-ink-700">{children}</span>;
 }
 
 export function SubjectReadinessCard({

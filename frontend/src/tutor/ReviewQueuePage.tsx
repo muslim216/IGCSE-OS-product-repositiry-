@@ -97,7 +97,7 @@ export default function ReviewQueuePage() {
                         </span>
                         <span className="text-ink-500">{item.student_name}</span>
                       </span>
-                      <span className="flex shrink-0 items-center gap-2 text-xs">
+                      <span className="flex shrink-0 items-center gap-3 text-xs">
                         {item.unsure_count > 0 && (
                           <span className="rounded-full bg-warn-100 px-2 py-0.5 font-medium text-warn-700">
                             {item.unsure_count} {item.unsure_count === 1 ? "mark" : "marks"} to

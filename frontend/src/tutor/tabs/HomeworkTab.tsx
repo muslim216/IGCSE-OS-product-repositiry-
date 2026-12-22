@@ -18,11 +18,7 @@ function StatusBadge({ status, submissionCount }: { status: string; submissionCo
       </span>
     );
   const known = assignmentStatus(status);
-  return (
-    <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${known.classes}`}>
-      {known.label}
-    </span>
-  );
+  return <span className={`py-0.5 text-xs font-medium ${known.classes}`}>{known.label}</span>;
 }
 
 export default function HomeworkTab() {

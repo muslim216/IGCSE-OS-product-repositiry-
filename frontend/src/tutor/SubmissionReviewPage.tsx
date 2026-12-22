@@ -36,8 +36,8 @@ const CONFIDENCE_STYLE: Record<string, string> = {
   high: "bg-ok-100 text-ok-700",
   medium: "bg-ok-100 text-ok-700",
   low: "bg-warn-100 text-warn-700",
-  unsure: "bg-surface-muted text-ink-500",
-  tutor_only: "bg-surface-muted text-ink-500",
+  unsure: "text-ink-500",
+  tutor_only: "text-ink-500",
 };
 
 const CONFIDENCE_LABEL: Record<string, string> = {
@@ -50,8 +50,8 @@ const CONFIDENCE_LABEL: Record<string, string> = {
 
 /** The submission's state, as the header badge says it. */
 const STATUS_BADGE: Record<string, { label: string; classes: string }> = {
-  submitted: { label: "Waiting to be marked", classes: "bg-surface-muted text-ink-700" },
-  marking: { label: "Being marked", classes: "bg-surface-muted text-ink-700" },
+  submitted: { label: "Waiting to be marked", classes: "text-ink-700" },
+  marking: { label: "Being marked", classes: "text-ink-700" },
   ai_marked: { label: "AI draft ready", classes: "bg-warn-100 text-warn-700" },
   ai_failed: { label: "AI couldn't mark this", classes: "bg-risk-100 text-risk-600" },
   needs_review: { label: "Needs your review", classes: "bg-warn-100 text-warn-700" },
@@ -460,9 +460,7 @@ export default function SubmissionReviewPage() {
         meta={
           <>
             {status && (
-              <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${status.classes}`}>
-                {status.label}
-              </span>
+              <span className={`py-0.5 text-xs font-medium ${status.classes}`}>{status.label}</span>
             )}
             {inQueue && position >= 0 && (
               <span className="text-ink-500">
@@ -992,13 +990,13 @@ function QuestionCard({
             — {mark.text_summary} ({mark.max_marks} {mark.max_marks === 1 ? "mark" : "marks"})
           </span>
         </span>
-        <div className="flex shrink-0 gap-1">
+        <div className="flex shrink-0 gap-4">
           {/* An AI mark still waiting for the tutor's sign-off has not counted
               yet, even though it is pre-filled (marking_auto_finalize off). */}
           {mark.auto_finalized && !mark.needs_review && (
             <span className="rounded-full bg-ok-100 px-2 py-0.5 text-xs text-ok-700">Counted</span>
           )}
-          <span className={`rounded-full px-2 py-0.5 text-xs ${CONFIDENCE_STYLE[confidence]}`}>
+          <span className={`py-0.5 text-xs ${CONFIDENCE_STYLE[confidence]}`}>
             {CONFIDENCE_LABEL[confidence]}
           </span>
         </div>
