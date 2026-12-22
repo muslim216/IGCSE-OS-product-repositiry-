@@ -150,14 +150,8 @@ export default function NeedsYou({
   const shownRemarks = remarks.slice(0, SHOWN);
   const shownRest = rest.slice(0, SHOWN - shownRemarks.length);
   return (
-    <section
-      aria-labelledby="needs-you-heading"
-      className="border-t border-line-strong pt-5"
-    >
-      <h2
-        id="needs-you-heading"
-        className="mb-3 flex items-baseline gap-2 text-xl text-ink-900"
-      >
+    <section aria-labelledby="needs-you-heading" className="border-t border-line-strong pt-5">
+      <h2 id="needs-you-heading" className="mb-3 flex items-baseline gap-2 text-xl text-ink-900">
         Needs you{" "}
         <span className="font-sans text-[15px] font-medium text-ink-500 tabular-nums">
           {waiting}
