@@ -337,7 +337,7 @@ function wingOpen(c: Ctx, { w }: Size, rows: Row[], grown: number, time: number)
   c.lineWidth = 0.9;
   lines.forEach((line, i) => {
     const row = rows[i];
-    const [x, y] = line[line.length - 1];
+    const [x, y] = line.at(-1) as Point;
     c.beginPath();
     c.moveTo(x, y);
     c.bezierCurveTo(x - 30, row.bottom + 1, row.right - 40, row.bottom, row.right - 80, row.bottom);
@@ -538,7 +538,7 @@ export function roundedPath(corners: readonly Point[]): string {
       `${b[0] + ((p[0] - b[0]) / length) * r} ${b[1] + ((p[1] - b[1]) / length) * r}`;
     d += `L${toward(a, before)}Q${b.join(" ")} ${toward(n, after)}`;
   }
-  return `${d}L${corners[corners.length - 1].join(" ")}`;
+  return `${d}L${corners.at(-1)?.join(" ")}`;
 }
 
 /* ------------------------------------------------------------------------ start */
@@ -880,7 +880,7 @@ export function startLanding(
         [left, floor],
       ];
     }
-    const gutter = parseFloat(getComputedStyle(wrap).paddingLeft) || 0;
+    const gutter = Number.parseFloat(getComputedStyle(wrap).paddingLeft) || 0;
     const left = edge.left + gutter * 0.45;
     const right = Math.min(width, edge.right) - gutter * 0.45;
     const ground = box(feet).bottom;
@@ -975,7 +975,7 @@ export function startLanding(
   });
   layout.observe(root);
   let stopped = false;
-  document.fonts?.ready.then(() => {
+  void document.fonts?.ready.then(() => {
     if (!stopped) route();
   });
 

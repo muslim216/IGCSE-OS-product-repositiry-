@@ -49,7 +49,7 @@ function Hero({
   const names = [...RINGS, { name: "Your teaching plan", note: "What to teach, and when" }];
   return (
     <section className="sl-hero">
-      <canvas data-scene="hero" aria-hidden />
+      <Picture scene="hero" />
       <div className="sl-wrap">
         <div className="sl-copy">
           <h1>Everything your practice needs, in one place</h1>
@@ -87,6 +87,16 @@ function Hero({
         <span className="sr-only"> the pictures</span>
       </button>
     </section>
+  );
+}
+
+/** One of the drawings. The words around it say everything it shows, so it is
+    hidden from a screen reader by a wrapper that takes no part in the layout. */
+function Picture({ scene }: Readonly<{ scene: string }>) {
+  return (
+    <span aria-hidden className="contents">
+      <canvas data-scene={scene} />
+    </span>
   );
 }
 
@@ -143,7 +153,7 @@ function PlanSection() {
 function PartsSection() {
   return (
     <section className="sl-section">
-      <canvas data-scene="wing" aria-hidden />
+      <Picture scene="wing" />
       <div className="sl-wrap">
         <h2 className="sl-narrow">Six parts of the job, around one plan</h2>
         <ul className="sl-parts">
@@ -181,7 +191,7 @@ function ReadySection({
             return (
               <li key={name}>
                 <div data-scene={i === 0 ? "feet" : undefined}>
-                  <canvas data-scene="student" aria-hidden />
+                  <Picture scene="student" />
                 </div>
                 <b>{name}</b> <small className={word === NEEDS_HELP ? "sl-help" : ""}>{word}</small>
               </li>
@@ -204,7 +214,7 @@ function ViewsSection() {
         <div className="sl-views" data-scene="views">
           {VIEWS.map(({ who, rows }) => (
             <div key={who}>
-              <canvas data-scene="view" aria-hidden />
+              <Picture scene="view" />
               <h3>{who}</h3>
               <dl>
                 {rows.map(([label, value]) => (
@@ -300,7 +310,7 @@ export default function LandingPage() {
         <PricingSection />
         <Frieze />
         <section className="sl-end">
-          <canvas data-scene="door" aria-hidden />
+          <Picture scene="door" />
           <div className="sl-door">
             <h2>Start with one class</h2>
             <StartLink />
