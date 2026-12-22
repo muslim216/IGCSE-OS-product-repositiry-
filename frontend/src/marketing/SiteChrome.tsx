@@ -1,189 +1,87 @@
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { Menu, X } from "lucide-react";
 import { useDocumentTitle } from "../components/page";
 import { SITE } from "../lib/site";
 
-/* The public site's header and footer. Shared by the landing page, the legal
-   pages and anything else a signed-out visitor can reach, so the company looks
-   like one company from every entry point. The look is ink and indigo: white
-   ground, hairlines, small radii. */
+/* The public site's header and footer. Shared by the landing page and the legal
+   pages, so the company looks like one company from every entry point. There are
+   only three links, so a phone gets the same menu as a laptop and nothing is
+   hidden behind a button. */
 
-/* Button shapes for the public pages. The colours are fixed because they only
-   appear on these pages. Press is a 140ms scale, transform only, and is off
-   under reduced motion. The radius is written out (not `rounded-lg`) and there
-   is no `border` on the filled buttons, so the app's card selectors and the
-   global border-colour rule never match them. */
-const BTN =
-  "inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-[8px] text-sm font-medium transition-[transform,background-color,border-color] duration-150 motion-safe:active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7c74f0]";
-export const BTN_PRIMARY = `${BTN} h-11 bg-[#4f46c8] px-5 text-white hover:bg-[#3e37a6]`;
-export const BTN_GHOST = `${BTN} lp-btn-ghost h-11 border bg-surface px-5 text-[#18181b] hover:bg-[#f6f6f7]`;
-export const BTN_NAV = `${BTN} h-11 bg-[#4f46c8] px-4 text-white hover:bg-[#3e37a6]`;
-
-const NAV: { href: string; label: string }[] = [
-  { href: "/#how-it-works", label: "How it works" },
-  { href: "/#faq", label: "FAQ" },
-];
-
-function Wordmark() {
-  return <span className="text-lg font-bold tracking-[-0.03em] text-ink-900">avora</span>;
-}
-
+const WRAP = "mx-auto max-w-[1320px] px-[max(6.5vw,24px)]";
 const NAV_LINK =
-  "inline-flex min-h-11 items-center text-sm text-ink-500 transition-colors hover:text-ink-900";
+  "inline-flex min-h-11 items-center text-base text-ink-900 underline-offset-[5px] hover:underline";
 
 export function SiteHeader() {
-  const [open, setOpen] = useState(false);
   return (
-    <header className="sticky top-0 z-30 border-b border-line bg-canvas/90 backdrop-blur-md">
-      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-6 px-6">
-        <Link to="/" aria-label="avora home" className="inline-flex min-h-11 items-center">
-          <Wordmark />
+    <header className="absolute inset-x-0 top-0 z-30">
+      <div className={`${WRAP} flex flex-wrap items-center justify-between gap-x-6 pt-6`}>
+        <Link
+          to="/"
+          aria-label="avora home"
+          className="inline-flex min-h-11 items-center gap-3 font-[family-name:var(--font-serif)] text-[30px] leading-none text-ink-900"
+        >
+          <svg width="25" height="30" viewBox="0 0 25 30" aria-hidden className="text-brand-600">
+            <path
+              d="M2 28V13C2 8 7 4 12.5 1.5 18 4 23 8 23 13v15z"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.7"
+            />
+          </svg>
+          avora
         </Link>
-        <nav aria-label="Site" className="hidden items-center gap-7 md:flex">
-          {NAV.map((item) => (
-            <a key={item.href} href={item.href} className={NAV_LINK}>
-              {item.label}
-            </a>
-          ))}
-        </nav>
-        <div className="flex items-center gap-2">
-          <Link to="/login" className={`${NAV_LINK} whitespace-nowrap px-3 max-sm:hidden`}>
+        <nav aria-label="Site" className="flex gap-[clamp(18px,2.4vw,36px)]">
+          <Link to="/#plan" className={NAV_LINK}>
+            How it works
+          </Link>
+          <Link to="/#pricing" className={NAV_LINK}>
+            Pricing
+          </Link>
+          <Link to="/login" className={NAV_LINK}>
             Sign in
           </Link>
-          <Link to="/signup" className={BTN_NAV}>
-            Start as a tutor
-          </Link>
-          <button
-            type="button"
-            aria-expanded={open}
-            aria-controls={open ? "site-menu" : undefined}
-            aria-label={open ? "Close menu" : "Open menu"}
-            onClick={() => setOpen((v) => !v)}
-            className="grid h-11 w-11 place-items-center rounded-lg text-ink-700 hover:bg-surface-muted md:hidden"
-          >
-            {open ? (
-              <X aria-hidden className="h-5 w-5" />
-            ) : (
-              <Menu aria-hidden className="h-5 w-5" />
-            )}
-          </button>
-        </div>
-      </div>
-      {open && (
-        <nav
-          id="site-menu"
-          aria-label="Site"
-          className="border-t border-line bg-canvas px-6 py-4 md:hidden"
-        >
-          <ul className="space-y-1">
-            {NAV.map((item) => (
-              <li key={item.href}>
-                <a
-                  href={item.href}
-                  onClick={() => setOpen(false)}
-                  className={`${NAV_LINK} w-full px-2 hover:bg-surface-muted`}
-                >
-                  {item.label}
-                </a>
-              </li>
-            ))}
-            <li>
-              <Link to="/login" className={`${NAV_LINK} w-full px-2 hover:bg-surface-muted`}>
-                Sign in
-              </Link>
-            </li>
-          </ul>
-          <Link to="/signup" className={`${BTN_NAV} mt-3 w-full`}>
-            Start as a tutor
-          </Link>
         </nav>
-      )}
+      </div>
     </header>
   );
 }
 
-const FOOTER: { heading: string; links: { to: string; label: string }[] }[] = [
-  {
-    heading: "Product",
-    links: [
-      { to: "/#how-it-works", label: "How it works" },
-      { to: "/#faq", label: "FAQ" },
-    ],
-  },
-  {
-    heading: "Get started",
-    links: [
-      { to: "/signup", label: "Start as a tutor" },
-      { to: "/login", label: "Sign in" },
-    ],
-  },
-  {
-    heading: "Legal",
-    links: [{ to: "/privacy", label: "Privacy policy" }],
-  },
-];
+const FOOT_LINK =
+  "inline-flex min-h-11 items-center underline underline-offset-4 hover:text-ink-900";
 
-const FOOT_LINK = "inline-block py-1 text-ink-700 transition-colors hover:text-ink-900";
-
-export function SiteFooter() {
+export function SiteFooter({ note }: Readonly<{ note?: string }>) {
   return (
-    <footer className="border-t border-line bg-canvas">
-      <div className="mx-auto grid max-w-6xl gap-10 px-6 py-14 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1fr]">
-        <div>
-          <Wordmark />
-          <p className="mt-4 max-w-xs text-sm leading-relaxed text-ink-500">
-            Marking, readiness and reporting for IGCSE tutors, with the tutor in charge.
-          </p>
+    <footer className="relative z-[4] bg-canvas">
+      <div
+        className={`${WRAP} flex flex-wrap items-center justify-between gap-x-7 gap-y-1 py-7 text-[15px] text-ink-700`}
+      >
+        <span>
+          © {SITE.copyrightYear} {SITE.legalName}, one place for a tutor's whole practice
+        </span>
+        <span className="flex flex-wrap gap-x-5">
+          <Link to="/privacy" className={FOOT_LINK}>
+            Privacy
+          </Link>
           {SITE.contactEmail && (
-            <a
-              href={`mailto:${SITE.contactEmail}`}
-              className="mt-4 inline-block text-sm text-brand-700 hover:underline"
-            >
+            <a href={`mailto:${SITE.contactEmail}`} className={FOOT_LINK}>
               {SITE.contactEmail}
             </a>
           )}
-        </div>
-        {FOOTER.map((col) => (
-          <div key={col.heading}>
-            <p className="text-sm font-medium text-ink-900">{col.heading}</p>
-            <ul className="mt-4 space-y-1.5 text-sm">
-              {col.links.map((l) => (
-                <li key={l.label}>
-                  {l.to.startsWith("/#") ? (
-                    <a href={l.to} className={FOOT_LINK}>
-                      {l.label}
-                    </a>
-                  ) : (
-                    <Link to={l.to} className={FOOT_LINK}>
-                      {l.label}
-                    </Link>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </div>
-        ))}
-      </div>
-      <div className="border-t border-line">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-6 py-5 text-xs text-ink-500">
-          <span>
-            © {SITE.copyrightYear} {SITE.legalName}. All rights reserved.
-          </span>
-          <span>Built for IGCSE tutors, their students and their families.</span>
-        </div>
+        </span>
+        {note && <span>{note}</span>}
       </div>
     </footer>
   );
 }
 
 /** A public page: header, content, footer, titled tab. */
-export function PublicPage({ title, children }: { title: string; children: ReactNode }) {
+export function PublicPage({ title, children }: Readonly<{ title: string; children: ReactNode }>) {
   useDocumentTitle(title);
   return (
     <div className="lp flex min-h-screen flex-col bg-canvas">
       <SiteHeader />
-      <main className="flex-1">{children}</main>
+      <main className="flex-1 pt-24">{children}</main>
       <SiteFooter />
     </div>
   );
