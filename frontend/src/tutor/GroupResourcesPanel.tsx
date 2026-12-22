@@ -135,7 +135,7 @@ function ResourcesPanel({ groupId }: { groupId: number }) {
   );
 
   return (
-    <div className="mx-auto flex max-w-[960px] flex-col gap-6">
+    <div className="mx-auto flex w-full max-w-[960px] flex-col gap-6">
       {resources.isLoading ? (
         <SectionSkeleton rows={3} label="Loading files and recordings" />
       ) : resources.isError ? (

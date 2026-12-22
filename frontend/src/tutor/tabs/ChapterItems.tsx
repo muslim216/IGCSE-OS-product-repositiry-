@@ -99,7 +99,7 @@ export function ChapterItems<T>({
   const named = groups.filter((g) => g.name !== null);
   const shown = chapter === "all" ? groups : groups.filter((g) => g.key === chapter);
   return (
-    <div className="mx-auto flex max-w-[960px] flex-col gap-6">
+    <div className="mx-auto flex w-full max-w-[960px] flex-col gap-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         {action}
         {named.length > 1 && (

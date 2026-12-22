@@ -14,6 +14,24 @@ export interface ChapterGroup<T> {
 
 const OTHER = "Not in the plan";
 
+/** Where a chapter stands: "Done 13 Nov", "Starts 25 Jan", "Teaching now ·
+ *  lesson 2 of 8". A chapter whose lessons passed unrecorded (the plan's
+ *  "behind") says so rather than being called done or current. */
+function chapterSub(state: string, own: readonly PlanSlot[], today: string): string {
+  switch (state) {
+    case "taught":
+      return `Done ${formatCalendarDate(own.at(-1)!.scheduled_date)}`;
+    case "next":
+      return `Starts ${formatCalendarDate(own[0].scheduled_date)}`;
+    case "now": {
+      const reached = own.filter((s) => s.scheduled_date <= today).length;
+      return reached > 0 ? `Teaching now · lesson ${reached} of ${own.length}` : "Teaching now";
+    }
+    default:
+      return "Not all lessons recorded";
+  }
+}
+
 /** Puts a class's homework, tests or materials under the chapter of the lesson
  *  each belongs to: the last lesson on or before its day (`strict`: before it,
  *  for homework due on a lesson's day, which was set at the lesson before).
@@ -54,14 +72,12 @@ export function groupByChapter<T>(
     .reverse()
     .map((c) => {
       const own = lessons.filter((s) => s.chapter_id === c.id);
-      let sub: string;
-      if (c.state === "taught") sub = `Done ${formatCalendarDate(own.at(-1)!.scheduled_date)}`;
-      else if (c.state === "next") sub = `Starts ${formatCalendarDate(own[0].scheduled_date)}`;
-      else {
-        const reached = own.filter((s) => s.scheduled_date <= today).length;
-        sub = reached > 0 ? `Teaching now · lesson ${reached} of ${own.length}` : "Teaching now";
-      }
-      return { key: `c${c.id}`, name: c.name, sub, items: byChapter.get(c.id)!.sort(newestFirst) };
+      return {
+        key: `c${c.id}`,
+        name: c.name,
+        sub: chapterSub(c.state, own, today),
+        items: byChapter.get(c.id)!.sort(newestFirst),
+      };
     });
   if (other.length > 0)
     groups.push({ key: "other", name: OTHER, sub: null, items: other.sort(newestFirst) });
