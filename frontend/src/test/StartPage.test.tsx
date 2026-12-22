@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, useLocation, useNavigate } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
@@ -17,6 +17,8 @@ let hidden: string[];
 let failLessons: number;
 let failSyllabus: boolean;
 let failOnboarding: boolean;
+let failUpload: boolean;
+let failList: boolean;
 let homework: { id: number; title: string }[];
 
 const OFF = { key: "account_basics", kind: "defaulted", state: "set_by_you" };
@@ -71,6 +73,18 @@ function stub() {
         return method === "GET" ? json({ keys: hidden }) : new Response(null, { status: 204 });
       }
       if (path === "/subjects" && method === "POST") return json({ id: 3, ...body }, 201);
+      if (path === "/groups" && method === "GET")
+        return json(
+          groups.map((g) => ({
+            ...g,
+            subject: { id: 3, name: "Chemistry", code: "0620", exam_board: "Cambridge IGCSE" },
+            member_count: 0,
+            students_with_evidence: 0,
+            published_assignment_count: 0,
+            awaiting_review_count: 0,
+            next_lesson: null,
+          })),
+        );
       if (path === "/groups" && method === "POST") {
         groups.push({ id: 5, name: body.name });
         return json({ id: 5, name: body.name }, 201);
@@ -91,10 +105,12 @@ function stub() {
       if (path === "/syllabus-uploads" && failSyllabus) return json({ detail: "Too big" }, 413);
       if (path === "/today") return json({ ...NOTHING_TODAY, class_count: groups.length });
       if (path === "/today/overview") return json({ detail: "Not needed here" }, 500);
+      if (path === "/assignments/upload" && failUpload) return json({ detail: "Down" }, 500);
       if (path === "/assignments/upload") {
         homework.push({ id: 9, title: String(body.title) });
         return json({ id: 9 }, 201);
       }
+      if (path === "/assignments/group/5" && failList) return json({ detail: "Down" }, 500);
       if (path === "/assignments/group/5") return json(homework);
       return json([]);
     }),
@@ -108,6 +124,7 @@ function Browser() {
   return (
     <>
       <button onClick={() => navigate(-1)}>Browser back</button>
+      <button onClick={() => navigate("/tutor/start")}>Start again</button>
       <output data-testid="address">{pathname + search}</output>
     </>
   );
@@ -139,6 +156,8 @@ beforeEach(() => {
   failLessons = 0;
   failSyllabus = false;
   failOnboarding = false;
+  failUpload = false;
+  failList = false;
   homework = [];
   stub();
 });
@@ -408,6 +427,22 @@ test("a syllabus that uploads says it still needs checking, and where", async ()
   expect(note.querySelector("a")).toHaveAttribute("href", "/tutor/subject-setup");
 });
 
+/** Holds back every request `wanted` picks out, until the returned call lets them
+ *  go; `held` counts them, so a second one can't go unseen. */
+function hold(wanted: (path: string, method: string) => boolean) {
+  const waiting: (() => void)[] = [];
+  const state = { held: 0, release: () => waiting.splice(0).forEach((go) => go()) };
+  const original = globalThis.fetch as typeof fetch;
+  vi.stubGlobal("fetch", async (...args: Parameters<typeof fetch>) => {
+    if (wanted(String(args[0]), args[1]?.method ?? "GET")) {
+      state.held++;
+      await new Promise<void>((done) => waiting.push(done));
+    }
+    return original(...args);
+  });
+  return state;
+}
+
 test("a homework left uploading by going back can't be set twice, and is named once it is in", async () => {
   groups = [{ id: 5, name: "Year 10" }];
   invites = [{ code: "LIVE" }];
@@ -451,8 +486,99 @@ test("when Today can't check again, a tutor is not sent back to make the class t
   next();
   await screen.findByRole("heading", { level: 1, name: "Add your students" });
   next();
-  fireEvent.click(await screen.findByRole("button", { name: "Skip for now" }));
+  await screen.findByRole("heading", { level: 1, name: "Set the first homework" });
+  await waitFor(() => expect(screen.getByRole("button", { name: "Skip for now" })).toBeEnabled());
+  fireEvent.click(screen.getByRole("button", { name: "Skip for now" }));
   fireEvent.click(await screen.findByRole("link", { name: "Go to Today" }));
   expect(await screen.findByRole("button", { name: "Schedule a lesson" })).toBeInTheDocument();
   expect(screen.queryByLabelText("Class name")).not.toBeInTheDocument();
+});
+
+async function homeworkLeftUploading() {
+  groups = [{ id: 5, name: "Year 10" }];
+  invites = [{ code: "LIVE" }];
+  open("/tutor/start?class=5&step=2");
+  await screen.findByText(/\/join\/LIVE$/);
+  next();
+  await screen.findByRole("heading", { level: 1, name: "Set the first homework" });
+  const upload = hold((path) => path.includes("/assignments/upload"));
+  fireEvent.change(document.querySelectorAll<HTMLInputElement>('input[type="file"]')[0], {
+    target: { files: [new File(["x"], "energetics_A.pdf")] },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Set homework" }));
+  await waitFor(() => expect(upload.held).toBe(1));
+  fireEvent.click(screen.getByRole("button", { name: "Browser back" }));
+  await screen.findByRole("heading", { level: 1, name: "Add your students" });
+  next();
+  await screen.findByRole("heading", { level: 1, name: "Set the first homework" });
+  return upload;
+}
+
+test("the homework form stays shut until the list knows about the one just uploaded", async () => {
+  const upload = await homeworkLeftUploading();
+  const list = hold((path) => path.endsWith("/assignments/group/5"));
+  upload.release();
+  await waitFor(() => expect(list.held).toBe(1));
+  expect(screen.getByRole("button", { name: "Back" })).toBeDisabled();
+  list.release();
+  expect(await screen.findByText(/Already set for this class/)).toBeInTheDocument();
+  expect(upload.held).toBe(1);
+});
+
+test("a homework that fails after the tutor went back is still said", async () => {
+  failUpload = true;
+  const upload = await homeworkLeftUploading();
+  upload.release();
+  expect(await screen.findByRole("alert")).toBeInTheDocument();
+  expect(screen.queryByText(/Already set for this class/)).not.toBeInTheDocument();
+});
+
+test("a list of homework that didn't load is said, and doesn't hold the tutor", async () => {
+  groups = [{ id: 5, name: "Year 10" }];
+  failList = true;
+  open("/tutor/start?class=5&step=3");
+  expect(await screen.findByText(/couldn't check whether this class already has/)).toBeVisible();
+  expect(screen.getByRole("button", { name: "Skip for now" })).toBeEnabled();
+});
+
+test("a refresh while a class is still saving finds that class, not a blank form", async () => {
+  open("/tutor/start");
+  await fillClass();
+  const lessons = hold((path) => path.endsWith("/groups/5/lessons"));
+  next();
+  await waitFor(() => expect(lessons.held).toBe(1));
+  // Still on the first step, saving, with the class already in the address.
+  expect(screen.getByLabelText("Class name")).toHaveValue("Year 10");
+  await waitFor(() => expect(address()).toContain("class=5"));
+  const refreshed = address();
+  cleanup();
+  open(refreshed);
+  expect(
+    await screen.findByRole("heading", { level: 1, name: "Add your students" }),
+  ).toBeInTheDocument();
+});
+
+test("a class left saving can't be made twice, and is there to carry on with", async () => {
+  open("/tutor/start", ["/tutor/tour"]);
+  await fillClass();
+  const lessons = hold((path) => path.endsWith("/groups/5/lessons"));
+  next();
+  await waitFor(() => expect(lessons.held).toBe(1));
+  fireEvent.click(screen.getByRole("button", { name: "Browser back" }));
+  await waitFor(() => expect(address()).toBe("/tutor/tour"));
+  fireEvent.click(screen.getByRole("button", { name: "Start again" }));
+  // A new form, shut while the first one is still saving.
+  expect(await screen.findByLabelText("Class name")).toBeDisabled();
+  fireEvent.submit(document.querySelector("form")!);
+  // Monday's lesson, then Wednesday's.
+  lessons.release();
+  await waitFor(() => expect(lessons.held).toBe(2));
+  lessons.release();
+  // The form's own link, not the menu's.
+  const already = await screen.findByText(/^You already have/);
+  fireEvent.click(within(already).getByRole("link", { name: "Year 10" }));
+  expect(
+    await screen.findByRole("heading", { level: 1, name: "Add your students" }),
+  ).toBeInTheDocument();
+  expect(made("/groups")).toHaveLength(1);
 });

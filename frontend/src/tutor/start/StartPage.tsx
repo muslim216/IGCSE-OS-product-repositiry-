@@ -156,9 +156,9 @@ export default function StartPage() {
   // Said on the next step, since the class itself was made and nothing is lost.
   const [warning, setWarning] = useState<string | null>(null);
   const [syllabusSent, setSyllabusSent] = useState(false);
-  // The class exists but not all its lessons do: the first step stays open to try
-  // again, while the address already holds the class, so a refresh finds it on
-  // step 2 instead of a blank form that would make another.
+  // The class exists but not all its lessons do: the first step stays open to
+  // finish or try again, while the address already holds the class, so a refresh
+  // finds it on step 2 instead of a blank form that would make another.
   const [partlyMade, setPartlyMade] = useState(false);
   const saving = useIsMutating({ mutationKey: START_MUTATION }) > 0;
 
@@ -255,7 +255,7 @@ export default function StartPage() {
           )}
           {step === 1 && (
             <ClassStep
-              onPartlyMade={(id) => {
+              onCreated={(id) => {
                 setPartlyMade(true);
                 made(2, id);
               }}

@@ -6,7 +6,7 @@ import { Button, Field, FileInput, Input } from "../../components/controls";
 import { PageHeader } from "../../components/page";
 import { friendlyError } from "../../lib/errors";
 import { suggestTitle } from "../../lib/homeworkTitle";
-import { START_MUTATION } from "./mutation";
+import { START_MUTATION, homeworkMutation, useLastError } from "./mutation";
 
 const ACCEPT = "application/pdf,image/*,.heic,.heif";
 
@@ -36,7 +36,7 @@ export default function HomeworkStep({
   const [scheme, setScheme] = useState<File | null>(null);
   const [due, setDue] = useState("");
   const set = useMutation({
-    mutationKey: START_MUTATION,
+    mutationKey: homeworkMutation(group.id),
     mutationFn: async () => {
       const dueAt = due ? new Date(due).toISOString() : null;
       await uploadAssignment({
@@ -51,9 +51,11 @@ export default function HomeworkStep({
       });
       return { title: title.trim(), dueAt };
     },
+    // This class's list is waited for, so the form never opens again without it.
     onSuccess: () => {
-      for (const key of ["homework", "assignments", "classifieds", "today-overview"])
+      for (const key of ["homework", "classifieds", "today-overview"])
         void queryClient.invalidateQueries({ queryKey: [key] });
+      return queryClient.invalidateQueries({ queryKey: ["assignments", group.id] });
     },
   });
   // Counts a save begun here before the tutor went back a step, which this copy
@@ -63,8 +65,10 @@ export default function HomeworkStep({
   const already = useQuery({
     queryKey: ["assignments", group.id],
     queryFn: () => listGroupAssignments(group.id),
-  }).data?.map((a) => a.title);
-  const alreadySet = !saving && (already?.length ?? 0) > 0;
+  });
+  const titles = already.data?.map((a) => a.title) ?? [];
+  const alreadySet = !saving && titles.length > 0;
+  const failure = useLastError(homeworkMutation(group.id));
   const ready = paper !== null && title.trim() !== "";
 
   function onSubmit(e: FormEvent) {
@@ -80,11 +84,19 @@ export default function HomeworkStep({
         title="Set the first homework"
         description="Upload your questions and mark scheme. Students hand in photos of their work, Avora marks them, and you check every mark before anyone sees it."
       />
-      {alreadySet && (
-        <p className="rounded-lg bg-surface-muted px-4 py-3 text-sm text-ink-700">
-          Already set for this class: {already!.join(", ")}. Anything you add here is another one.
-        </p>
-      )}
+      <output className="block">
+        {alreadySet && (
+          <p className="rounded-lg bg-surface-muted px-4 py-3 text-sm text-ink-700">
+            Already set for this class: {titles.join(", ")}. Anything you add here is another one.
+          </p>
+        )}
+        {!saving && already.isError && (
+          <p className="rounded-lg bg-warn-100 px-4 py-3 text-sm text-warn-700">
+            We couldn't check whether this class already has homework. If you've set some, look in
+            its Homework tab before adding more.
+          </p>
+        )}
+      </output>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Questions">
           <FileInput
@@ -122,9 +134,9 @@ export default function HomeworkStep({
           <Input type="datetime-local" value={due} onChange={(e) => setDue(e.target.value)} />
         </Field>
       </div>
-      {set.isError && (
+      {failure && !saving && (
         <p role="alert" className="text-sm text-risk-600">
-          {friendlyError(set.error, "Couldn't set the homework. Try again.")}
+          {friendlyError(failure, "Couldn't set the homework. Try again.")}
         </p>
       )}
       <div className="flex flex-wrap items-center justify-end gap-3 border-t border-line pt-5">
@@ -132,7 +144,7 @@ export default function HomeworkStep({
           type="button"
           variant="ghost"
           className="mr-auto"
-          disabled={saving}
+          disabled={saving || already.isLoading}
           onClick={() => onSkip(alreadySet)}
         >
           {alreadySet ? "Carry on" : "Skip for now"}

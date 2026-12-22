@@ -1,10 +1,12 @@
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { Link } from "react-router-dom";
 import { useIsMutating, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   WEEKDAYS,
   createGroup,
   createLesson,
   createSubject,
+  listGroups,
   listSubjects,
   type NewSubject,
 } from "../../api/groups";
@@ -14,7 +16,7 @@ import { PageHeader } from "../../components/page";
 import { friendlyError } from "../../lib/errors";
 import { KNOWN_SUBJECTS, subjectLabel } from "../../lib/knownSubjects";
 import { DURATION_OPTIONS, TIME_OPTIONS } from "../../lib/schedule";
-import { START_MUTATION } from "./mutation";
+import { CLASS_MUTATION, START_MUTATION, useLastError } from "./mutation";
 
 /** What step 1 hands on: the class, and what became of the syllabus. */
 export interface MadeClass {
@@ -39,14 +41,15 @@ const SCALES = ["A*-G", "9-1", "A*-E"];
  *  there and never makes a second class. */
 export default function ClassStep({
   onMade,
-  onPartlyMade,
+  onCreated,
 }: Readonly<{
   onMade: (made: MadeClass) => void;
-  /** The class exists but its lessons did not all save, so this step stays. */
-  onPartlyMade: (groupId: number) => void;
+  /** The class exists, though its lessons are still to save: this step stays. */
+  onCreated: (groupId: number) => void;
 }>) {
   const queryClient = useQueryClient();
   const subjects = useQuery({ queryKey: ["subjects"], queryFn: listSubjects });
+  const groups = useQuery({ queryKey: ["groups"], queryFn: listGroups });
   const [name, setName] = useState("");
   const [choice, setChoice] = useState("");
   const [typed, setTyped] = useState<NewSubject>(BLANK);
@@ -70,8 +73,16 @@ export default function ClassStep({
   const made = useRef<{ subjectId?: number; groupId?: number; days: Set<number> }>({
     days: new Set(),
   });
+  // Once the tutor has gone to another page, nothing here may change the address.
+  const here = useRef(false);
+  useEffect(() => {
+    here.current = true;
+    return () => {
+      here.current = false;
+    };
+  }, []);
   const create = useMutation({
-    mutationKey: START_MUTATION,
+    mutationKey: CLASS_MUTATION,
     mutationFn: async (): Promise<MadeClass> => {
       const so = made.current;
       if (so.subjectId === undefined) {
@@ -79,7 +90,12 @@ export default function ClassStep({
         else if (chosen) so.subjectId = (await createSubject(chosen)).id;
         else throw new Error("Choose a subject first.");
       }
-      so.groupId ??= (await createGroup(name.trim(), so.subjectId)).id;
+      if (so.groupId === undefined) {
+        so.groupId = (await createGroup(name.trim(), so.subjectId)).id;
+        // Said at once, not at the end: a refresh while the lessons or a big
+        // syllabus are still saving must find the class, not a blank form.
+        if (here.current) onCreated(so.groupId);
+      }
       for (const weekday of days) {
         if (so.days.has(weekday)) continue;
         await createLesson(so.groupId, {
@@ -100,9 +116,11 @@ export default function ClassStep({
       };
     },
     // After a failure too: the class may exist by then, and the menu must show it.
+    // The class list is waited for, so the form never opens again without it.
     onSettled: () => {
-      for (const key of ["groups", "subjects", "today", "today-overview", "onboarding"])
+      for (const key of ["subjects", "today", "today-overview", "onboarding"])
         void queryClient.invalidateQueries({ queryKey: [key] });
+      return queryClient.invalidateQueries({ queryKey: ["groups"] });
     },
   });
 
@@ -115,13 +133,9 @@ export default function ClassStep({
     if (!ready || saving) return;
     // Given here and not to the hook, so a tutor who has gone to another page
     // while it saved is not pulled back to this one.
-    create.mutate(undefined, {
-      onSuccess: onMade,
-      onError: () => {
-        if (made.current.groupId !== undefined) onPartlyMade(made.current.groupId);
-      },
-    });
+    create.mutate(undefined, { onSuccess: onMade });
   }
+  const failure = useLastError(CLASS_MUTATION);
   // What a failed press already made is settled: pressing again carries on from
   // there, so a change to it would be quietly ignored. Lock it instead, and lock
   // everything while a press is being saved.
@@ -135,6 +149,25 @@ export default function ClassStep({
         title="Your class"
         description="Just the basics. You can add a teaching plan, past papers and the rest later."
       />
+      <output className="block">
+        {!settled && groups.data && groups.data.length > 0 && (
+          <p className="rounded-lg bg-surface-muted px-4 py-3 text-sm text-ink-700">
+            You already have{" "}
+            {groups.data.map((g, i) => (
+              <span key={g.id}>
+                {i > 0 && ", "}
+                <Link
+                  to={`/tutor/start?class=${g.id}&step=2`}
+                  className="font-medium text-brand-600 underline"
+                >
+                  {g.name}
+                </Link>
+              </span>
+            ))}
+            . Choose it to carry on, or fill this in to add another.
+          </p>
+        )}
+      </output>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Class name">
           <Input
@@ -311,9 +344,11 @@ export default function ClassStep({
         />
       </Field>
 
-      {create.isError && (
+      {failure && !saving && (
         <p role="alert" className="text-sm text-risk-600">
-          {friendlyError(create.error, "Your class isn't finished yet. Try again.")}
+          {create.isError
+            ? friendlyError(failure, "Your class isn't finished yet. Try again.")
+            : "The last class you started didn't finish saving. If it's listed above, carry on with that one."}
         </p>
       )}
       <div className="flex flex-wrap items-center justify-end gap-3 border-t border-line pt-5">
