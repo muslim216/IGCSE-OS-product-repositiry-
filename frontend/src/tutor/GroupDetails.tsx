@@ -68,7 +68,7 @@ export default function GroupDetails({
       <h2 id="group-details-heading" className="mb-2 text-xl text-ink-900">
         Group details
       </h2>
-      <dl className="border-b border-line">
+      <dl>
         <Row label="Lessons" value={days} action={{ to: settings, text: "Change" }} />
         <Row
           label="Subject"
