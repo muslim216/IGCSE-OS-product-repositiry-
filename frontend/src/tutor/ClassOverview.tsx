@@ -133,10 +133,59 @@ const NARRATIVE_POLL_MS = 4000;
 /** And how long to keep asking before accepting that it is not coming. */
 const NARRATIVE_POLL_TIMEOUT_MS = 60_000;
 
+/** The summary, or why there is none. */
+function SummaryText({
+  text,
+  loading,
+  failed,
+  updating,
+  preparing,
+  canPrepare,
+}: Readonly<{
+  text: string | null | undefined;
+  loading: boolean;
+  failed: boolean;
+  /** A newer text may be on its way: said beside the one on screen. */
+  updating: boolean;
+  preparing: boolean;
+  canPrepare: boolean;
+}>) {
+  // Loading is its own state: "No summary yet" before the request has answered
+  // is a claim about a row nobody has read (PROD-2).
+  if (loading) return <SectionSkeleton rows={2} label="Loading the class summary" />;
+  if (text) {
+    return (
+      <p className="max-w-prose text-sm leading-relaxed text-ink-700">
+        {text}
+        {updating && (
+          <span className="ml-2 text-[13px] text-ink-500" aria-live="polite">
+            {ABSENT.updating}
+          </span>
+        )}
+      </p>
+    );
+  }
+  if (failed) return <p className="text-sm text-ink-500">{ABSENT.loadFailed}</p>;
+  if (preparing) {
+    return (
+      <p className="text-sm text-ink-500" aria-live="polite">
+        Writing the summary. It appears here in a moment.
+      </p>
+    );
+  }
+  return (
+    <p className="max-w-prose text-sm text-ink-500">
+      {canPrepare
+        ? "No summary yet. One is written once work is marked, or you can prepare one now."
+        : "No summary yet. One is written once work is marked."}
+    </p>
+  );
+}
+
 /** Read-only, below the fold, and only where the tutor already chose to
  * look. Never pushed at them: a paragraph waiting to be read is a task,
  * and this deliberately is not one (D2).
-
+ *
  * This is the CLASS narrative (audience tutor_class) — the tutor's own
  * paragraph. It was briefly labelled "What the parents see", which was
  * simply untrue: the parent paragraph is a different audience with
@@ -203,34 +252,14 @@ function ClassSummary({ groupId, canPrepare }: Readonly<{ groupId: number; canPr
       <div className="mb-2">
         <SectionHeader title="Class summary" level="h2" />
       </div>
-      {/* Loading is its own state: "No summary yet" before the request has
-            answered is a claim about a row nobody has read (PROD-2). */}
-      {narrative.isPending ? (
-        <SectionSkeleton rows={2} label="Loading the class summary" />
-      ) : narrative.data?.text ? (
-        <p className="max-w-prose text-sm leading-relaxed text-ink-700">
-          {narrative.data.text}
-          {(narrative.isFetching || awaitedSince !== null) && (
-            <span className="ml-2 text-[13px] text-ink-500" aria-live="polite">
-              {ABSENT.updating}
-            </span>
-          )}
-        </p>
-      ) : narrative.isError ? (
-        <p className="text-sm text-ink-500">{ABSENT.loadFailed}</p>
-      ) : preparing ? (
-        <p className="text-sm text-ink-500" aria-live="polite">
-          Writing the summary. It appears here in a moment.
-        </p>
-      ) : canPrepare ? (
-        <p className="max-w-prose text-sm text-ink-500">
-          No summary yet. One is written once work is marked, or you can prepare one now.
-        </p>
-      ) : (
-        <p className="max-w-prose text-sm text-ink-500">
-          No summary yet. One is written once work is marked.
-        </p>
-      )}
+      <SummaryText
+        text={narrative.data?.text}
+        loading={narrative.isPending}
+        failed={narrative.isError}
+        updating={narrative.isFetching || awaitedSince !== null}
+        preparing={preparing}
+        canPrepare={canPrepare}
+      />
       {/* The label follows the state: "again" only makes sense once there is
             something on screen to redo — so it waits for the narrative to
             answer. Busy for the whole wait, not just the POST: the job runs
@@ -283,6 +312,39 @@ function Figures({
   );
 }
 
+/** Why the weak-topic list is empty. It holds only topics at or below the tutor's
+ *  weak threshold (60 unless they changed it, task 5.6), from the class means,
+ *  which count medium/high-confidence marks only. So empty has three meanings,
+ *  and each claim must be one the data supports (PROD-2): means exist and none
+ *  is weak; students are scored but no topic has a mean, so nothing was
+ *  compared; or there is nothing at all. The count of means tells the first two
+ *  apart. */
+function NoWeakTopics({ means, scored }: Readonly<{ means: number; scored: boolean }>) {
+  if (means > 0) {
+    return (
+      <p>
+        No topic is at or below the weak threshold. You set the threshold in{" "}
+        <Link
+          to="/tutor/subject-setup#preferences"
+          className="font-medium text-brand-600 hover:text-brand-700"
+        >
+          Preferences
+        </Link>
+        .
+      </p>
+    );
+  }
+  if (scored) {
+    return (
+      <p>
+        Not enough confident topic data yet. A topic's class average appears once marked work is
+        tagged to it.
+      </p>
+    );
+  }
+  return <p>No topic scores yet. They appear once work is marked.</p>;
+}
+
 /** The class's weak topics, lowest first. Scores are in plain ink: the feed has
  *  no band, and a literal 70/50 cut would claim a threshold the subject never
  *  set (UX-28). */
@@ -327,33 +389,8 @@ function WeakTopics({
           </p>
         </>
       ) : (
-        /* The list holds only topics at or below the tutor's weak threshold —
-           60 unless they changed it (task 5.6) — from the class means, which
-           count medium/high-confidence marks only. So empty has three meanings,
-           and each claim must be one the data supports (PROD-2): means exist
-           and none is weak; students are scored but no topic has a mean, so
-           nothing was compared; or there is nothing at all. `topic_mean_count`
-           tells the first two apart. */
         <div className="mt-3 text-sm text-ink-500">
-          {a.topic_mean_count > 0 ? (
-            <p>
-              No topic is at or below the weak threshold. You set the threshold in{" "}
-              <Link
-                to="/tutor/subject-setup#preferences"
-                className="font-medium text-brand-600 hover:text-brand-700"
-              >
-                Preferences
-              </Link>
-              .
-            </p>
-          ) : scored ? (
-            <p>
-              Not enough confident topic data yet. A topic's class average appears once marked work
-              is tagged to it.
-            </p>
-          ) : (
-            <p>No topic scores yet. They appear once work is marked.</p>
-          )}
+          <NoWeakTopics means={a.topic_mean_count} scored={scored} />
         </div>
       )}
     </SectionCard>
