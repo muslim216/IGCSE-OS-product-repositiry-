@@ -739,7 +739,13 @@ jobs:
         working-directory: backend
         run: |
           pip install --only-binary :all: pip-audit==2.10.1
-          pip-audit -r requirements.lock -r requirements-build.lock --require-hashes --disable-pip
+          # CVE-2026-137940 (pillow <= 13.0.0, no fixed release as of 2026-12-22):
+          # ImageMath integer divide/modulo can crash the process. Unreachable
+          # here: neither backend/ nor any other package in requirements.lock uses
+          # ImageMath. Look again on 2027-01-05, or as soon as a Pillow newer
+          # than 13.0.0 is out: upgrade it and delete this waiver.
+          pip-audit -r requirements.lock -r requirements-build.lock --require-hashes --disable-pip \
+            --ignore-vuln CVE-2026-137940
 
       - name: npm audit (frontend, production dependencies)
         working-directory: frontend
