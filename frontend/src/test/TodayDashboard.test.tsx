@@ -115,11 +115,12 @@ function stubFetch(
   );
 }
 
+let lastClient: QueryClient;
+
 function renderDashboard() {
+  lastClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
-    <QueryClientProvider
-      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
-    >
+    <QueryClientProvider client={lastClient}>
       <AuthProvider>
         <MemoryRouter initialEntries={["/tutor"]}>
           <App />
@@ -480,6 +481,14 @@ test("the week grid puts each lesson under its day and asks about one nobody rec
           lesson({}),
           lesson({ lesson_date: "2026-10-06", slot_id: 2, recorded: false }),
           lesson({ lesson_date: "2026-10-09", slot_id: 3, recorded: false, start_time: null }),
+          // A class with only a timetable: no plan to fall behind, so never asked.
+          lesson({
+            group_id: 5,
+            lesson_date: "2026-10-05",
+            slot_id: null,
+            recorded: false,
+            start_time: "09:00:00",
+          }),
         ],
       }),
     );
@@ -524,6 +533,15 @@ test("what needs the tutor comes before the week, as on the board", async () => 
   expect(headings).toEqual(order);
 });
 
+/** The sign-off waits on both reads, so a check that it is absent means
+ *  nothing until both have answered. */
+async function bothReadsAnswered() {
+  await waitFor(() => {
+    expect(lastClient.getQueryState(["assignments-attention"])?.status).toBe("success");
+    expect(lastClient.getQueryState(["today-overview"])?.status).toBe("success");
+  });
+}
+
 test("the sign-off never prints while a lesson or a chapter is still in Needs you (T-115)", async () => {
   const clearDay = {
     ...ONE_CLASS,
@@ -550,6 +568,7 @@ test("the sign-off never prints while a lesson or a chapter is still in Needs yo
   expect(
     await screen.findByRole("link", { name: "2 lessons not recorded in the plan" }),
   ).toBeInTheDocument();
+  await bothReadsAnswered();
   expect(screen.queryByText("That's everything. Enjoy your day.")).not.toBeInTheDocument();
   unmount();
 
@@ -577,6 +596,7 @@ test("the sign-off never prints while a lesson or a chapter is still in Needs yo
   expect(
     await screen.findByRole("link", { name: "Upload the classified for Waves" }),
   ).toBeInTheDocument();
+  await bothReadsAnswered();
   expect(screen.queryByText("That's everything. Enjoy your day.")).not.toBeInTheDocument();
 });
 
@@ -617,6 +637,7 @@ test("a lesson still on today keeps the sign-off back, counted from the agenda (
   renderDashboard();
   await screen.findByRole("heading", { level: 1, name: "This week" });
   await screen.findByRole("heading", { name: "The week" });
+  await bothReadsAnswered();
   expect(screen.queryByText("That's everything. Enjoy your day.")).not.toBeInTheDocument();
 });
 
@@ -659,12 +680,27 @@ test("a lesson that ended earlier today and nobody recorded asks how it went (T-
       [],
       overviewWith({
         week: { ...EMPTY_OVERVIEW.week, week_start: "2026-10-05", week_end: "2026-10-11" },
-        week_lessons,
-        agenda: [agendaItem] as TodayOverview["agenda"],
+        week_lessons: [
+          ...week_lessons,
+          // Later today: not over yet, so not asked about.
+          { ...week_lessons[0], start_time: "19:00:00", slot_id: 5 },
+        ],
+        agenda: [
+          agendaItem,
+          {
+            ...agendaItem,
+            key: "slot-5",
+            slot_id: 5,
+            start_time: "19:00:00",
+            starts_at: "2026-10-07T19:00:00Z",
+            ends_at: "2026-10-07T20:00:00Z",
+          },
+        ] as TodayOverview["agenda"],
       }),
     );
     renderDashboard();
     const table = await screen.findByRole("table");
+    expect(within(table).getAllByRole("link", { name: "How did it go?" })).toHaveLength(1);
     expect(within(table).getByRole("link", { name: "How did it go?" })).toHaveAttribute(
       "href",
       "/tutor/groups/5/plan?slot=4&date=2026-10-07",

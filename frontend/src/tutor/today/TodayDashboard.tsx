@@ -38,13 +38,9 @@ import { dayKeyIn } from "../../lib/timezones";
  * tab, and a lesson about to start still shows as a reminder here.
  *
  * The rule that shapes every branch below: a section with nothing to report is
- * NOT RENDERED (UX-29) unless saying so is the answer ("No lessons scheduled
- * today."). It never becomes an empty card, or a `0` standing in for a missing
+ * NOT RENDERED (UX-29) unless saying so is the answer ("No lessons this week.").
+ * It never becomes an empty card, or a `0` standing in for a missing
  * measurement (PROD-2, UX-19). A completely clear day ends with a sentence.
- *
- * Plan-check and classified prompts: the "N lessons behind" text and its fix
- * moved onto each class card (it was a separate "Plan check" list); the
- * "coming up" prompts about missing classifieds are not on a card and stay.
  */
 export default function TodayDashboard() {
   // What decides whether this page is the setup flow (9.1c). The server says
@@ -281,9 +277,10 @@ function acceptedClassOf(onboarding: OnboardingState | undefined, sawFlow: boole
 }
 
 /** Today's plan lessons that are over and nobody has recorded: the week grid
- *  asks how they went, as it does for earlier days. Re-read on every poll. */
-function endedToday(agenda: TodayOverview["agenda"]): Set<number> {
-  const now = Date.now();
+ *  asks how they went, as it does for earlier days. `now` is when the overview
+ *  last answered: reading it re-renders the page on every minute's poll, even
+ *  one with the same data, so a lesson that ends while Today is open asks. */
+function endedToday(agenda: TodayOverview["agenda"], now: number): Set<number> {
   return new Set(
     agenda
       .filter(
@@ -364,8 +361,8 @@ function DashboardMain({
         </p>
       )}
       {flow}
-      {/* The verdict is the first thing read and the primary target. Under the
-        guide it is a section heading: the guide holds the page's one h1. */}
+      {/* "This week" is the first thing read. Under the guide it is a section
+        heading: the guide holds the page's one h1. */}
       <EmbeddedPageContext.Provider value={flow ? "overview-verdict" : false}>
         <PageHeader
           eyebrow={dayZone ? longToday(dayZone) : undefined}
@@ -412,7 +409,7 @@ function DashboardMain({
           lessons={overview.data.week_lessons}
           classes={view.classes}
           today={dayKeyIn(new Date(), dayZone)}
-          ended={endedToday(overview.data.agenda)}
+          ended={endedToday(overview.data.agenda, overview.dataUpdatedAt)}
         />
       )}
 
