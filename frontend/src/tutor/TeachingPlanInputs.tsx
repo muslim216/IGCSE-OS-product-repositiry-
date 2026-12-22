@@ -11,6 +11,7 @@ import { friendlyError } from "../lib/errors";
 import { SectionCard } from "../components/ui";
 import { Button, Field, Input } from "../components/controls";
 import { ErrorState, SectionSkeleton } from "../components/page";
+import { formatCalendarDate } from "../lib/dates";
 
 type Draft = {
   exam_date: string;
@@ -236,8 +237,8 @@ export default function TeachingPlanInputs({ groupId }: { groupId: number }) {
                       <span className="font-medium text-ink-900">{b.label}</span>{" "}
                       <span className="tabular-nums text-ink-500">
                         {b.start_date === b.end_date
-                          ? b.start_date
-                          : `${b.start_date} to ${b.end_date}`}
+                          ? formatCalendarDate(b.start_date)
+                          : `${formatCalendarDate(b.start_date)} to ${formatCalendarDate(b.end_date)}`}
                       </span>
                     </span>
                     <Button

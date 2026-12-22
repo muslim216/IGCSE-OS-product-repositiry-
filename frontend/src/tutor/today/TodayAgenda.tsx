@@ -60,7 +60,7 @@ function Row({
     },
   });
   const ended = item.ends_at != null && now >= new Date(item.ends_at).getTime();
-  const classLink = `/tutor/groups/${item.group_id}/schedule`;
+  const classLink = `/tutor/groups/${item.group_id}/plan`;
   // Recording is always dated today and, when the lesson has a slot, pre-filled
   // from that slot — never from the plan's next unstarted (future) one (C.3).
   const recordHref = `${classLink}?${item.slot_id != null ? `slot=${item.slot_id}&` : ""}date=${item.local_date}`;
@@ -122,7 +122,7 @@ function Row({
             {item.start_time ? item.start_time.slice(0, 5) : "Time not set"}
           </span>{" "}
           <Link
-            to={`/tutor/groups/${item.group_id}/students`}
+            to={`/tutor/groups/${item.group_id}`}
             className="font-medium text-ink-900 hover:text-brand-600"
           >
             {item.group_name}

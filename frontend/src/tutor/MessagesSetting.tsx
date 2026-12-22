@@ -12,6 +12,7 @@ import NotificationPreferences from "../components/NotificationPreferences";
 import { Button } from "../components/controls";
 import { SectionSkeleton } from "../components/page";
 import { KIND_LABEL, UNDELIVERED_LABEL } from "../lib/notifications";
+import { formatDate } from "../lib/dates";
 
 const CHANNELS: NotificationChannel[] = ["whatsapp", "email"];
 
@@ -75,10 +76,6 @@ function MyContacts() {
   );
 }
 
-function shortDate(iso: string): string {
-  return new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
-}
-
 /** Messages that reached nobody. Shown only when there are some: a parent who
  *  never gets the weekly summary is otherwise invisible to the tutor. */
 function Undelivered() {
@@ -101,7 +98,7 @@ function Undelivered() {
               </span>
             </span>
             <span className="text-ink-500">
-              {UNDELIVERED_LABEL[row.status] ?? "Not delivered"} · {shortDate(row.created_at)}
+              {UNDELIVERED_LABEL[row.status] ?? "Not delivered"} · {formatDate(row.created_at)}
             </span>
           </li>
         ))}

@@ -63,7 +63,7 @@ function Reminder({
         </span>
         <span className="flex items-center gap-2">
           <Link
-            to={`/tutor/groups/${r.group_id}/schedule?slot=${r.slot_id}`}
+            to={`/tutor/groups/${r.group_id}/plan?slot=${r.slot_id}`}
             aria-label={`Review the ${r.group_name} lesson`}
             className="font-medium text-brand-600 hover:text-brand-700"
           >

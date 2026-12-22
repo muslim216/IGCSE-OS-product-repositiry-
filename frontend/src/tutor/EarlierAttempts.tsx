@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { studentRedos, type AttemptRedo } from "../api/students";
 import { SectionCard } from "../components/ui";
 import { ABSENT } from "../lib/labels";
+import { formatDate } from "../lib/dates";
 
 /** What an earlier attempt scored, in words. The marks are over the questions
  *  that had a final mark, so a partly marked attempt says how many that was: "2
@@ -57,7 +58,7 @@ export function EarlierAttempts({ studentId }: Readonly<{ studentId: number }>) 
               <p className="font-medium text-ink-900">{redo.work_title}</p>
               <p className="mt-0.5 text-ink-700">{earlierAttemptLine(redo)}</p>
               <p className="mt-0.5 text-xs text-ink-500">
-                {new Date(redo.created_at).toLocaleDateString()} · allowed by {redo.allowed_by_name}
+                {formatDate(redo.created_at)} · allowed by {redo.allowed_by_name}
               </p>
             </li>
           ))}

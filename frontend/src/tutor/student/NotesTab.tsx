@@ -5,6 +5,7 @@ import { listTopics } from "../../api/syllabus";
 import { SectionCard } from "../../components/ui";
 import { Button, Field, Input, Select, Textarea } from "../../components/controls";
 import { SectionSkeleton } from "../../components/page";
+import { formatDate } from "../../lib/dates";
 
 export type ObsDraft = { topic_id: string; comment: string; rating: string };
 export type SeedDraft = { topic_id: string; score_pct: string };
@@ -243,7 +244,7 @@ function ObservationRows({
       {rows.map((o) => (
         <li key={o.id} className="py-2.5 text-sm">
           <p className="text-ink-500">
-            {new Date(o.created_at).toLocaleDateString()}
+            {formatDate(o.created_at)}
             {" · "}
             {o.topic_id === null
               ? "General"

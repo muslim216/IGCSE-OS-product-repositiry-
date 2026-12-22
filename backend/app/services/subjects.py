@@ -37,7 +37,8 @@ async def lock_workspace(db: AsyncSession, organization_id: int) -> None:
 
     FOR NO KEY UPDATE rather than FOR UPDATE, which is enough to make two of
     these wait for each other but does not hold up inserts into tables that
-    point at the organization. That holds on Postgres; SQLite drops the clause."""
+    point at the organization. That holds on Postgres; SQLite drops the clause,
+    which is why the tests that send two requests at once run only there."""
     await db.execute(
         select(Organization.id)
         .where(Organization.id == organization_id)

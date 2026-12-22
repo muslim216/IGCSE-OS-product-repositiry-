@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { FileText } from "lucide-react";
 import { generateReport, getReport, listReports, type Report } from "../api/reports";
 import { friendlyError } from "../lib/errors";
-import { formatDayMonth } from "../lib/timezones";
+import { formatDate } from "../lib/dates";
 import { useMyTimezone } from "../auth/AuthContext";
 import { Markdown } from "./Markdown";
 import { Button, Select } from "./controls";
@@ -148,7 +148,7 @@ export function ReportsPanel({
                 </button>
                 <span className="flex shrink-0 items-center gap-3">
                   <span className="text-xs tabular-nums text-ink-500">
-                    {formatDayMonth(new Date(r.created_at), myZone)}
+                    {formatDate(r.created_at, myZone)}
                   </span>
                   <span
                     className={`rounded-md px-2 py-0.5 text-xs font-medium ${STATUS[r.status].classes}`}

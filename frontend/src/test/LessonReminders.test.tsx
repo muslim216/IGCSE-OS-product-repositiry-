@@ -59,7 +59,7 @@ test("shows the class, the time, what the plan covers and a Review link to the p
   expect(screen.getByText(/in 10 min/)).toBeInTheDocument();
   expect(screen.getByRole("link", { name: "Review the Year 11 Chemistry lesson" })).toHaveAttribute(
     "href",
-    "/tutor/groups/3/schedule?slot=7",
+    "/tutor/groups/3/plan?slot=7",
   );
 });
 

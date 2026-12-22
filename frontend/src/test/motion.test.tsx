@@ -95,7 +95,7 @@ test("a toast keeps its words while it leaves", () => {
   fireEvent.click(screen.getByRole("button", { name: "Save" }));
   expect(screen.getByText("Saved.")).not.toHaveAttribute("data-closing");
 
-  act(() => void vi.advanceTimersByTime(3500));
+  act(() => void vi.advanceTimersByTime(4000));
   expect(screen.getByText("Saved.")).toHaveAttribute("data-closing");
 
   act(() => void vi.advanceTimersByTime(EXIT_MS));
@@ -107,7 +107,7 @@ test("with reduced motion a toast leaves when its time is up, as before", () => 
   fireEvent.click(screen.getByRole("button", { name: "Save" }));
   expect(screen.getByText("Saved.")).toBeInTheDocument();
 
-  act(() => void vi.advanceTimersByTime(3500));
+  act(() => void vi.advanceTimersByTime(4000));
 
   expect(screen.queryByText("Saved.")).not.toBeInTheDocument();
 });

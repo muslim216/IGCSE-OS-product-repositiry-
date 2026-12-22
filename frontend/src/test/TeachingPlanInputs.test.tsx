@@ -139,6 +139,15 @@ test("adding a break posts the dates and label", async () => {
   expect(screen.getByText("Half term")).toBeInTheDocument();
 });
 
+test("a one-day break is dated in words like any other", async () => {
+  stub(DEFAULTS, {
+    ...DRAFT,
+    breaks: [{ id: 9, start_date: "2099-02-01", end_date: "2099-02-01", label: "Holiday" }],
+  });
+  renderForm();
+  expect(await screen.findByText("1 Feb 2099")).toBeInTheDocument();
+});
+
 test("removing a break deletes that break", async () => {
   const calls = stub(DEFAULTS, DRAFT);
   renderForm();

@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import TeachingPlanView from "../tutor/TeachingPlanView";
 
 /* Task 7.4 (AV-119, AV-120): start times, cancelled lessons, "Recorded from the plan". */
@@ -77,13 +77,23 @@ function renderView() {
   );
 }
 
-afterEach(() => vi.unstubAllGlobals());
+// Fixed, because a date shows its year only when that is not this year.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-12-01T09:00:00Z"));
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
 
 test("each lesson shows its own start time, and none when it has none (never midnight)", async () => {
   stub([slot(1, "2027-02-01"), slot(2, "2027-02-04", { start_time: null })]);
   renderView();
-  expect(await screen.findByText(/1 Feb 2027 · 17:00/)).toBeInTheDocument();
-  expect(screen.getByText("4 Feb 2027")).toBeInTheDocument();
+  // Until when as well, from the plan's own lesson length.
+  expect(await screen.findByText("17:00 to 18:00")).toBeInTheDocument();
+  const second = screen.getByText("4 Feb").closest("li")!;
+  expect(second.textContent).not.toMatch(/\d\d:\d\d/);
   expect(screen.queryByText(/00:00/)).not.toBeInTheDocument();
 });
 

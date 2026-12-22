@@ -15,6 +15,7 @@ import { AuthFileLink } from "../components/AuthFile";
 import { buttonClasses } from "../components/controls";
 import { ErrorState, PageHeader, SectionSkeleton } from "../components/page";
 import { EmptyState, SectionCard, SectionHeader } from "../components/ui";
+import { formatDate } from "../lib/dates";
 
 /**
  * Library is the tutor's teaching material, kept in one place as a record: the
@@ -29,15 +30,13 @@ import { EmptyState, SectionCard, SectionHeader } from "../components/ui";
  * filled with the classifieds and the shared files and recordings, and that
  * settings and syllabus setup stay out of it. So this page only reads: adding
  * and removing stay where they are (a classified from "Set homework", a file or
- * recording from the class's Resources tab), and a sentence under the header points
+ * recording from the class's Materials tab), and a sentence under the header points
  * at where syllabuses went so nobody who remembers them here is stranded.
  *
  * Each section is its own query, so one failing shows its own error with a retry
  * and leaves the others on screen. (The shelf-of-cards components went with the
  * Papers & mocks hub, their one other user.)
  */
-const shortDate = (iso: string) => new Date(iso).toLocaleDateString();
-
 const linkClass = "font-medium text-brand-600 hover:text-brand-700";
 
 /** What a section shows while it loads, when it fails, and when it is empty —
@@ -72,7 +71,7 @@ function ClassifiedRow({ c }: { c: Classified }) {
     <li className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2.5">
       <span className="min-w-0">
         <span className="block break-words text-ink-900">{c.title}</span>
-        <span className="block text-xs text-ink-500">Added {shortDate(c.created_at)}</span>
+        <span className="block text-xs text-ink-500">Added {formatDate(c.created_at)}</span>
       </span>
       <span className="flex items-center gap-4">
         <AuthFileLink
@@ -238,7 +237,7 @@ function ResourceRow({ r }: { r: LibraryResource }) {
     <li className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2.5">
       <span className="min-w-0">
         <span className="block break-words text-ink-900">{r.title}</span>
-        <span className="block text-xs text-ink-500">Shared {shortDate(r.created_at)}</span>
+        <span className="block text-xs text-ink-500">Shared {formatDate(r.created_at)}</span>
       </span>
       {r.kind === "file" ? (
         <AuthFileLink path={resourceFilePath(r.id)} label="Open" ariaLabel={`Open ${r.title}`} />
@@ -273,7 +272,7 @@ function ByClass({ rows }: { rows: LibraryResource[] }) {
       {[...byClass.entries()].map(([groupId, g]) => (
         <div key={groupId}>
           <h3 className="font-medium text-ink-900">
-            <Link to={`/tutor/groups/${groupId}/resources`} className={linkClass}>
+            <Link to={`/tutor/groups/${groupId}/materials`} className={linkClass}>
               {g.name}
             </Link>
           </h3>
@@ -315,7 +314,7 @@ function ResourcesSection({
           empty={
             <EmptyState
               title={emptyTitle}
-              hint="Add one from a class's Resources tab."
+              hint="Add one from a class's Materials tab."
               action={
                 <Link to="/tutor/classes" className={linkClass}>
                   Choose a class
@@ -329,7 +328,7 @@ function ResourcesSection({
         {resources.data?.length === LIBRARY_RESOURCE_LIMIT && (
           <p className="mt-3 text-xs text-ink-500">
             Showing the {LIBRARY_RESOURCE_LIMIT} most recent. Older ones are in each class&apos;s
-            Resources tab.
+            Materials tab.
           </p>
         )}
       </div>

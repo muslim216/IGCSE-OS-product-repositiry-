@@ -16,7 +16,7 @@ import ReadinessFigure from "../components/ReadinessFigure";
 import { EmptyState, SectionCard, SectionHeader } from "../components/ui";
 import { ApiError } from "../api/client";
 import { ABSENT } from "../lib/labels";
-import { shortDay } from "../lib/planDates";
+import { formatDate, shortDay } from "../lib/dates";
 import { bandOf } from "../lib/readiness";
 
 const pct = (rate: number) => `${Math.round(rate * 100)}%`;
@@ -379,7 +379,7 @@ export default function ClassReportPage() {
         back={back}
         title={`${data.name} report`}
         documentTitle={`${data.name} report`}
-        description={`${data.subject_name} · generated ${new Date(data.generated_at).toLocaleDateString()}`}
+        description={`${data.subject_name} · generated ${formatDate(data.generated_at)}`}
         actions={
           <Button
             variant="secondary"

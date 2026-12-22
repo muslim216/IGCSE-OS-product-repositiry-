@@ -52,7 +52,7 @@ test("hand-edited and cancelled are visible plain words; Recorded from the plan 
     ]),
   });
   renderView();
-  await screen.findByText("Week of 11 Jan 2027");
+  await screen.findByText("11 to 17 Jan");
   expect(screen.getByText("hand-edited")).not.toHaveClass("sr-only");
   expect(screen.getByText("hand-edited")).toHaveClass("text-xs", "text-ink-500");
   expect(screen.getByText("cancelled")).not.toHaveClass("sr-only");
@@ -65,9 +65,9 @@ test("hand-edited and cancelled are visible plain words; Recorded from the plan 
 test("a plan wholly in the past still opens on its last week", async () => {
   stub({ accepted: plan([slot(1, "2026-11-02"), slot(2, "2026-11-09")]) });
   renderView();
-  expect(await screen.findByText("Week of 9 Nov 2026")).toBeInTheDocument();
+  expect(await screen.findByText("9 to 15 Nov 2026")).toBeInTheDocument();
   expect(screen.getByText("Earlier: 1 week")).toBeInTheDocument();
-  expect(screen.queryByText("Week of 2 Nov 2026")).toBeNull();
+  expect(screen.queryByText("2 to 8 Nov 2026")).toBeNull();
 });
 
 test("the draft's note stays in the draft section and the cancel note shows with it", async () => {
@@ -82,7 +82,7 @@ test("the draft's note stays in the draft section and the cancel note shows with
   const note = await screen.findByText(/did not run/);
   const draftHeading = screen.getByText("Proposed changes");
   expect(draftHeading.parentElement).toContainElement(note);
-  fireEvent.click(await screen.findByRole("button", { name: /^Cancel lesson, 14 Jan 2027/ }));
+  fireEvent.click(await screen.findByRole("button", { name: /^Cancel lesson, 14 Jan/ }));
   expect(await screen.findByText("That lesson could not be rescheduled.")).toBeInTheDocument();
   expect(screen.getByText(/did not run/)).toBeInTheDocument();
 });
@@ -98,7 +98,7 @@ test("Re-plan stays reachable while the draft has a note, and while a notice sho
   );
   renderView();
   expect(await screen.findByRole("button", { name: "Re-plan" })).toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: /^Cancel lesson, 14 Jan 2027/ }));
+  fireEvent.click(screen.getByRole("button", { name: /^Cancel lesson, 14 Jan/ }));
   expect(await screen.findByText("That lesson could not be rescheduled.")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Re-plan" })).toBeInTheDocument();
 });
@@ -106,15 +106,15 @@ test("Re-plan stays reachable while the draft has a note, and while a notice sho
 test("the notice region is mounted before there is anything to say", async () => {
   stub({ accepted: plan([slot(1, "2027-01-14")]) });
   renderView();
-  await screen.findByText("Week of 11 Jan 2027");
+  await screen.findByText("11 to 17 Jan");
   expect(screen.getAllByRole("status").some((el) => el.textContent === "")).toBe(true);
 });
 
 test("row actions are not hidden for a touch laptop: hiding is only for a fine hovering pointer", async () => {
   stub({ accepted: plan([slot(1, "2027-01-14")]) });
   renderView();
-  await screen.findByText("Week of 11 Jan 2027");
-  const edit = screen.getByRole("button", { name: /^Edit, 14 Jan 2027/ });
+  await screen.findByText("11 to 17 Jan");
+  const edit = screen.getByRole("button", { name: /^Edit, 14 Jan/ });
   const group = edit.parentElement as HTMLElement;
   expect(group.className).not.toMatch(/(^|\s)md:opacity-0/);
   expect(group.className).toContain(
@@ -132,11 +132,11 @@ test("row actions are not hidden for a touch laptop: hiding is only for a fine h
 test("the actions close after one is used", async () => {
   stub({ accepted: plan([slot(1, "2027-01-14")]) });
   renderView();
-  await screen.findByText("Week of 11 Jan 2027");
+  await screen.findByText("11 to 17 Jan");
   const more = screen.getByRole("button", { name: /^More actions/ });
   fireEvent.click(more);
   expect(more).toHaveAttribute("aria-expanded", "true");
-  fireEvent.click(screen.getByRole("button", { name: /^Edit, 14 Jan 2027/ }));
+  fireEvent.click(screen.getByRole("button", { name: /^Edit, 14 Jan/ }));
   fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
   expect(screen.getByRole("button", { name: /^More actions/ })).toHaveAttribute(
     "aria-expanded",
@@ -152,32 +152,28 @@ test("action names contain their visible text and tell rows on one date apart", 
     ]),
   });
   renderView();
-  await screen.findByText("Week of 11 Jan 2027");
+  await screen.findByText("11 to 17 Jan");
   expect(
-    screen.getByRole("button", { name: "Cancel lesson, 14 Jan 2027 at 09:00, C1 Atoms" }),
+    screen.getByRole("button", { name: "Cancel lesson, 14 Jan at 09:00, C1 Atoms" }),
   ).toBeInTheDocument();
   expect(
-    screen.getByRole("button", { name: "Edit, 14 Jan 2027 at 15:30, C1 Atoms" }),
+    screen.getByRole("button", { name: "Edit, 14 Jan at 15:30, C1 Atoms" }),
   ).toBeInTheDocument();
 });
 
 test("editing focuses the date, and Cancel or Save returns focus to the row's Edit button", async () => {
   stub({ accepted: plan([slot(1, "2027-01-14")]) });
   renderView();
-  await screen.findByText("Week of 11 Jan 2027");
-  fireEvent.click(screen.getByRole("button", { name: /^Edit, 14 Jan 2027/ }));
+  await screen.findByText("11 to 17 Jan");
+  fireEvent.click(screen.getByRole("button", { name: /^Edit, 14 Jan/ }));
   expect(screen.getByLabelText("Lesson date")).toHaveFocus();
   fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
-  await waitFor(() =>
-    expect(screen.getByRole("button", { name: /^Edit, 14 Jan 2027/ })).toHaveFocus(),
-  );
-  fireEvent.click(screen.getByRole("button", { name: /^Edit, 14 Jan 2027/ }));
+  await waitFor(() => expect(screen.getByRole("button", { name: /^Edit, 14 Jan/ })).toHaveFocus());
+  fireEvent.click(screen.getByRole("button", { name: /^Edit, 14 Jan/ }));
   fireEvent.change(screen.getByLabelText("Lesson date"), { target: { value: "2027-01-15" } });
   fireEvent.click(screen.getByRole("button", { name: "Save lesson" }));
   await waitFor(() => expect(screen.queryByLabelText("Lesson date")).toBeNull());
-  await waitFor(() =>
-    expect(screen.getByRole("button", { name: /^Edit, 14 Jan 2027/ })).toHaveFocus(),
-  );
+  await waitFor(() => expect(screen.getByRole("button", { name: /^Edit, 14 Jan/ })).toHaveFocus());
 });
 
 test("fold summaries say how many weeks", async () => {
@@ -192,7 +188,7 @@ test("'today' for the fold is the tutor's own zone, not the browser's", async ()
   zone.value = "Pacific/Kiritimati";
   stub({ accepted: plan(WEEKS) });
   renderView();
-  expect(await screen.findByText("Week of 18 Jan 2027")).toBeInTheDocument();
-  expect(screen.queryByText("Week of 11 Jan 2027")).toBeNull();
+  expect(await screen.findByText("18 to 24 Jan")).toBeInTheDocument();
+  expect(screen.queryByText("11 to 17 Jan")).toBeNull();
   expect(screen.getByText("Earlier: 3 weeks")).toBeInTheDocument();
 });

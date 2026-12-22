@@ -204,7 +204,7 @@ export default function GradeBoundariesPage({
                   <tbody>
                     {draft.map((band, i) => (
                       <tr key={i} className="border-t border-line">
-                        <td className="w-24 py-2 pr-3">
+                        <td className="w-20 py-2 pr-3 sm:w-24">
                           <Input
                             aria-label={`Grade name, row ${i + 1}`}
                             value={band.grade}
@@ -220,7 +220,7 @@ export default function GradeBoundariesPage({
                         </td>
                         <td className="py-2 pr-3">
                           <span className="flex items-center gap-2">
-                            <span className="w-24 shrink-0">
+                            <span className="w-16 shrink-0 sm:w-24">
                               <Input
                                 aria-label={`Minimum percentage for grade ${band.grade}`}
                                 type="number"
@@ -237,7 +237,9 @@ export default function GradeBoundariesPage({
                                 className="tabular-nums"
                               />
                             </span>
-                            <span className="whitespace-nowrap text-ink-500">% and above</span>
+                            <span className="whitespace-nowrap text-ink-500">
+                              %<span className="max-sm:sr-only"> and above</span>
+                            </span>
                           </span>
                         </td>
                         <td className="py-2 text-right">

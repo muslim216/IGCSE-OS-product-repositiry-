@@ -15,6 +15,7 @@ import { EmptyState, SectionCard, useToast } from "../components/ui";
 import { friendlyError } from "../lib/errors";
 import SetupState from "./SetupState";
 import { useSubjectSetup } from "./SubjectSetupContext";
+import { formatDate } from "../lib/dates";
 
 /**
  * Teaching guidance — the scheme of work, the second document a subject is set
@@ -174,12 +175,7 @@ export default function TeachingGuidancePage() {
                   </p>
                   {guidance.data.uploaded_at && (
                     <p className="text-xs text-ink-500">
-                      Uploaded{" "}
-                      {new Date(guidance.data.uploaded_at).toLocaleDateString(undefined, {
-                        day: "numeric",
-                        month: "short",
-                        year: "numeric",
-                      })}
+                      Uploaded {formatDate(guidance.data.uploaded_at)}
                     </p>
                   )}
                 </div>

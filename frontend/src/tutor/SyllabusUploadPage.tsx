@@ -1,4 +1,4 @@
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useId, useState, type FormEvent, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, ChevronRight, Loader2 } from "lucide-react";
 import {
@@ -155,15 +155,148 @@ function updateAtPath(
   });
 }
 
+const dt = "text-xs font-medium text-ink-500";
+const dd = "mt-1 text-sm text-ink-900";
+
+/** One of the subject's own details: text once the syllabus is in use, a box
+ *  while it is being checked, because the AI can read any of them wrong. The
+ *  lengths are the server's (`SUBJECT_CODE_MAX` and the others in
+ *  backend/app/schemas/syllabus.py). */
+function SubjectText({
+  label,
+  value,
+  maxLength,
+  onChange,
+}: Readonly<{
+  label: string;
+  value: string;
+  maxLength: number;
+  onChange?: (value: string) => void;
+}>) {
+  const id = useId();
+  if (!onChange)
+    return (
+      <>
+        <dt className={dt}>{label}</dt>
+        <dd className={dd}>{value}</dd>
+      </>
+    );
+  return (
+    <>
+      <dt>
+        <label htmlFor={id} className={dt}>
+          {label}
+        </label>
+      </dt>
+      <dd className="mt-1">
+        <Input
+          id={id}
+          value={value}
+          maxLength={maxLength}
+          onChange={(e) => onChange(e.target.value)}
+        />
+      </dd>
+    </>
+  );
+}
+
+/** Why a read gave nothing usable, in words, and what to do about it. */
+function WhyItFailed({ error }: Readonly<{ error: string | null }>) {
+  if (error && AI_LIMIT_MESSAGES.has(error))
+    return (
+      <>
+        <p className="mt-1 text-ink-700">{error}</p>
+        <p className="mt-1 text-ink-700">You can also fix the draft below by hand.</p>
+      </>
+    );
+  return (
+    <>
+      <p className="mt-1 text-ink-700">
+        Try again, or upload a clearer copy of the PDF. You can also fix the draft below by hand.
+      </p>
+      {error && (
+        <details className="mt-2 text-xs text-ink-500">
+          <summary className="cursor-pointer">What went wrong</summary>
+          <p className="mt-1">{error}</p>
+        </details>
+      )}
+    </>
+  );
+}
+
+/** What the read is doing, for as long as there is something to say. The status
+ *  alone is not enough: a read that ended without saying so still shows
+ *  `extracting`, and one about to try again by itself shows `extraction_failed`. */
+function ReadState({
+  upload,
+  saving,
+}: Readonly<{
+  upload: SyllabusUploadDetail;
+  /** An edit is in flight. A new read replaces the draft, so it must not be
+      reachable until the edit has landed: for that window the status has not
+      flipped to `review` yet and the button is still on screen (cubic). */
+  saving: boolean;
+}>) {
+  const queryClient = useQueryClient();
+  const retry = useMutation({
+    mutationFn: () => retrySyllabusExtraction(upload.id),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["syllabus-upload", upload.id] }),
+  });
+  const reading = upload.status === "extracting";
+  if (!reading && upload.status !== "extraction_failed") return null;
+
+  if (upload.read_in_progress)
+    return (
+      <output className="flex items-start gap-3 rounded-lg bg-surface-muted p-4 text-sm text-ink-700">
+        <Loader2 aria-hidden className="mt-0.5 h-4 w-4 shrink-0 animate-spin text-brand-600" />
+        <span>
+          {reading
+            ? "The AI is reading the syllabus and drafting its chapters. A long document can take up to 45 minutes. You can leave this page and come back; it updates by itself."
+            : "The first try didn't work. Avora is about to try again by itself, so there is nothing you need to do."}
+        </span>
+      </output>
+    );
+
+  return (
+    <div role="alert" className="rounded-lg bg-risk-100 p-4 text-sm">
+      <p className="font-medium text-risk-600">
+        {reading ? "The reading stopped before it finished." : "We couldn't read this syllabus."}
+      </p>
+      {reading ? (
+        <p className="mt-1 text-ink-700">Start it again.</p>
+      ) : (
+        <WhyItFailed error={upload.error} />
+      )}
+      <Button
+        variant="secondary"
+        size="sm"
+        className="mt-3"
+        onClick={() => retry.mutate()}
+        disabled={saving}
+        loading={retry.isPending}
+      >
+        Try again
+      </Button>
+      {retry.isError && (
+        <p role="alert" className="mt-2 text-risk-600">
+          {friendlyError(retry.error, "That didn't start. Try again.")}
+        </p>
+      )}
+    </div>
+  );
+}
+
 function UploadDetail({ id, onBack }: { id: number; onBack: () => void }) {
   const queryClient = useQueryClient();
   const detail = useQuery({
     queryKey: ["syllabus-upload", id],
     queryFn: () => getSyllabusUpload(id),
-    refetchInterval: (query) => (query.state.data?.status === "extracting" ? 2500 : false),
+    // Until nothing is working on it: a read that is about to try again by
+    // itself counts, though its status already says it failed.
+    refetchInterval: (query) => (query.state.data?.read_in_progress ? 2500 : false),
   });
 
-  const [error, setError] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   const saveDraft = useMutation({
     mutationFn: (draft: SyllabusDraft) => updateSyllabusDraft(id, draft),
@@ -193,20 +326,19 @@ function UploadDetail({ id, onBack }: { id: number; onBack: () => void }) {
     // editing a failed extraction flips it to `review`, and a cache still
     // reading `extraction_failed` leaves the retry button on screen, one
     // click away from re-running the AI over the tutor's edits (cubic).
-    onSuccess: (saved) =>
+    onSuccess: (saved) => {
+      // The whole draft has just been stored, so an earlier failure is over.
+      setSaveError(null);
       queryClient.setQueryData(["syllabus-upload", id], (old?: SyllabusUploadDetail) =>
         old ? { ...saved, draft: old.draft } : saved,
-      ),
+      );
+    },
     onError: (err) => {
-      setError(friendlyError(err, "Your last change didn't save. Try it again."));
+      setSaveError(friendlyError(err, "Your last change didn't save. Try it again."));
       queryClient.invalidateQueries({ queryKey: ["syllabus-upload", id] });
     },
   });
 
-  const retry = useMutation({
-    mutationFn: () => retrySyllabusExtraction(id),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["syllabus-upload", id] }),
-  });
   const apply = useMutation({
     mutationFn: () => applySyllabusUpload(id),
     onSuccess: () => {
@@ -216,8 +348,13 @@ function UploadDetail({ id, onBack }: { id: number; onBack: () => void }) {
       // A subject with chapters is what makes the syllabus step done.
       queryClient.invalidateQueries({ queryKey: ["onboarding"] });
     },
-    onError: (err) => setError(friendlyError(err, "That didn't apply. Try again.")),
   });
+
+  // Kept apart: a later save clears a failed save, but not why applying was
+  // refused, which still holds until it is tried again.
+  const error =
+    saveError ??
+    (apply.isError ? friendlyError(apply.error, "That didn't apply. Try again.") : null);
 
   const back = <BackButton onClick={onBack}>All syllabuses</BackButton>;
   if (detail.isLoading) return <PageSkeleton rows={5} label="Loading the syllabus" />;
@@ -261,6 +398,11 @@ function UploadDetail({ id, onBack }: { id: number; onBack: () => void }) {
     );
   }
 
+  function setSubjectField(patch: Partial<SyllabusDraft>) {
+    const current = latestDraft();
+    if (current) saveDraft.mutate({ ...current, ...patch });
+  }
+
   function setChapterField(index: number, patch: Partial<SyllabusChapterDraft>) {
     const current = latestDraft();
     if (!current) return;
@@ -277,9 +419,6 @@ function UploadDetail({ id, onBack }: { id: number; onBack: () => void }) {
       topics: updateAtPath(current.chapters[chapter].topics, path, patch),
     });
   }
-
-  const dt = "text-xs font-medium text-ink-500";
-  const dd = "mt-1 text-sm text-ink-900";
 
   return (
     <div>
@@ -315,75 +454,34 @@ function UploadDetail({ id, onBack }: { id: number; onBack: () => void }) {
           </p>
         )}
 
-        {upload.status === "extracting" && (
-          <div
-            role="status"
-            className="flex items-start gap-3 rounded-lg bg-surface-muted p-4 text-sm text-ink-700"
-          >
-            <Loader2 aria-hidden className="mt-0.5 h-4 w-4 shrink-0 animate-spin text-brand-600" />
-            <p>
-              The AI is reading the syllabus and drafting its chapters. A long document can take up
-              to 45 minutes. You can leave this page and come back; it updates by itself.
-            </p>
-          </div>
-        )}
-
-        {upload.status === "extraction_failed" && (
-          <div role="alert" className="rounded-lg bg-risk-100 p-4 text-sm">
-            <p className="font-medium text-risk-600">We couldn't read this syllabus.</p>
-            {upload.error && AI_LIMIT_MESSAGES.has(upload.error) ? (
-              <>
-                <p className="mt-1 text-ink-700">{upload.error}</p>
-                <p className="mt-1 text-ink-700">You can also fix the draft below by hand.</p>
-              </>
-            ) : (
-              <p className="mt-1 text-ink-700">
-                Try again, or upload a clearer copy of the PDF. You can also fix the draft below by
-                hand.
-              </p>
-            )}
-            {upload.error && !AI_LIMIT_MESSAGES.has(upload.error) && (
-              <details className="mt-2 text-xs text-ink-500">
-                <summary className="cursor-pointer">What went wrong</summary>
-                <p className="mt-1">{upload.error}</p>
-              </details>
-            )}
-            <Button
-              variant="secondary"
-              size="sm"
-              className="mt-3"
-              onClick={() => retry.mutate()}
-              // Re-running extraction replaces the draft, so it must not be
-              // reachable while an edit is still in flight — for that window the
-              // status has not flipped to `review` yet and this button is still
-              // on screen (cubic).
-              disabled={saveDraft.isPending}
-              loading={retry.isPending}
-            >
-              Try again
-            </Button>
-            {retry.isError && (
-              <p role="alert" className="mt-2 text-risk-600">
-                {friendlyError(retry.error, "That didn't start. Try again.")}
-              </p>
-            )}
-          </div>
-        )}
+        <ReadState upload={upload} saving={saveDraft.isPending} />
 
         {draft && (
           <SectionCard>
             <dl className="grid gap-4 sm:grid-cols-5">
               <div>
-                <dt className={dt}>Exam board</dt>
-                <dd className={dd}>{draft.exam_board}</dd>
+                <SubjectText
+                  label="Exam board"
+                  value={draft.exam_board}
+                  maxLength={64}
+                  onChange={editable ? (exam_board) => setSubjectField({ exam_board }) : undefined}
+                />
               </div>
               <div>
-                <dt className={dt}>Code</dt>
-                <dd className={dd}>{draft.code}</dd>
+                <SubjectText
+                  label="Code"
+                  value={draft.code}
+                  maxLength={16}
+                  onChange={editable ? (code) => setSubjectField({ code }) : undefined}
+                />
               </div>
               <div>
-                <dt className={dt}>Subject</dt>
-                <dd className={dd}>{draft.name}</dd>
+                <SubjectText
+                  label="Subject"
+                  value={draft.name}
+                  maxLength={255}
+                  onChange={editable ? (name) => setSubjectField({ name }) : undefined}
+                />
               </div>
               <div>
                 {editable ? (
@@ -397,11 +495,7 @@ function UploadDetail({ id, onBack }: { id: number; onBack: () => void }) {
                       <Select
                         id="syllabus-grade-scale"
                         value={draft.grade_scale}
-                        onChange={(e) => {
-                          const current = latestDraft();
-                          if (current)
-                            saveDraft.mutate({ ...current, grade_scale: e.target.value });
-                        }}
+                        onChange={(e) => setSubjectField({ grade_scale: e.target.value })}
                       >
                         {/* "" is what the server sends when it cannot recognise the
                           scale; nothing guesses one for the tutor (PROD-2). */}
@@ -440,11 +534,7 @@ function UploadDetail({ id, onBack }: { id: number; onBack: () => void }) {
                       <Select
                         id="syllabus-level"
                         value={draft.level ?? ""}
-                        onChange={(e) => {
-                          const current = latestDraft();
-                          if (current)
-                            saveDraft.mutate({ ...current, level: e.target.value as SubjectLevel });
-                        }}
+                        onChange={(e) => setSubjectField({ level: e.target.value as SubjectLevel })}
                       >
                         {/* The document may not state a level, and nothing guesses one
                           for the tutor (AV-7, PROD-2) — so "not set" is a real

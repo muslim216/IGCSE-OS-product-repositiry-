@@ -9,7 +9,7 @@ import { SubjectPicker, SubjectSection } from "../components/SubjectGroups";
 import { EmptyState, SectionCard, SectionHeader } from "../components/ui";
 import { useSubjectFilter } from "../lib/subjectGroups";
 import MarkedMocks from "./MarkedMocks";
-import { formatDayMonth } from "../lib/timezones";
+import { formatCalendarDate } from "../lib/dates";
 
 /** What the API's lowercase `type` means, said the way a tutor would. */
 const TYPE_LABEL: Record<string, string> = { mock: "Mock", test: "Class test" };
@@ -27,7 +27,7 @@ function RecordedList({ items }: Readonly<{ items: Assessment[] }>) {
             {TYPE_LABEL[a.type] ?? "Assessment"} ·{" "}
             {/* A calendar date with no time: read in UTC, or a reader
                 west of Greenwich sees the day before it was sat. */}
-            {formatDayMonth(new Date(a.date), "UTC")} · {a.score_count}{" "}
+            {formatCalendarDate(a.date)} · {a.score_count}{" "}
             {a.score_count === 1 ? "score" : "scores"} entered
           </span>
         </li>

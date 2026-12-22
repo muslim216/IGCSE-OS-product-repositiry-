@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   acceptPlan,
@@ -12,35 +13,32 @@ import {
   type PlanProgress,
   type ReflowOutcome,
   type PlanSlot,
+  type PlanBreak,
 } from "../api/teachingPlan";
 import { myOrganization } from "../api/auth";
 import { useMyTimezone } from "../auth/AuthContext";
+import type { Assignment } from "../api/homework";
 import { listChapters, type Chapter } from "../api/syllabus";
 import { Check, MoreHorizontal } from "lucide-react";
 import { friendlyError } from "../lib/errors";
-import { shortDay } from "../lib/planDates";
+import { formatCalendarDate, formatDate, shortDay } from "../lib/dates";
 import { dayKeyIn } from "../lib/timezones";
 import { SectionCard } from "../components/ui";
 import { Button, Input, Select } from "../components/controls";
 import { ConfirmDialog, ErrorState, SectionSkeleton } from "../components/page";
+import YearOutline from "./plan/YearOutline";
+import {
+  addDays,
+  breaksAfter,
+  isTaught,
+  lessonTimes,
+  planWeeks,
+  weekRange,
+  weekStart,
+  type PlanWeek,
+} from "./plan/planWeeks";
 
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const POLL_MS = 3000;
-
-/** "2027-05-10" -> "10 May 2027", from the parts: a bare date is not an instant. */
-function humanDate(iso: string): string {
-  const [y, m, d] = iso.split("-").map(Number);
-  return MONTHS[m - 1] ? `${d} ${MONTHS[m - 1]} ${y}` : iso;
-}
-
-/** An instant shown as a date in the viewer's own zone (the tutor's, here). */
-function localDate(instant: string): string {
-  return new Date(instant).toLocaleDateString(undefined, {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
-}
 
 /** "17:00:00" -> "17:00". null stays null: an unknown time is not midnight. */
 function hhmm(time: string | null | undefined): string | null {
@@ -49,52 +47,29 @@ function hhmm(time: string | null | undefined): string | null {
 
 type SlotPatch = { scheduled_date?: string; chapter_id?: number; start_time?: string };
 
-/** The Monday of the ISO date's week, as an ISO date (UTC arithmetic, no timezone drift). */
-function weekStart(iso: string): string {
-  const [y, m, d] = iso.split("-").map(Number);
-  const date = new Date(Date.UTC(y, m - 1, d));
-  date.setUTCDate(date.getUTCDate() - ((date.getUTCDay() + 6) % 7));
-  return date.toISOString().slice(0, 10);
-}
-
-function groupByWeek(slots: PlanSlot[]): [string, PlanSlot[]][] {
-  const weeks = new Map<string, PlanSlot[]>();
-  for (const slot of slots) {
-    const key = weekStart(slot.scheduled_date);
-    weeks.set(key, [...(weeks.get(key) ?? []), slot]);
-  }
-  return [...weeks.entries()].sort(([a], [b]) => a.localeCompare(b));
-}
-
-/** ISO date plus whole days (UTC arithmetic, so no timezone drift). */
-function addDays(iso: string, days: number): string {
-  const [y, m, d] = iso.split("-").map(Number);
-  const date = new Date(Date.UTC(y, m - 1, d));
-  date.setUTCDate(date.getUTCDate() + days);
-  return date.toISOString().slice(0, 10);
-}
-
 /** Splits weeks into earlier / open / later: this week and the next three stay
  *  open. A plan with nothing in that window (a draft for next term, or one that
  *  is wholly past) still opens on something rather than showing a bare fold.
  *  `today` is the tutor's own day (their zone, else the organization's), not the
  *  browser's. */
-function splitWeeks(weeks: [string, PlanSlot[]][], today: string) {
+function splitWeeks(weeks: PlanWeek[], today: string) {
   const thisWeek = weekStart(today);
   const lastOpen = addDays(thisWeek, 21);
-  let open = weeks.filter(([k]) => k >= thisWeek && k <= lastOpen);
+  let open = weeks.filter((w) => w.start >= thisWeek && w.start <= lastOpen);
   if (open.length === 0) {
-    const firstFuture = weeks.find(([k]) => k >= thisWeek);
+    const firstFuture = weeks.find((w) => w.start >= thisWeek);
     open = firstFuture
-      ? weeks.filter(([k]) => k >= firstFuture[0] && k <= addDays(firstFuture[0], 21))
+      ? weeks.filter(
+          (w) => w.start >= firstFuture.start && w.start <= addDays(firstFuture.start, 21),
+        )
       : weeks.slice(-1);
   }
-  const first = open[0][0];
-  const last = open.at(-1)![0];
+  const first = open[0].start;
+  const last = open.at(-1)!.start;
   return {
-    earlier: weeks.filter(([k]) => k < first),
+    earlier: weeks.filter((w) => w.start < first),
     open,
-    later: weeks.filter(([k]) => k > last),
+    later: weeks.filter((w) => w.start > last),
   };
 }
 
@@ -164,7 +139,7 @@ function OutcomeBanner({ notes }: Readonly<{ notes: OutcomeNote[] }>) {
  *  is stated; a skip and a success stay quiet. */
 function ReflowNote({ reflow }: { reflow: ReflowOutcome | null | undefined }) {
   if (!reflow || !reflow.at) return null;
-  const when = localDate(reflow.at);
+  const when = formatDate(reflow.at);
   if (reflow.status === "failed") {
     return (
       <p role="alert" className="mt-3 rounded-md bg-risk-100 px-3 py-2 text-sm text-risk-600">
@@ -198,7 +173,7 @@ function behindText(progress: PlanProgress): string | null {
   const n = progress.missed;
   return `${n} planned ${n === 1 ? "lesson hasn't" : "lessons haven't"} been recorded since ${shortDay(
     progress.earliest_missed_date,
-  )} — record ${n === 1 ? "it" : "them"}, or re-plan from today.`;
+  )}. Record ${n === 1 ? "it" : "them"}, or re-plan from today.`;
 }
 
 function SlotRow({
@@ -216,6 +191,9 @@ function SlotRow({
   wantsFocus = false,
   onFocusDone,
   onRestoreFocus,
+  lessonMinutes,
+  chapterStarts = false,
+  recordLink,
 }: {
   slot: PlanSlot;
   chapters: Chapter[];
@@ -238,6 +216,11 @@ function SlotRow({
   wantsFocus?: boolean;
   onFocusDone: () => void;
   onRestoreFocus: (date: string) => void;
+  lessonMinutes: number;
+  /** The first lesson of its chapter. */
+  chapterStarts?: boolean;
+  /** Where to record this lesson, once its day has passed and nobody has. */
+  recordLink?: string;
 }) {
   const [editing, setEditing] = useState(false);
   // On a phone the row's actions sit behind a "…" button; on a wide screen hover
@@ -267,7 +250,7 @@ function SlotRow({
     const startChanged = startTime !== "" && startTime !== hhmm(slot.start_time);
     const changed = date !== slot.scheduled_date || chapterId !== slot.chapter_id || startChanged;
     return (
-      <li className="flex flex-wrap items-end gap-3 px-3 py-2">
+      <li className="flex flex-wrap items-end gap-3 border-t border-line px-4 py-3 sm:col-span-full">
         <label ref={dateLabelRef} className="text-sm text-ink-700">
           <span className="block text-xs text-ink-500">Date</span>
           <Input
@@ -345,8 +328,11 @@ function SlotRow({
       </li>
     );
   }
-  const taught = slot.provenance === "confirmed" || slot.provenance === "completed";
-  const label = humanDate(slot.scheduled_date);
+  const taught = isTaught(slot);
+  const quiet = taught || slot.cancelled;
+  const [weekday, ...day] = shortDay(slot.scheduled_date).split(" ");
+  const times = lessonTimes(slot.start_time, lessonMinutes);
+  const label = formatCalendarDate(slot.scheduled_date);
   // Two lessons can share a date: the time, then the chapter, tell them apart.
   const at = hhmm(slot.start_time) ? ` at ${hhmm(slot.start_time)}` : "";
   const which = `${label}${at}, ${slot.chapter_code} ${slot.chapter_title}`;
@@ -360,14 +346,34 @@ function SlotRow({
     ? ` ${fineOnly}:opacity-0 ${fineOnly}:group-hover:opacity-100 ${fineOnly}:group-focus-within:opacity-100`
     : "";
   return (
-    <li data-slot-id={slot.id} className="group flex items-center justify-between gap-3 px-3 py-2">
-      <span className="min-w-0 text-sm text-ink-700">
-        <span className="tabular-nums text-ink-500">
-          {label}
-          {hhmm(slot.start_time) && ` · ${hhmm(slot.start_time)}`}
+    <li
+      data-slot-id={slot.id}
+      className="group flex min-w-0 flex-col items-start gap-1.5 border-t border-line px-4 py-3 sm:even:border-l"
+    >
+      <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+        <span className={`font-semibold ${quiet ? "text-ink-500" : "text-ink-900"}`}>
+          {weekday}
         </span>
-        {" · "}
-        <span className={slot.cancelled ? "text-ink-500 line-through" : "font-medium text-ink-900"}>
+        <span className="tabular-nums text-ink-500">{day.join(" ")}</span>
+        {times && (
+          <span
+            className={`rounded-full px-2 py-0.5 text-xs font-medium tabular-nums ${
+              quiet ? "bg-surface-muted text-ink-500" : "bg-brand-50 text-brand-700"
+            }`}
+          >
+            {times}
+          </span>
+        )}
+      </p>
+      {chapterStarts && (
+        <span className="text-xs font-semibold text-brand-700">Chapter starts</span>
+      )}
+      <span className="min-w-0 text-sm text-ink-700">
+        <span
+          className={`${slot.cancelled ? "line-through" : ""} ${
+            quiet ? "text-ink-500" : "font-medium text-ink-900"
+          }`}
+        >
           {slot.chapter_code} {slot.chapter_title}
         </span>
         {/* Status is one quiet tick, not four pills. What the old pills said is
@@ -386,7 +392,15 @@ function SlotRow({
         )}
       </span>
       {!slot.cancelled && (
-        <span className="flex shrink-0 items-center gap-1">
+        <span className="-ml-2.5 flex flex-wrap items-center gap-1">
+          {recordLink && (
+            <Link
+              to={recordLink}
+              className="mr-1 px-2.5 text-sm font-medium text-brand-600 hover:text-brand-700"
+            >
+              How did it go?<span className="sr-only"> Record {which}</span>
+            </Link>
+          )}
           {/* On a phone the actions sit behind this button; wide screens show
               them. Neither path is mouse-only. */}
           <Button
@@ -491,6 +505,72 @@ function Fold({
 
 const weeksLabel = (n: number) => `${n} ${n === 1 ? "week" : "weeks"}`;
 
+/** One week as a card: its lessons side by side, and the homework due in it. */
+function WeekCard({
+  week,
+  current,
+  extras,
+  children,
+}: Readonly<{
+  week: PlanWeek;
+  current: boolean;
+  extras?: { groupId: number; homework: Assignment[]; timeZone: string | null };
+  children: ReactNode;
+}>) {
+  const headingId = useId();
+  const due = (extras?.homework ?? []).filter(
+    (a) => a.due_at && weekStart(dayKeyIn(new Date(a.due_at), extras?.timeZone)) === week.start,
+  );
+  return (
+    <section
+      aria-labelledby={headingId}
+      className={`overflow-hidden rounded-lg border bg-surface ${
+        current ? "border-brand-600/40 ring-2 ring-brand-100" : "border-line"
+      }`}
+    >
+      <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1 px-4 py-2.5">
+        <h5 id={headingId} className="text-sm font-semibold text-ink-900">
+          Week {week.number}
+        </h5>
+        <span className="text-sm text-ink-500">{weekRange(week.start)}</span>
+        {current && (
+          <span className="rounded-full bg-brand-50 px-2 py-0.5 text-xs font-medium text-brand-700">
+            This week
+          </span>
+        )}
+      </div>
+      <ul className="grid sm:grid-cols-2">{children}</ul>
+      {extras && (due.length > 0 || current) && (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-line bg-surface-muted/50 px-4 py-2 text-sm">
+          <span className="text-xs font-medium text-ink-500">Homework due</span>
+          {due.map((a) => (
+            <Link
+              key={a.id}
+              to={`/tutor/assignments/${a.id}`}
+              className="text-ink-900 hover:text-brand-600"
+            >
+              {a.title}{" "}
+              <span className="text-ink-500">
+                {shortDay(dayKeyIn(new Date(a.due_at!), extras.timeZone))} · {a.submission_count}{" "}
+                handed in
+              </span>
+            </Link>
+          ))}
+          {due.length === 0 && <span className="text-ink-500">None this week</span>}
+          {current && (
+            <Link
+              to={`/tutor/groups/${extras.groupId}/new-homework`}
+              className="font-medium text-brand-600 hover:text-brand-700"
+            >
+              Set homework
+            </Link>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}
+
 function SlotList({
   slots,
   chapters,
@@ -505,6 +585,9 @@ function SlotList({
   cancelBusy = false,
   today,
   version,
+  lessonMinutes,
+  breaks,
+  extras,
 }: {
   slots: PlanSlot[];
   chapters: Chapter[];
@@ -521,8 +604,18 @@ function SlotList({
   today: string;
   /** How many times the plan has been fetched: tells a stale list from a fresh one. */
   version: number;
+  lessonMinutes: number;
+  breaks: PlanBreak[];
+  /** What only the live plan shows beside a week: its homework, and the way to
+   *  record a lesson whose day has passed. */
+  extras?: { groupId: number; homework: Assignment[]; timeZone: string | null };
 }) {
-  const { earlier, open, later } = splitWeeks(groupByWeek(slots), today);
+  const weeks = planWeeks(slots);
+  const { earlier, open, later } = splitWeeks(weeks, today);
+  const firstOfChapter = new Map<number, number>();
+  for (const slot of weeks.flatMap((w) => w.slots))
+    if (!slot.cancelled && !firstOfChapter.has(slot.chapter_id))
+      firstOfChapter.set(slot.chapter_id, slot.id);
   // Which row's Edit button gets focus back, and on which date: a save that
   // moves a lesson is only done once the list shows it on its new date.
   // A newer fetch than the one the request was made against also counts: the
@@ -539,8 +632,7 @@ function SlotList({
   const focusSlotId = focusReq?.id ?? null;
   const focusDone = useCallback(() => setFocusReq(null), []);
   const listRef = useRef<HTMLDivElement>(null);
-  const inWeeks = (weeks: [string, PlanSlot[]][]) =>
-    focusReq !== null && weeks.some(([, rows]) => rows.some(due));
+  const inWeeks = (some: PlanWeek[]) => focusReq !== null && some.some((w) => w.slots.some(due));
   // A request for a lesson that is no longer anywhere (or was never shown)
   // must not wait for ever to steal focus later.
   const known = slots.some((s) => s.id === focusSlotId);
@@ -563,14 +655,11 @@ function SlotList({
       if (target) setFocusReq({ id: target.id, date: target.scheduled_date, version });
     });
   };
-  const renderWeeks = (weeks: [string, PlanSlot[]][]) =>
-    weeks.map(([week, rows]) => (
-      <div key={week}>
-        <h5 className="text-xs font-medium uppercase tracking-wide text-ink-500">
-          Week of {humanDate(week)}
-        </h5>
-        <ul className="mt-1 divide-y divide-line rounded-lg border border-line">
-          {rows.map((slot) => (
+  const renderWeeks = (some: PlanWeek[]) =>
+    some.map((week) => (
+      <Fragment key={week.start}>
+        <WeekCard week={week} current={week.start === weekStart(today)} extras={extras}>
+          {week.slots.map((slot) => (
             <SlotRow
               key={slot.id}
               slot={slot}
@@ -587,10 +676,26 @@ function SlotList({
               wantsFocus={due(slot)}
               onFocusDone={focusDone}
               onRestoreFocus={(date) => setFocusReq({ id: slot.id, date, version })}
+              lessonMinutes={lessonMinutes}
+              chapterStarts={firstOfChapter.get(slot.chapter_id) === slot.id}
+              recordLink={
+                extras && !isTaught(slot) && !slot.lesson_id && slot.scheduled_date < today
+                  ? `/tutor/groups/${extras.groupId}/plan?slot=${slot.id}`
+                  : undefined
+              }
             />
           ))}
-        </ul>
-      </div>
+        </WeekCard>
+        {breaksAfter(week.start, weeks[week.number]?.start, breaks).map((b) => (
+          <p
+            key={b.id}
+            className="rounded-lg border border-dashed border-line-control px-4 py-2.5 text-center text-sm text-ink-500"
+          >
+            {b.label} · {shortDay(b.start_date)}
+            {b.end_date !== b.start_date && ` to ${shortDay(b.end_date)}`} · no lessons
+          </p>
+        ))}
+      </Fragment>
     ));
   return (
     <div ref={listRef} className="mt-3 space-y-4">
@@ -662,9 +767,12 @@ function pickMessage(error: string | null, notice: string | null, behind: string
 export default function TeachingPlanView({
   groupId,
   subjectId,
+  homework,
 }: {
   groupId: number;
   subjectId: number;
+  /** The class's homework, where the page has it: shown beside the week it is due. */
+  homework?: Assignment[];
 }) {
   const queryClient = useQueryClient();
   const plan = useQuery({
@@ -681,7 +789,8 @@ export default function TeachingPlanView({
   // organization's), as the record form reads it, not the browser's.
   const myZone = useMyTimezone();
   const org = useQuery({ queryKey: ["my-organization"], queryFn: myOrganization });
-  const today = dayKeyIn(new Date(), myZone ?? org.data?.timezone ?? null);
+  const timeZone = myZone ?? org.data?.timezone ?? null;
+  const today = dayKeyIn(new Date(), timeZone);
   const [error, setError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [confirmingReplan, setConfirmingReplan] = useState(false);
@@ -788,12 +897,13 @@ export default function TeachingPlanView({
   const message = pickMessage(error, notice, behindMessage);
 
   const liveSection = (live: PlanInputs) => (
-    <div className="mt-4">
-      <h4 className="text-sm font-medium text-ink-900">Live plan</h4>
+    <div className="mt-4 min-w-0">
+      <h4 className="sr-only">Live plan</h4>
       <p className="text-sm text-ink-500">
-        Exam on {humanDate(live.exam_date)}.
-        {live.accepted_at ? ` Accepted ${localDate(live.accepted_at)}.` : ""} Edit any lesson at any
-        time; it stays accepted.
+        {plan.data.progress?.missed === 0 && plan.data.progress.planned_to_date > 0 && (
+          <span className="font-medium text-ink-900">On plan. </span>
+        )}
+        Exam on {formatCalendarDate(live.exam_date)}.
       </p>
       <ReflowNote reflow={live.outcome?.reflow} />
       {(live.slots ?? []).length === 0 ? (
@@ -812,6 +922,9 @@ export default function TeachingPlanView({
           cancelBusy={cancelSlot.isPending}
           today={today}
           version={queryClient.getQueryState(["plan", groupId])?.dataUpdateCount ?? 0}
+          lessonMinutes={live.lesson_minutes}
+          breaks={live.breaks}
+          extras={homework && { groupId, homework, timeZone }}
         />
       )}
     </div>
@@ -822,20 +935,26 @@ export default function TeachingPlanView({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h3 className="font-medium text-ink-900">Lesson plan</h3>
-          <p className="mt-1 text-sm text-ink-500">
-            Chapters laid across the calendar up to the exam. Nothing counts until you accept it.
-          </p>
+          {!accepted && (
+            <p className="mt-1 text-sm text-ink-500">
+              Chapters laid across the calendar up to the exam. Nothing counts until you accept it.
+            </p>
+          )}
         </div>
-        <Button
-          variant={accepted ? "secondary" : "primary"}
-          disabled={!proposed || drafting}
-          loading={drafting}
-          onClick={() => draft.mutate()}
-        >
-          {drafting ? "Drafting…" : accepted ? "Draft a new plan" : "Draft my plan"}
-        </Button>
+        {/* With a live plan and nothing proposed there is nothing to draft from:
+            changing the plan settings is what starts a new draft. */}
+        {(proposed || !accepted) && (
+          <Button
+            variant={accepted ? "secondary" : "primary"}
+            disabled={!proposed || drafting}
+            loading={drafting}
+            onClick={() => draft.mutate()}
+          >
+            {drafting ? "Drafting…" : accepted ? "Draft a new plan" : "Draft my plan"}
+          </Button>
+        )}
       </div>
-      {!proposed && (
+      {!proposed && !accepted && (
         <p className="mt-3 text-sm text-ink-500">
           Open Plan settings and save the plan inputs to draft a plan.
         </p>
@@ -871,7 +990,12 @@ export default function TeachingPlanView({
         )}
       </div>
 
-      {accepted && liveSection(accepted)}
+      {accepted && (
+        <div className="xl:grid xl:grid-cols-[13rem_minmax(0,1fr)] xl:gap-6">
+          <YearOutline weeks={planWeeks(accepted.slots ?? [])} plan={accepted} today={today} />
+          {liveSection(accepted)}
+        </div>
+      )}
 
       {proposed && (proposedSlots.length > 0 || proposed.outcome || proposed.draft_job_failed) && (
         <div className="mt-6 border-t border-line pt-4">
@@ -893,6 +1017,8 @@ export default function TeachingPlanView({
               onSave={onSave}
               today={today}
               version={queryClient.getQueryState(["plan", groupId])?.dataUpdateCount ?? 0}
+              lessonMinutes={proposed.lesson_minutes}
+              breaks={proposed.breaks}
             />
           )}
           <div className="mt-4 flex justify-end">

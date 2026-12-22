@@ -29,6 +29,9 @@ import NeedsYou from "./NeedsYou";
 import SetupChecklist from "./SetupChecklist";
 import TodayAgenda from "./TodayAgenda";
 import WeekGlance from "./WeekGlance";
+import WeekGrid from "./WeekGrid";
+import { longToday } from "../../lib/dates";
+import { dayKeyIn } from "../../lib/timezones";
 
 /**
  * The tutor's Overview: verdict → week at a glance → today's agenda → class
@@ -127,7 +130,13 @@ export default function TodayDashboard() {
     queryFn: myOrganization,
     enabled: !myZone && dashboardEnabled,
   });
-  const dayZone = myZone || (org.isSuccess ? org.data.timezone || "UTC" : null);
+  // Data first, then the error: a refetch that fails must not blank a zone
+  // already known, and a first load that fails falls back to UTC, as the server
+  // does, rather than leaving the page without its date.
+  let orgZone: string | null = null;
+  if (org.data) orgZone = org.data.timezone || "UTC";
+  else if (org.isError) orgZone = "UTC";
+  const dayZone = myZone || orgZone;
 
   const body = renderBody({
     onboarding,
@@ -342,25 +351,44 @@ function DashboardMain({
         guide it is a section heading: the guide holds the page's one h1. */}
       <EmbeddedPageContext.Provider value={flow ? "overview-verdict" : false}>
         <PageHeader
-          eyebrow={dayZone ? todayLabel(dayZone) : undefined}
+          eyebrow={dayZone ? longToday(dayZone) : undefined}
           title={line1}
-          documentTitle="Overview"
+          documentTitle="Today"
           description={line2 ?? undefined}
           actions={
-            <>
-              <Button variant="secondary" onClick={() => setCreateOpen(true)}>
-                <CalendarPlus aria-hidden className="h-4 w-4" />
-                Schedule a lesson
-              </Button>
-              {view.review_count > 0 && (
-                <Link to="/tutor/review" className={buttonClasses("primary")}>
-                  Review marking
-                </Link>
-              )}
-            </>
+            <Button variant="secondary" onClick={() => setCreateOpen(true)}>
+              <CalendarPlus aria-hidden className="h-4 w-4" />
+              Schedule a lesson
+            </Button>
           }
         />
       </EmbeddedPageContext.Provider>
+
+      {/* Gated on the rows it renders, not on review_count: the count comes from
+        the aggregate and the rows from separate queries, so while those load
+        (or resolve empty) a heading over an empty list is the empty panel
+        UX-29 forbids. */}
+      {attention.isError && (
+        <QuietRetry onRetry={() => attention.refetch()}>Couldn't check what needs you.</QuietRetry>
+      )}
+      <NeedsYou items={attentionItems} remarks={remarks} />
+
+      {overview.isError && (
+        <QuietRetry onRetry={() => overview.refetch()}>
+          Couldn't load this week and today's lessons.
+        </QuietRetry>
+      )}
+      {overview.data && <TodayAgenda items={overview.data.agenda} />}
+      {/* Nothing at all from a server that does not send the week yet (the two are
+          released apart): "no lessons this week" would be a claim (PROD-2). */}
+      {overview.data?.week_lessons && dayZone && (
+        <WeekGrid
+          weekStart={overview.data.week.week_start}
+          lessons={overview.data.week_lessons}
+          classes={view.classes}
+          today={dayKeyIn(new Date(), dayZone)}
+        />
+      )}
 
       {/* Not in the flow: while a tutor is in it, the flow is the setup path. */}
       {!flow && (
@@ -370,19 +398,8 @@ function DashboardMain({
         />
       )}
 
-      {overview.data ? (
-        <WeekGlance week={overview.data.week} />
-      ) : (
-        overview.isError && (
-          <QuietRetry onRetry={() => overview.refetch()}>
-            Couldn't load this week and today's lessons.
-          </QuietRetry>
-        )
-      )}
-
-      {overview.data && <TodayAgenda items={overview.data.agenda} />}
-
       <ClassCards rows={view.classes} cards={overview.data?.classes} />
+      {overview.data && <WeekGlance week={overview.data.week} />}
 
       {/* Not suppressed on a clear day: it is about next week's preparation, not
         today's backlog, and the lookahead is its whole point. */}
@@ -395,15 +412,6 @@ function DashboardMain({
 
       {/* A link into the stored weekly send, not a copy of it (AV-51). */}
       <WeeklySendLink home="/tutor" />
-
-      {/* Gated on the rows it renders, not on review_count: the count comes from
-        the aggregate and the rows from separate queries, so while those load
-        (or resolve empty) a heading over an empty list is the empty panel
-        UX-29 forbids. */}
-      {attention.isError && (
-        <QuietRetry onRetry={() => attention.refetch()}>Couldn't check what needs you.</QuietRetry>
-      )}
-      <NeedsYou items={attentionItems} remarks={remarks} />
 
       {showSignOff && <p className="text-sm text-ink-500">That's everything. Enjoy your day.</p>}
 
@@ -418,20 +426,4 @@ function DashboardMain({
       {toast}
     </div>
   );
-}
-
-/** "Thursday 2 October" — the day this page is about, in the reader's locale.
- *
- * Dated in the zone the lessons below were chosen in, not the browser's: a
- * tutor whose device clock and organization disagree across midnight was shown
- * one day's date over another day's lessons. Until that zone is known the
- * eyebrow is left out rather than guessed. A zone the browser cannot load
- * falls back to UTC, which is what the server does with it too (`now_in`). */
-function todayLabel(timeZone: string): string {
-  const options: Intl.DateTimeFormatOptions = { weekday: "long", day: "numeric", month: "long" };
-  try {
-    return new Date().toLocaleDateString(undefined, { ...options, timeZone });
-  } catch {
-    return new Date().toLocaleDateString(undefined, { ...options, timeZone: "UTC" });
-  }
 }
