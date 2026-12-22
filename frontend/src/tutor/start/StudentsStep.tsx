@@ -44,7 +44,7 @@ export default function StudentsStep({
       />
       <div>
         <p className="text-sm font-medium text-ink-900">Join link for {group.name}</p>
-        {link ? (
+        {link && (
           <div className="mt-2 flex flex-wrap items-center gap-3 rounded-lg border border-line bg-surface-muted px-3 py-2">
             <code className="min-w-0 flex-1 basis-56 break-all text-sm text-ink-900">{link}</code>
             {canShare && (
@@ -77,7 +77,8 @@ export default function StudentsStep({
               {copied === "yes" ? "Copied" : "Copy link"}
             </Button>
           </div>
-        ) : failed ? (
+        )}
+        {!link && failed && (
           <div className="mt-2 flex flex-wrap items-center gap-3 text-sm">
             <p role="alert" className="text-risk-600">
               {friendlyError(failed, "The link didn't load.")}
@@ -90,14 +91,13 @@ export default function StudentsStep({
               Try again
             </Button>
           </div>
-        ) : (
-          <Skeleton className="mt-2 h-11 w-full" />
         )}
-        <p role="status" className="mt-2 text-sm text-ink-500">
+        {!link && !failed && <Skeleton className="mt-2 h-11 w-full" />}
+        <output className="mt-2 block text-sm text-ink-500">
           {copied === "no"
             ? "Copying didn't work here. Select the link and copy it yourself."
             : "It works for 14 days. Parents get their own link once their child has joined."}
-        </p>
+        </output>
       </div>
 
       <section aria-labelledby="joined">

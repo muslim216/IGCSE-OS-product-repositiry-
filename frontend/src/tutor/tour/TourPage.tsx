@@ -34,7 +34,7 @@ function StopView({
           </p>
         </div>
         <dl className="text-sm">
-          {stop.rows.map(([title, detail, value]) => (
+          {stop.rows.map(({ title, detail, value }) => (
             <div
               key={title}
               className="flex items-center justify-between gap-4 border-line px-5 py-3 not-first:border-t"

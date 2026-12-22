@@ -18,6 +18,12 @@ export const START_KEY = "setup_guide";
 const STEPS = ["Your class", "Students", "First homework"] as const;
 const LATER = ["Syllabus", "Teaching plan", "Past papers", "Grade boundaries", "Parent updates"];
 
+/** The step's number in its circle: green once done, filled while it is open. */
+function circleTone(done: boolean, now: boolean) {
+  if (done) return "bg-ok-100 text-ok-700";
+  return now ? "bg-brand-600 text-white" : "bg-surface-muted text-ink-700";
+}
+
 function Rail({ step }: Readonly<{ step: number }>) {
   return (
     <aside className="text-sm max-lg:hidden">
@@ -36,13 +42,7 @@ function Rail({ step }: Readonly<{ step: number }>) {
               }`}
             >
               <span
-                className={`grid h-6 w-6 shrink-0 place-items-center rounded-full text-xs font-semibold ${
-                  done
-                    ? "bg-ok-100 text-ok-700"
-                    : now
-                      ? "bg-brand-600 text-white"
-                      : "bg-surface-muted text-ink-700"
-                }`}
+                className={`grid h-6 w-6 shrink-0 place-items-center rounded-full text-xs font-semibold ${circleTone(done, now)}`}
               >
                 {done ? <Check aria-hidden className="h-3.5 w-3.5" /> : i + 1}
               </span>
@@ -60,6 +60,13 @@ function Rail({ step }: Readonly<{ step: number }>) {
       </ul>
     </aside>
   );
+}
+
+/** What setting the homework came to, or that it can wait. */
+function homeworkLine(homework: SetHomework | null) {
+  if (!homework) return "You can set homework whenever you like, from the class's Homework tab.";
+  const due = homework.dueAt ? `, due ${formatDate(homework.dueAt)}` : "";
+  return `${homework.title} is set${due}. When students hand in, Avora marks it and puts it on your Today page for you to check.`;
 }
 
 function Ready({
@@ -107,14 +114,7 @@ function Ready({
   ];
   return (
     <div className="mx-auto max-w-xl space-y-6 py-8">
-      <PageHeader
-        title={`${name} is ready`}
-        description={
-          homework
-            ? `${homework.title} is set${homework.dueAt ? `, due ${formatDate(homework.dueAt)}` : ""}. When students hand in, Avora marks it and puts it on your Today page for you to check.`
-            : "You can set homework whenever you like, from the class's Homework tab."
-        }
-      />
+      <PageHeader title={`${name} is ready`} description={homeworkLine(homework)} />
       <ul className="divide-y divide-line rounded-xl border border-line bg-surface">
         {next.map((n) => (
           <li key={n.title} className="flex items-center justify-between gap-4 px-4 py-3">
@@ -219,12 +219,9 @@ export default function StartPage() {
         <Rail step={step} />
         <div>
           {warning && step > 1 && (
-            <p
-              role="status"
-              className="mb-5 rounded-lg bg-warn-100 px-4 py-3 text-sm text-warn-700"
-            >
+            <output className="mb-5 block rounded-lg bg-warn-100 px-4 py-3 text-sm text-warn-700">
               {warning}
-            </p>
+            </output>
           )}
           {step === 1 && (
             <ClassStep

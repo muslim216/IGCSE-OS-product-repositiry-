@@ -254,12 +254,10 @@ function DashboardMain({ ctx, view }: Readonly<{ ctx: BodyContext; view: TodayVi
         documentTitle="Today"
         description={line2 ?? undefined}
         actions={
-          <>
-            <Button variant="secondary" onClick={() => setCreateOpen(true)}>
-              <CalendarPlus aria-hidden className="h-4 w-4" />
-              Schedule a lesson
-            </Button>
-          </>
+          <Button variant="secondary" onClick={() => setCreateOpen(true)}>
+            <CalendarPlus aria-hidden className="h-4 w-4" />
+            Schedule a lesson
+          </Button>
         }
       />
 
