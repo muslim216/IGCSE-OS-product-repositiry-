@@ -5,9 +5,10 @@ value is a 422 from the API rather than an IntegrityError 500.
 """
 
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, time
+from typing import Any
 
 from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
@@ -27,6 +28,7 @@ from app.models import (
     PlanSlotProvenance,
     ScheduleSlot,
     TeachingPlan,
+    TeachingPlanPaper,
     TeachingPlanStatus,
     Topic,
     User,
@@ -35,8 +37,11 @@ from app.models.base import utcnow
 from app.schemas.teaching_plan import (
     LESSON_MINUTES_RANGE,
     LESSONS_PER_WEEK_RANGE,
+    PAPER_NAME_MAX,
+    PAPERS_RANGE,
     ChapterReasonOut,
     DraftOutcomeOut,
+    PaperOut,
     PlanBreakOut,
     PlanInputsOut,
     PlanSlotOut,
@@ -219,6 +224,94 @@ async def timetable_defaults(session: AsyncSession, group_id: int) -> TimetableD
     return TimetableDefaults(len(durations), max(d for d, c in counts.items() if c == top))
 
 
+@dataclass(frozen=True)
+class PaperSpec:
+    name: str
+    exam_date: date
+
+
+class _KeepType:
+    """The type of `KEEP`: "not sent", which is not the same as "sent as null"."""
+
+
+KEEP = _KeepType()
+
+#: What a plan from before papers shows, and what a lone exam date becomes.
+DEFAULT_PAPER_NAME = "Exam"
+
+
+def _papers_from_exam_date(
+    exam_date: date | None, existing: Sequence[PaperSpec]
+) -> list[PaperSpec]:
+    if existing:
+        moved = list(existing)
+        if exam_date is not None:
+            moved[0] = PaperSpec(moved[0].name, exam_date)
+        return sorted(moved, key=lambda p: p.exam_date)
+    if exam_date is None:
+        raise PlanInputError("Give your exam date, or at least one paper")
+    return [PaperSpec(DEFAULT_PAPER_NAME, exam_date)]
+
+
+def _paper_spec(paper: Mapping[str, Any]) -> PaperSpec:
+    name = str(paper.get("name") or "").strip()
+    if not name:
+        raise PlanInputError("Every paper needs a name")
+    if len(name) > PAPER_NAME_MAX:
+        raise PlanInputError(f"A paper name can be at most {PAPER_NAME_MAX} characters")
+    if paper.get("exam_date") is None:
+        raise PlanInputError("Every paper needs an exam date")
+    return PaperSpec(name, paper["exam_date"])
+
+
+def normalise_papers(
+    papers: Sequence[Mapping[str, Any]] | None,
+    exam_date: date | None,
+    existing: Sequence[PaperSpec] = (),
+) -> list[PaperSpec]:
+    """The plan's papers in date order. `papers` wins; a lone `exam_date` becomes one
+    paper named "Exam" so a client that predates papers keeps working (T-076).
+
+    When `papers` is absent and the plan already has some (`existing`), an old browser
+    tab is saving only the exam date: keep the papers and move the first one's date."""
+    if papers is None:
+        return _papers_from_exam_date(exam_date, existing)
+    lo, hi = PAPERS_RANGE
+    if not lo <= len(papers) <= hi:
+        raise PlanInputError(f"A plan can have between {lo} and {hi} papers")
+    specs = [_paper_spec(paper) for paper in papers]
+    # Stable, so two papers on one day keep the order they were given in.
+    return sorted(specs, key=lambda p: p.exam_date)
+
+
+def plan_papers(plan: TeachingPlan) -> list[PaperSpec]:
+    """The plan's papers; a row made before papers existed reads as one "Exam"."""
+    if plan.papers:
+        return [PaperSpec(p.name, p.exam_date) for p in plan.papers]
+    return [PaperSpec(DEFAULT_PAPER_NAME, plan.exam_date)]
+
+
+def set_plan_papers(plan: TeachingPlan, specs: Sequence[PaperSpec]) -> bool:
+    """Make `plan.papers` match `specs` (already date-ordered) and keep `exam_date`
+    equal to the earliest. Rows are updated by position, never deleted and re-added,
+    because UNIQUE (plan_id, position) would reject the insert-before-delete flush
+    order. Returns whether anything changed."""
+    changed = [(p.name, p.exam_date) for p in plan.papers] != [(s.name, s.exam_date) for s in specs]
+    existing = list(plan.papers)
+    for index, spec in enumerate(specs):
+        if index < len(existing):
+            existing[index].name = spec.name
+            existing[index].exam_date = spec.exam_date
+        else:
+            plan.papers.append(
+                TeachingPlanPaper(name=spec.name, exam_date=spec.exam_date, position=index + 1)
+            )
+    for extra in existing[len(specs) :]:
+        plan.papers.remove(extra)
+    plan.exam_date = specs[0].exam_date
+    return changed
+
+
 def validate_inputs(
     exam_date: date,
     lessons_per_week: int,
@@ -226,7 +319,9 @@ def validate_inputs(
     past_paper_start_date: date | None,
     *,
     today: date,
+    revision_start_date: date | None = None,
 ) -> None:
+    """`exam_date` is the first (earliest) paper's date."""
     # Required, no default: the server's date is not the tutor's calendar date, so every caller
     # passes the organization's own "today" and mypy catches one that forgets.
     lo, hi = LESSONS_PER_WEEK_RANGE
@@ -235,10 +330,23 @@ def validate_inputs(
     lo, hi = LESSON_MINUTES_RANGE
     if not lo <= lesson_minutes <= hi:
         raise PlanInputError(f"Lesson length must be between {lo} and {hi} minutes")
+    _validate_dates(exam_date, past_paper_start_date, revision_start_date, today)
+
+
+def _validate_dates(
+    exam_date: date,
+    past_paper_start_date: date | None,
+    revision_start_date: date | None,
+    today: date,
+) -> None:
     if exam_date <= today:
         raise PlanInputError("The exam date must be in the future")
     if past_paper_start_date is not None and past_paper_start_date > exam_date:
         raise PlanInputError("Past papers cannot start after the exam date")
+    if revision_start_date is not None and revision_start_date <= today:
+        raise PlanInputError("Revision has to start after today")
+    if revision_start_date is not None and revision_start_date > exam_date:
+        raise PlanInputError("Revision has to start on or before your first paper")
 
 
 async def _relock_draft(session: AsyncSession, plan: TeachingPlan) -> TeachingPlan | None:
@@ -255,7 +363,7 @@ async def _relock_draft(session: AsyncSession, plan: TeachingPlan) -> TeachingPl
     return fresh
 
 
-async def save_plan_inputs(
+async def _create_draft(
     session: AsyncSession,
     *,
     organization_id: int,
@@ -264,66 +372,149 @@ async def save_plan_inputs(
     lessons_per_week: int,
     lesson_minutes: int,
     past_paper_start_date: date | None,
+) -> TeachingPlan:
+    plan = TeachingPlan(
+        organization_id=organization_id,
+        group_id=group_id,
+        status=TeachingPlanStatus.draft,
+        exam_date=exam_date,
+        lessons_per_week=lessons_per_week,
+        lesson_minutes=lesson_minutes,
+        past_paper_start_date=past_paper_start_date,
+        # Empty rather than unloaded: an async session cannot lazy-load it.
+        papers=[],
+    )
+    # A draft drafted beside a live plan keeps its holidays, otherwise
+    # changing the exam date would silently drop them.
+    accepted = await accepted_plan_for_group(session, group_id)
+    if accepted is not None:
+        plan.breaks = [
+            PlanBreak(start_date=b.start_date, end_date=b.end_date, label=b.label)
+            for b in accepted.breaks
+        ]
+    try:
+        # A savepoint, so losing the race to a concurrent save (UNIQUE on
+        # group_id + status) rolls back only this insert.
+        async with session.begin_nested():
+            session.add(plan)
+    except IntegrityError:
+        theirs = await draft_plan_for_group(session, group_id)
+        theirs = await _relock_draft(session, theirs) if theirs is not None else None
+        if theirs is None:
+            raise
+        return theirs
+    return plan
+
+
+@dataclass(frozen=True)
+class _PlanInputs:
+    papers: Sequence[Mapping[str, Any]] | None
+    exam_date: date | None
+    revision_start_date: date | None | _KeepType
+    lessons_per_week: int
+    lesson_minutes: int
+
+
+def _settle_inputs(
+    base: TeachingPlan | None,
+    inputs: _PlanInputs,
+    past_paper_start_date: date | None,
     today: date,
+) -> tuple[list[PaperSpec], date | None]:
+    """The papers and revision date to save, filling what the request left out from
+    `base` (the locked draft, else the accepted plan), then checked."""
+    revision = inputs.revision_start_date
+    if isinstance(revision, _KeepType):
+        kept = base.revision_start_date if base is not None else None
+        # A revision date that has already arrived cannot be saved again.
+        revision = kept if kept is not None and kept > today else None
+    specs = normalise_papers(
+        inputs.papers, inputs.exam_date, plan_papers(base) if base is not None else ()
+    )
+    validate_inputs(
+        specs[0].exam_date,
+        inputs.lessons_per_week,
+        inputs.lesson_minutes,
+        past_paper_start_date,
+        today=today,
+        revision_start_date=revision,
+    )
+    return specs, revision
+
+
+async def save_plan_inputs(
+    session: AsyncSession,
+    *,
+    organization_id: int,
+    group_id: int,
+    lessons_per_week: int,
+    lesson_minutes: int,
+    past_paper_start_date: date | None,
+    today: date,
+    exam_date: date | None = None,
+    papers: Sequence[Mapping[str, Any]] | None = None,
+    revision_start_date: date | None | _KeepType = KEEP,
 ) -> TeachingPlan:
     """Create or update the class's draft. An accepted plan is never touched here:
-    changing a live plan's inputs is a re-plan (task 6.6)."""
-    validate_inputs(exam_date, lessons_per_week, lesson_minutes, past_paper_start_date, today=today)
+    changing a live plan's inputs is a re-plan (task 6.6).
+
+    `papers` (1-6, each named and dated) or, for a client that predates them, a lone
+    `exam_date`. The plan's `exam_date` becomes the earliest paper's. A save that
+    omits `papers` keeps the draft's papers, and one that omits `revision_start_date`
+    (the default) keeps its revision date; an explicit None clears it."""
+    # Lock the draft before reading what to keep from it, so a concurrent save or
+    # accept cannot change it between the read and the write. A plan that is no
+    # longer a draft is "no draft", and a new one is made beside the accepted plan.
     plan = await draft_plan_for_group(session, group_id)
     if plan is not None:
-        # The read above can be stale by the time we write: an accept that
-        # promoted this very row in between would otherwise have its inputs
-        # overwritten here. Lock and re-read; a plan that is no longer a draft
-        # is "no draft", so a new one is made beside the accepted plan.
         plan = await _relock_draft(session, plan)
+    # With no draft, an old page saving only `exam_date` keeps the live plan's
+    # papers and revision date rather than collapsing them to one paper.
+    base = plan if plan is not None else await accepted_plan_for_group(session, group_id)
+    inputs = _PlanInputs(papers, exam_date, revision_start_date, lessons_per_week, lesson_minutes)
+    specs, revision = _settle_inputs(base, inputs, past_paper_start_date, today)
     if plan is None:
-        plan = TeachingPlan(
+        plan = await _create_draft(
+            session,
             organization_id=organization_id,
             group_id=group_id,
-            status=TeachingPlanStatus.draft,
-            exam_date=exam_date,
+            exam_date=specs[0].exam_date,
             lessons_per_week=lessons_per_week,
             lesson_minutes=lesson_minutes,
             past_paper_start_date=past_paper_start_date,
         )
-        # A draft drafted beside a live plan keeps its holidays, otherwise
-        # changing the exam date would silently drop them.
-        accepted = await accepted_plan_for_group(session, group_id)
-        if accepted is not None:
-            plan.breaks = [
-                PlanBreak(start_date=b.start_date, end_date=b.end_date, label=b.label)
-                for b in accepted.breaks
-            ]
-        try:
-            # A savepoint, so losing the race to a concurrent save (UNIQUE on
-            # group_id + status) rolls back only this insert.
-            async with session.begin_nested():
-                session.add(plan)
-        except IntegrityError:
-            plan = await draft_plan_for_group(session, group_id)
-            plan = await _relock_draft(session, plan) if plan is not None else None
-            if plan is None:
-                raise
+        if plan.papers:
+            # A concurrent save made the draft first: keep what it holds instead.
+            specs, revision = _settle_inputs(plan, inputs, past_paper_start_date, today)
     return await _apply_and_commit(
-        session, plan, exam_date, lessons_per_week, lesson_minutes, past_paper_start_date
+        session,
+        plan,
+        specs,
+        lessons_per_week,
+        lesson_minutes,
+        past_paper_start_date,
+        revision,
     )
 
 
 async def _apply_and_commit(
     session: AsyncSession,
     plan: TeachingPlan,
-    exam_date: date,
+    specs: Sequence[PaperSpec],
     lessons_per_week: int,
     lesson_minutes: int,
     past_paper_start_date: date | None,
+    revision_start_date: date | None,
 ) -> TeachingPlan:
     changed = (
-        plan.exam_date != exam_date
-        or plan.lessons_per_week != lessons_per_week
+        plan.lessons_per_week != lessons_per_week
         or plan.lesson_minutes != lesson_minutes
         or plan.past_paper_start_date != past_paper_start_date
+        or plan.revision_start_date != revision_start_date
     )
-    plan.exam_date = exam_date
+    # Also sets `plan.exam_date` to the earliest paper's date.
+    changed = set_plan_papers(plan, specs) or changed
+    plan.revision_start_date = revision_start_date
     plan.lessons_per_week = lessons_per_week
     plan.lesson_minutes = lesson_minutes
     plan.past_paper_start_date = past_paper_start_date
@@ -343,7 +534,7 @@ def mark_draft_stale(plan: TeachingPlan) -> None:
 
 
 async def _reload(session: AsyncSession, plan: TeachingPlan) -> TeachingPlan:
-    await session.refresh(plan, attribute_names=["breaks"])
+    await session.refresh(plan, attribute_names=["breaks", "papers"])
     return plan
 
 
@@ -532,6 +723,8 @@ async def plan_views(session: AsyncSession, plans: list[TeachingPlan]) -> dict[i
         views[plan.id] = PlanInputsOut(
             id=plan.id,
             exam_date=plan.exam_date,
+            papers=[PaperOut(name=p.name, exam_date=p.exam_date) for p in plan_papers(plan)],
+            revision_start_date=plan.revision_start_date,
             lessons_per_week=plan.lessons_per_week,
             lesson_minutes=plan.lesson_minutes,
             past_paper_start_date=plan.past_paper_start_date,
@@ -664,6 +857,9 @@ async def accept_plan(session: AsyncSession, *, group: Group, user: User) -> Non
         # Deleting the old slots before linking is what frees `uq_plan_slots_lesson_id`.
         await session.execute(delete(PlanSlot).where(PlanSlot.plan_id == current.id))
         await session.execute(delete(PlanBreak).where(PlanBreak.plan_id == current.id))
+        await session.execute(
+            delete(TeachingPlanPaper).where(TeachingPlanPaper.plan_id == current.id)
+        )
         await session.execute(delete(TeachingPlan).where(TeachingPlan.id == current.id))
         session.expunge(current)
         await session.flush()
@@ -824,8 +1020,12 @@ async def edit_slot(
     if chapter is None:
         raise PlanInputError("That chapter is not part of this class's subject")
     new_date = scheduled_date if scheduled_date is not None else slot.scheduled_date
-    if new_date >= plan.exam_date:
-        raise PlanInputError("A lesson cannot be on or after the exam date")
+    if new_date >= plan.scheduling_end:
+        raise PlanInputError(
+            "A lesson cannot be on or after the day revision starts"
+            if plan.revision_start_date is not None
+            else "A lesson cannot be on or after the exam date"
+        )
     for brk in await session.scalars(select(PlanBreak).where(PlanBreak.plan_id == plan.id)):
         if brk.start_date <= new_date <= brk.end_date:
             raise PlanInputError(f"That date falls in the break '{brk.label}'")

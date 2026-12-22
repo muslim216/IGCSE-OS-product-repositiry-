@@ -17,6 +17,7 @@ from app.models import (
     PlanSlot,
     PlanSlotProvenance,
     TeachingPlan,
+    TeachingPlanPaper,
     TeachingPlanStatus,
     User,
 )
@@ -234,6 +235,7 @@ async def test_accept_replaces_the_old_accepted_plan(client, tutor, group, chapt
     old_id, old_slot_ids = await _accepted_plan(group, tutor, chapters)
     async with async_session() as s:
         s.add(PlanBreak(plan_id=old_id, start_date=EXAM, end_date=EXAM, label="Old break"))
+        s.add(TeachingPlanPaper(plan_id=old_id, name="Old paper", exam_date=EXAM, position=1))
         await s.commit()
     draft_id = await _save_inputs(client, tutor, group)
     await _add_slots(draft_id, chapters[:2])
@@ -256,6 +258,9 @@ async def test_accept_replaces_the_old_accepted_plan(client, tutor, group, chapt
         # Nothing of the old plan survives, even where FKs are not enforced.
         assert not (await s.scalars(select(PlanSlot).where(PlanSlot.id.in_(old_slot_ids)))).all()
         assert not (await s.scalars(select(PlanBreak).where(PlanBreak.plan_id == old_id))).all()
+        assert not (
+            await s.scalars(select(TeachingPlanPaper).where(TeachingPlanPaper.plan_id == old_id))
+        ).all()
 
 
 async def test_accept_queues_a_readiness_recompute_for_every_student(
@@ -421,3 +426,15 @@ async def test_a_student_is_forbidden_and_no_token_is_401(client, group, student
     forbidden = await call(_url(group, suffix), headers=student["headers"], **kwargs)
     assert forbidden.status_code == 403
     assert (await call(_url(group, suffix), **kwargs)).status_code == 401
+
+
+async def test_edit_on_or_after_revision_start_names_revision(client, tutor, group, chapters):
+    plan_id = await _save_inputs(client, tutor, group, revision_start_date=_rev(30))
+    ids = await _add_slots(plan_id, chapters)
+    resp = await _edit(client, tutor, group, ids[0], {"scheduled_date": _rev(30)})
+    assert resp.status_code == 422
+    assert resp.json()["detail"] == "A lesson cannot be on or after the day revision starts"
+
+
+def _rev(offset):
+    return (date.today() + timedelta(days=offset)).isoformat()
