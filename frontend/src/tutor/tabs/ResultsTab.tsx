@@ -7,10 +7,10 @@ import { SyllabusCoverage } from "../SyllabusCoverage";
 /** How the class is doing: the figures, its students and weak topics, then the
  *  syllabus, then the ways on to the reports. */
 export default function ResultsTab() {
-  const { groupId } = useGroupContext();
+  const { group, groupId } = useGroupContext();
   return (
     <div className="space-y-8">
-      <ClassOverviewPanel groupId={groupId} />
+      <ClassOverviewPanel groupId={groupId} subjectId={group.subject.id} />
       <SyllabusCoverage />
       {/* The only way in to the class report and to readiness across classes,
           neither of which has a menu entry. Outside the panels, so a slow or

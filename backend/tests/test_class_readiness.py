@@ -84,6 +84,20 @@ async def test_class_score_is_the_mean_of_scored_learners_and_counts_the_rest(
         assert (await class_health(session, [group["id"]]))[group["id"]] == (70.0, 2)
 
 
+async def test_learners_come_lowest_first_then_the_unscored_by_name(client, tutor, subject_id):
+    group = await _class_with(client, tutor, subject_id)
+    high = await _student(client, tutor, group["id"], "Aya", "aya01")
+    low = await _student(client, tutor, group["id"], "Zain", "zain01")
+    await _student(client, tutor, group["id"], "Omar", "omar01")
+    await _student(client, tutor, group["id"], "Badr", "badr01")
+    await _snap(high["id"], subject_id, 88.0)
+    await _snap(low["id"], subject_id, 41.0)
+    async with async_session() as session:
+        detail = await class_readiness(session, group["id"])
+    assert [s.student_name for s in detail.scored] == ["Zain", "Aya"]
+    assert [s.student_name for s in detail.unscored] == ["Badr", "Omar"]
+
+
 async def test_only_the_latest_ready_snapshot_counts(client, tutor, subject_id):
     group = await _class_with(client, tutor, subject_id)
     a = await _student(client, tutor, group["id"], "A", "a01")

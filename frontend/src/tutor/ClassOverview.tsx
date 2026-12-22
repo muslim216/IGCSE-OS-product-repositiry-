@@ -16,15 +16,16 @@ import { friendlyError } from "../lib/errors";
 
 /** One student: their work handed in, their readiness, which way it is moving,
  *  and what is behind it. */
-function StudentRow({ row }: Readonly<{ row: ClassLearnerRow }>) {
+function StudentRow({ row, href }: Readonly<{ row: ClassLearnerRow; href: string }>) {
   const measured = row.score != null || row.predicted_grade != null;
+  // A subject with no grade boundaries has scores but no status, and its verdict
+  // reads "Not enough data yet": untrue beside a score, so the score stands
+  // alone. The line under the figures says the boundaries are missing.
+  const hasVerdict = !measured || row.verdict.status !== "not_enough_data";
   return (
     <li className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-line py-3">
       <span className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-0.5">
-        <Link
-          to={`/tutor/students/${row.student_id}`}
-          className="font-medium text-ink-900 hover:text-brand-600"
-        >
+        <Link to={href} className="font-medium text-ink-900 hover:text-brand-600">
           {row.student_name}
         </Link>
         {/* A fact, not part of the score (AV-32) — same rule and loose `!= null`
@@ -43,30 +44,44 @@ function StudentRow({ row }: Readonly<{ row: ClassLearnerRow }>) {
         {/* The shared verdict in the tutor's wording — "Needs attention: Moles".
             The next step is left to the learner's profile; a roster row has no
             room for a sentence per learner. */}
-        <VerdictLine role="tutor" verdict={row.verdict} showNextStep={false} />
+        {hasVerdict && <VerdictLine role="tutor" verdict={row.verdict} showNextStep={false} />}
       </span>
     </li>
   );
 }
 
-const names = new Intl.ListFormat("en-GB", { style: "long", type: "conjunction" });
+const listed = new Intl.ListFormat("en-GB", { style: "long", type: "conjunction" });
+
+/** "Ali and Mona have slipped recently." Three names at most: the arrow on each
+ *  row marks the rest. */
+function slippedText(names: string[]): string {
+  const more = names.length - 3;
+  const shown =
+    more > 0 ? [...names.slice(0, 3), `${more} ${more === 1 ? "other" : "others"}`] : names;
+  return `${listed.format(shown)} ${names.length === 1 ? "has" : "have"} slipped recently.`;
+}
 
 /** Every student once, lowest readiness first, those with none after them. Who
  *  has slipped is said above the list, chosen on direction and not level: a
  *  student sliding from an 8 to a 6 is named, one steady on a 4 is not. */
-function Students({ overview }: Readonly<{ overview: ClassOverview }>) {
+function Students({
+  overview,
+  subjectId,
+}: Readonly<{ overview: ClassOverview; subjectId: number }>) {
   const slipping = overview.needs_you.map((r) => r.student_name);
   return (
     <SectionCard>
       <SectionHeader title="Students" level="h2" />
-      {slipping.length > 0 && (
-        <p className="mt-1 text-sm text-ink-700">
-          {names.format(slipping)} {slipping.length === 1 ? "has" : "have"} slipped recently.
-        </p>
-      )}
+      {slipping.length > 0 && <p className="mt-1 text-sm text-ink-700">{slippedText(slipping)}</p>}
       <ul className="mt-3">
         {overview.learners.map((row) => (
-          <StudentRow key={row.student_id} row={row} />
+          <StudentRow
+            key={row.student_id}
+            row={row}
+            // The class and subject travel with it, so the student opens on this
+            // subject and "Back to class" comes back here.
+            href={`/tutor/students/${row.student_id}?group=${overview.group_id}&subject=${subjectId}`}
+          />
         ))}
       </ul>
     </SectionCard>
@@ -281,6 +296,9 @@ function ClassSummary({ groupId, canPrepare }: Readonly<{ groupId: number; canPr
   );
 }
 
+/** Rounded, but 100 only when every mark was kept. */
+const wholeRate = (rate: number) => (rate < 100 ? Math.min(99, Math.round(rate)) : 100);
+
 /** The figures along the top, as on the once-built board. "Handed in on time" is
  *  on the board too, and is left out until Avora can count it for a class. */
 function Figures({
@@ -297,13 +315,17 @@ function Figures({
         <>
           {/* Topics exist and none is weak: a strong class, not a missing figure. */}
           {weakest || analytics.topic_mean_count === 0 ? (
-            <Kpi label="Weakest topic" value={weakest?.topic_title} />
+            <Kpi
+              label="Weakest topic"
+              value={weakest?.topic_title}
+              suffix={weakest?.includes_tutor_estimate ? "includes tutor estimate" : undefined}
+            />
           ) : (
             <Kpi label="Weakest topic" value="None is weak" />
           )}
           <Kpi
             label="Avora marks you kept"
-            value={rate === null ? null : `${Math.round(rate)}%`}
+            value={rate === null ? null : `${wholeRate(rate)}%`}
             suffix={`of ${analytics.agreement.total_marked_questions} you checked`}
           />
         </>
@@ -403,7 +425,10 @@ function WeakTopics({
  * student and each topic is listed once. The board's topic-by-student grid needs
  * figures the server does not send for a class yet.
  */
-export default function ClassOverviewPanel({ groupId }: Readonly<{ groupId: number }>) {
+export default function ClassOverviewPanel({
+  groupId,
+  subjectId,
+}: Readonly<{ groupId: number; subjectId: number }>) {
   const overview = useQuery({
     queryKey: ["class-overview", groupId],
     queryFn: () => classOverview(groupId),
@@ -457,7 +482,7 @@ export default function ClassOverviewPanel({ groupId }: Readonly<{ groupId: numb
           </span>
         </p>
       </div>
-      <Students overview={c} />
+      <Students overview={c} subjectId={subjectId} />
       {analytics.isLoading && <SectionSkeleton rows={3} label="Loading the class's topics" />}
       {analytics.data && (
         <WeakTopics analytics={analytics.data} scored={c.students_with_evidence > 0} />
