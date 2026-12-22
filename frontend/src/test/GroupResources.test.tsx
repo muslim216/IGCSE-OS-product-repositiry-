@@ -43,6 +43,8 @@ test("a file chosen before switching type away and back is not uploaded unseen",
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(<GroupResourcesPanel groupId={1} />, { wrapper: wrapper(client) });
   await screen.findByRole("button", { name: "Remove Moles worksheet" });
+  // The add form opens from its button, as on the board.
+  fireEvent.click(screen.getByRole("button", { name: "Add material" }));
 
   fireEvent.change(screen.getByLabelText("Type"), { target: { value: "file" } });
   fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Lesson 4" } });
@@ -70,4 +72,30 @@ test("an open removal does not follow the tutor to another class", async () => {
   // The same mounted panel, now for class 2 — what a cached class's route does.
   rerender(<GroupResourcesPanel groupId={2} />);
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+});
+
+test("Add material moves focus into its form, which sits below the list", async () => {
+  stub();
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<GroupResourcesPanel groupId={1} />, { wrapper: wrapper(client) });
+  await screen.findByRole("button", { name: "Remove Moles worksheet" });
+  fireEvent.click(screen.getByRole("button", { name: "Add material" }));
+  expect(screen.getByLabelText("Type")).toHaveFocus();
+});
+
+test("a file posted in another year says the year", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (input: RequestInfo | URL) => {
+      const path = new URL(String(input), "http://localhost").pathname;
+      const body =
+        path === "/api/v1/groups/1/resources"
+          ? [{ ...WORKSHEET, created_at: "2020-09-20T10:00:00Z" }]
+          : [];
+      return new Response(JSON.stringify(body), { status: 200 });
+    }),
+  );
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<GroupResourcesPanel groupId={1} />, { wrapper: wrapper(client) });
+  expect(await screen.findByText(/posted Sun 20 Sep 2020/)).toBeInTheDocument();
 });
