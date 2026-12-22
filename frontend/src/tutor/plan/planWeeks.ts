@@ -1,5 +1,6 @@
 import type { PlanBreak, PlanSlot } from "../../api/teachingPlan";
-import { formatCalendarDate, shortDay, weekdayOf } from "../../lib/dates";
+import { formatCalendarDate, shortDay, shortDayYear, weekdayOf } from "../../lib/dates";
+import { assignmentStatus } from "../../lib/assignmentStatus";
 import { dayKeyIn } from "../../lib/timezones";
 
 /* The year plan's arithmetic, on ISO dates throughout: a planned lesson is a day
@@ -79,9 +80,6 @@ export interface OutlineChapter {
   name: string;
   state: "taught" | "now" | "next";
   when: string;
-  /** The first and last week numbers it is taught in. */
-  from: number;
-  to: number;
 }
 
 /** The year in chapters. "Taught" is read from the lessons recorded, never from
@@ -104,11 +102,11 @@ export function outline(weeks: readonly PlanWeek[], today: string): OutlineChapt
     const to = rows.at(-1)![0].number;
     const span = from === to ? `Week ${from}` : `Weeks ${from} to ${to}`;
     if (rows.every(([, slot]) => isTaught(slot)))
-      return { id, name, from, to, state: "taught" as const, when: `${span} · taught` };
+      return { id, name, state: "taught" as const, when: `${span} · taught` };
     if (rows.some(([, slot]) => isTaught(slot) || slot.scheduled_date <= today))
-      return { id, name, from, to, state: "now" as const, when: `${span} · teaching now` };
+      return { id, name, state: "now" as const, when: `${span} · teaching now` };
     const lessons = `${rows.length} ${rows.length === 1 ? "lesson" : "lessons"}`;
-    return { id, name, from, to, state: "next" as const, when: `From week ${from} · ${lessons}` };
+    return { id, name, state: "next" as const, when: `From week ${from} · ${lessons}` };
   });
 }
 
@@ -157,10 +155,22 @@ export function weekChapters(week: PlanWeek): string {
   return names.join(" → ");
 }
 
+const byDate = (a: PlanSlot, b: PlanSlot) =>
+  a.scheduled_date.localeCompare(b.scheduled_date) || a.sequence - b.sequence;
+
+/** The chapter being taught: the one of the next lesson, today's included.
+ *  Null once the plan's lessons are all behind it. */
+export function currentChapter(slots: readonly PlanSlot[], today: string): number | null {
+  const next = slots.filter((s) => !s.cancelled && s.scheduled_date >= today).sort(byDate)[0];
+  return next ? next.chapter_id : null;
+}
+
 /** The plan in one or two plain sentences: on plan or not, the chapter being
- *  taught and until when, and how long is left after the syllabus before the exam.
- *  Only what the plan knows: a part it cannot work out is left out, never shown
- *  as nought (`PROD-2`). */
+ *  taught and until when, and the time left between the last planned lesson and
+ *  the exam. Only what the plan knows: a part it cannot work out is left out,
+ *  never shown as nought (`PROD-2`). It says "last planned lesson", not "the
+ *  syllabus finishes": a lesson lost to a cancel, or a chapter a failed reflow
+ *  left out, would make that untrue. */
 export function planStatus({
   slots,
   examDate,
@@ -172,29 +182,54 @@ export function planStatus({
   today: string;
   onPlan: boolean;
 }): string {
-  const live = slots.filter((s) => !s.cancelled);
-  const exam = shortDay(examDate);
+  const live = slots.filter((s) => !s.cancelled).sort(byDate);
+  const exam = shortDayYear(examDate);
   if (live.length === 0) return `Exam on ${exam}.`;
+  const end = live.at(-1)!.scheduled_date;
+  if (end < today) {
+    const past = `The last planned lesson was on ${shortDayYear(end)}.`;
+    return examDate >= today ? `${past} The exam is on ${exam}.` : past;
+  }
   const parts: string[] = [];
   if (onPlan) parts.push("On plan.");
-  const weeks = planWeeks(live);
-  const now = outline(weeks, today).find((c) => c.state === "now");
-  if (now) {
-    const last = live.filter((s) => s.chapter_id === now.id).at(-1)!;
-    parts.push(`${now.name} runs until ${shortDay(last.scheduled_date)}.`);
+  const chapterId = currentChapter(live, today);
+  const own = live.filter((s) => s.chapter_id === chapterId);
+  if (own.length > 0) {
+    const name = `${own[0].chapter_code} ${own[0].chapter_title}`;
+    parts.push(
+      own[0].scheduled_date > today
+        ? `${name} starts on ${shortDayYear(own[0].scheduled_date)}.`
+        : `${name} runs until ${shortDayYear(own.at(-1)!.scheduled_date)}.`,
+    );
   }
-  const end = live.reduce((a, s) => (s.scheduled_date > a ? s.scheduled_date : a), "");
   const gap = daysBetween(end, examDate);
-  const finish = `The syllabus finishes on ${shortDay(end)}`;
+  const last = `The last planned lesson is on ${shortDayYear(end)}`;
   if (gap >= 7) {
     const n = Math.floor(gap / 7);
     parts.push(
-      `${finish}, leaving ${n} ${n === 1 ? "week" : "weeks"} of revision before the exam on ${exam}.`,
+      `${last}, leaving ${n} ${n === 1 ? "week" : "weeks"} for revision before the exam on ${exam}.`,
     );
   } else if (gap > 0) {
-    parts.push(`${finish}, ${gap} ${gap === 1 ? "day" : "days"} before the exam on ${exam}.`);
+    parts.push(`${last}, ${gap} ${gap === 1 ? "day" : "days"} before the exam on ${exam}.`);
+  } else if (gap === 0) {
+    parts.push(`${last}, the day of the exam.`);
   } else {
-    parts.push(`The last lesson is on ${shortDay(end)}, after the exam on ${exam}.`);
+    parts.push(`The last planned lesson, on ${shortDayYear(end)}, is after the exam on ${exam}.`);
   }
   return parts.join(" ");
+}
+
+/** A homework's line under its lesson: "Due Mon 23 Nov · 5 of 6 handed in", or
+ *  where it stands when students cannot see it yet. "Of 6" only when it is true:
+ *  a student who left can make the count higher than the class. */
+export function homeworkLine(
+  a: { status: string; due_at?: string | null; submission_count: number },
+  { timeZone, memberCount }: { timeZone: string | null | undefined; memberCount?: number },
+): string {
+  if (a.status !== "published" && a.status !== "closed")
+    return `${assignmentStatus(a.status).label} · not set yet`;
+  const due = a.due_at ? `Due ${shortDay(dayKeyIn(new Date(a.due_at), timeZone))} · ` : "";
+  const of =
+    memberCount !== undefined && a.submission_count <= memberCount ? ` of ${memberCount}` : "";
+  return `${due}${a.submission_count}${of} handed in`;
 }

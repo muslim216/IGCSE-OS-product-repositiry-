@@ -71,9 +71,6 @@ export default function PlanTab() {
 
   const actions = (
     <div className="flex flex-wrap items-center justify-end gap-2">
-      <span role="status" aria-live="polite" className="text-sm text-ok-700">
-        {recordedNote}
-      </span>
       <Button
         ref={recordButton}
         variant="ghost"
@@ -113,6 +110,10 @@ export default function PlanTab() {
       {/* The tab's two actions sit at the right of the class header, as on the
           board; where there is no header (the tab on its own) they stay here. */}
       {headerActions ? createPortal(actions, headerActions) : actions}
+      {/* Mounted for good, so a change to its text is announced. */}
+      <p role="status" aria-live="polite" className="text-sm text-ok-700 empty:hidden">
+        {recordedNote}
+      </p>
       {recording && (
         <div id={`record-form-${groupId}`} ref={recordForm}>
           <RecordLessonForm

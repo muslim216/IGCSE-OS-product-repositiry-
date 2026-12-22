@@ -61,9 +61,15 @@ export function lessonDaysText(
   lessons: readonly { weekday: number; start_time: string }[],
 ): string | null {
   if (!Array.isArray(lessons) || lessons.length === 0) return null;
-  const rows = [...lessons].sort(
-    (a, b) => a.weekday - b.weekday || a.start_time.localeCompare(b.start_time),
-  );
+  const seen = new Set<string>();
+  const rows = lessons
+    .filter((r) => {
+      const key = `${r.weekday}-${formatTime(r.start_time)}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .sort((a, b) => a.weekday - b.weekday || a.start_time.localeCompare(b.start_time));
   const day = (w: number) => `${WEEKDAYS[w] ?? "?"}s`;
   const times = new Set(rows.map((r) => formatTime(r.start_time)));
   if (times.size === 1) {

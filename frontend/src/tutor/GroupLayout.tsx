@@ -114,6 +114,7 @@ export default function GroupLayout() {
     { id: "results", label: "Results" },
     { id: "settings", label: "Settings" },
   ].map((t) => ({ ...t, to: `${base}/${t.id}` }));
+  const onPlan = pathname === `${base}/plan` || pathname.startsWith(`${base}/plan/`);
   const onTab = tabs.some((t) => pathname === t.to || pathname.startsWith(`${t.to}/`));
 
   return (
@@ -145,7 +146,8 @@ export default function GroupLayout() {
               </span>
             </span>
           }
-          actions={<div ref={setHeaderActions} className="contents" />}
+          // Only the Plan tab has a header action; elsewhere no empty space.
+          actions={onPlan ? <div ref={setHeaderActions} className="contents" /> : undefined}
         />
       </div>
 

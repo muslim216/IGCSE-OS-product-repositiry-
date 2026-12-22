@@ -40,3 +40,13 @@ describe("lessonDaysText", () => {
     expect(lessonDaysText([])).toBeNull();
   });
 });
+
+test("lessonDaysText: the same day and time twice is said once", () => {
+  expect(
+    lessonDaysText([
+      { weekday: 0, start_time: "17:00:00" },
+      { weekday: 0, start_time: "17:00" },
+      { weekday: 2, start_time: "18:30" },
+    ]),
+  ).toBe("Mondays 17:00, Wednesdays 18:30");
+});

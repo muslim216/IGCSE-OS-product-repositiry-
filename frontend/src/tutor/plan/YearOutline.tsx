@@ -1,7 +1,7 @@
 import type { PlanInputs } from "../../api/teachingPlan";
-import { shortDay } from "../../lib/dates";
+import { shortDayYear } from "../../lib/dates";
 import { Check } from "lucide-react";
-import { outline, weekStart, type PlanWeek } from "./planWeeks";
+import { currentChapter, outline, weekStart, type PlanWeek } from "./planWeeks";
 
 const heading = "mb-2 ml-2 text-[11px] font-semibold uppercase tracking-[0.06em] text-ink-500";
 
@@ -22,6 +22,16 @@ export default function YearOutline({
   linked?: ReadonlySet<number>;
 }>) {
   const thisWeek = weeks.find((w) => w.start === weekStart(today))?.number;
+  // Only the chapter being taught opens out into its weeks: the weeks that
+  // teach it, not every week between its first and last lesson.
+  const current = currentChapter(
+    weeks.flatMap((w) => w.slots),
+    today,
+  );
+  const weeksOf = (id: number) =>
+    weeks
+      .filter((w) => w.slots.some((s) => !s.cancelled && s.chapter_id === id))
+      .map((w) => w.number);
   return (
     <aside
       aria-label="The year"
@@ -49,9 +59,9 @@ export default function YearOutline({
                 <span className="mt-px block text-xs text-ink-500">{c.when}</span>
               </span>
             </div>
-            {c.state === "now" && (
+            {c.id === current && (
               <ul>
-                {Array.from({ length: c.to - c.from + 1 }, (_, i) => c.from + i).map((n) => {
+                {weeksOf(c.id).map((n) => {
                   const now = n === thisWeek;
                   const text = `Week ${n}${now ? " · this week" : ""}`;
                   const cls = `block py-[3px] pr-2 pl-[30px] text-[12.5px] ${
@@ -79,7 +89,7 @@ export default function YearOutline({
         <span className="w-3.5 shrink-0" />
         <span>
           Exam
-          <span className="mt-px block text-xs text-ink-500">{shortDay(plan.exam_date)}</span>
+          <span className="mt-px block text-xs text-ink-500">{shortDayYear(plan.exam_date)}</span>
         </span>
       </div>
     </aside>

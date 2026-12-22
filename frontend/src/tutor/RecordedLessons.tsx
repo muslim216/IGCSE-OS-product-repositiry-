@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useLocation } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { listTaughtLessons, updateLesson, type TaughtLesson } from "../api/lessons";
 import { SectionCard } from "../components/ui";
@@ -7,6 +8,7 @@ import { friendlyError } from "../lib/errors";
 import { ErrorState, SectionSkeleton } from "../components/page";
 import AttendanceRegister from "./AttendanceRegister";
 import OnlineAttendance from "./OnlineAttendance";
+import { followTarget } from "./SectionedPage";
 
 /** "2026-10-13" and "16:30:00" as written: a bare date and a wall-clock time are
  *  not instants, so no timezone conversion applies. */
@@ -26,6 +28,20 @@ export default function RecordedLessons({ groupId }: { groupId: number }) {
     queryKey: ["taught-lessons", groupId],
     queryFn: () => listTaughtLessons(groupId),
   });
+  // The plan's "Lesson overview" links here as #lesson-N. The router does not
+  // scroll to a hash, and an older lesson is not on screen until all are shown,
+  // so this opens the list out and brings that lesson into view.
+  const { hash } = useLocation();
+  const target = /^#lesson-\d+$/.test(hash) ? hash.slice(1) : null;
+  const targetIndex = (lessons.data ?? []).findIndex((l) => `lesson-${l.id}` === target);
+  const needsAll = targetIndex >= RECENT;
+  useEffect(() => {
+    if (needsAll) setShowAll(true);
+  }, [needsAll]);
+  const ready = targetIndex >= 0 && (targetIndex < RECENT || showAll);
+  useEffect(() => {
+    if (target && ready) return followTarget(target);
+  }, [target, ready]);
 
   if (lessons.isLoading) return <SectionSkeleton rows={2} label="Loading recorded lessons" />;
   if (lessons.isError) {
@@ -45,7 +61,7 @@ export default function RecordedLessons({ groupId }: { groupId: number }) {
       <h2 className="text-lg text-ink-900">Recorded lessons</h2>
       {(showAll ? items : items.slice(0, RECENT)).map((lesson) => (
         // The plan's "Lesson overview" lands here, on this lesson.
-        <div key={lesson.id} id={`lesson-${lesson.id}`} className="scroll-mt-6">
+        <div key={lesson.id} id={`lesson-${lesson.id}`} tabIndex={-1} className="scroll-mt-6">
           <SectionCard>
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <h3 className="font-medium text-ink-900">{when(lesson.date, lesson.start_time)}</h3>

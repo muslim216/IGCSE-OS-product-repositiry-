@@ -83,7 +83,14 @@ describe("the year in chapters", () => {
 });
 
 /* T-098: the "once built" Plan board. */
-import { dayName, homeworkByLesson, planStatus, weekChapters } from "../tutor/plan/planWeeks";
+import {
+  currentChapter,
+  dayName,
+  homeworkByLesson,
+  homeworkLine,
+  planStatus,
+  weekChapters,
+} from "../tutor/plan/planWeeks";
 
 describe("T-098 plan board helpers", () => {
   test("dayName is the full weekday of the calendar date, in no zone", () => {
@@ -139,32 +146,80 @@ describe("T-098 plan board helpers", () => {
     expect(weekChapters(week)).toBe("1 Chapter 1 → 2 Chapter 2");
   });
 
-  test("the status line says the chapter being taught, when the syllabus ends and the revision left", () => {
-    const slots = [
-      slot(1, "2027-01-04", 1, { provenance: "confirmed" }),
-      slot(2, "2027-01-11", 1),
-      slot(3, "2027-01-18", 2),
-      slot(4, "2027-03-01", 2),
-    ];
-    expect(planStatus({ slots, examDate: "2027-05-03", today: "2027-01-13", onPlan: true })).toBe(
-      "On plan. 1 Chapter 1 runs until Mon 11 Jan. The syllabus finishes on Mon 1 Mar, leaving 9 weeks of revision before the exam on Mon 3 May.",
+  const st = (slots: PlanSlot[], examDate: string, today: string, onPlan = false) =>
+    planStatus({ slots, examDate, today, onPlan });
+  const FOUR = [
+    slot(1, "2027-01-04", 1, { provenance: "confirmed" }),
+    slot(2, "2027-01-11", 1),
+    slot(3, "2027-01-18", 2),
+    slot(4, "2027-03-01", 2),
+  ];
+
+  test("the status line names the next lesson's chapter, the last lesson and the revision left", () => {
+    expect(st(FOUR, "2027-05-03", "2027-01-13", true)).toBe(
+      "On plan. 2 Chapter 2 starts on Mon 18 Jan. The last planned lesson is on Mon 1 Mar, leaving 9 weeks for revision before the exam on Mon 3 May.",
+    );
+    expect(st(FOUR, "2027-05-03", "2027-01-11")).toMatch(/^1 Chapter 1 runs until Mon 11 Jan\./);
+  });
+
+  test("a chapter with an old unrecorded lesson is not called current", () => {
+    // Lesson 2 (11 Jan) was never recorded; it is now February.
+    expect(st(FOUR, "2027-05-03", "2027-02-10")).toMatch(/^2 Chapter 2 runs until Mon 1 Mar\./);
+  });
+
+  test("a plan wholly behind us speaks in the past", () => {
+    expect(st(FOUR, "2027-05-03", "2027-04-01", true)).toBe(
+      "The last planned lesson was on Mon 1 Mar. The exam is on Mon 3 May.",
+    );
+    expect(st(FOUR, "2027-05-03", "2027-06-01")).toBe("The last planned lesson was on Mon 1 Mar.");
+  });
+
+  test("the gap to the exam: one week, days, the same day, after it; never 0 weeks", () => {
+    const one = [slot(1, "2027-01-11", 1)];
+    expect(st(one, "2027-01-18", "2027-01-01")).toMatch(/leaving 1 week for revision/);
+    expect(st(one, "2027-01-24", "2027-01-01")).toMatch(/leaving 1 week for revision/);
+    expect(st(one, "2027-01-12", "2027-01-01")).toMatch(/Mon 11 Jan, 1 day before the exam/);
+    expect(st(one, "2027-01-11", "2027-01-01")).toMatch(/Mon 11 Jan, the day of the exam\./);
+    expect(st(one, "2027-01-10", "2027-01-01")).toMatch(
+      /The last planned lesson, on Mon 11 Jan, is after the exam on Sun 10 Jan\./,
+    );
+    expect(st([], "2027-05-03", "2027-01-01")).toBe("Exam on Mon 3 May.");
+    expect(st([slot(1, "2027-01-11", 1, { cancelled: true })], "2027-05-03", "2027-01-01")).toBe(
+      "Exam on Mon 3 May.",
     );
   });
 
-  test("the status line leaves out what it cannot know, and never says 0 weeks", () => {
-    const slots = [slot(1, "2027-01-11", 1), slot(2, "2027-05-01", 1)];
-    expect(planStatus({ slots, examDate: "2027-05-03", today: "2027-01-01", onPlan: false })).toBe(
-      "The syllabus finishes on Sat 1 May, 2 days before the exam on Mon 3 May.",
+  test("a date in another year says its year", () => {
+    expect(st([slot(1, "2027-01-11", 1)], "2028-05-03", "2027-01-01")).toMatch(
+      /exam on Wed 3 May 2028\.$/,
     );
-    expect(
-      planStatus({ slots: [], examDate: "2027-05-03", today: "2027-01-01", onPlan: false }),
-    ).toBe("Exam on Mon 3 May.");
   });
 
-  test("a cancelled lesson is not the end of the syllabus", () => {
-    const slots = [slot(1, "2027-01-11", 1), slot(2, "2027-02-01", 1, { cancelled: true })];
-    expect(planStatus({ slots, examDate: "2027-01-25", today: "2027-01-01", onPlan: false })).toBe(
-      "The syllabus finishes on Mon 11 Jan, leaving 2 weeks of revision before the exam on Mon 25 Jan.",
+  test("unsorted lessons and a cancelled last lesson do not move the end", () => {
+    const slots = [slot(2, "2027-02-01", 1, { cancelled: true }), slot(1, "2027-01-11", 1)];
+    expect(st(slots, "2027-01-25", "2027-01-01")).toMatch(
+      /last planned lesson is on Mon 11 Jan, leaving 2 weeks/,
     );
+  });
+
+  test("homeworkLine: due and handed in, a count above the class drops 'of', unseen work says so", () => {
+    const pub = { status: "published", due_at: "2027-01-18T17:00:00Z", submission_count: 5 };
+    expect(homeworkLine(pub, { timeZone: "UTC", memberCount: 6 })).toBe(
+      "Due Mon 18 Jan · 5 of 6 handed in",
+    );
+    expect(homeworkLine({ ...pub, submission_count: 7 }, { timeZone: "UTC", memberCount: 6 })).toBe(
+      "Due Mon 18 Jan · 7 handed in",
+    );
+    expect(homeworkLine({ ...pub, status: "review" }, { timeZone: "UTC", memberCount: 6 })).toBe(
+      "Check the questions · not set yet",
+    );
+    expect(homeworkLine({ ...pub, status: "extracting" }, { timeZone: "UTC" })).toBe(
+      "Reading the paper… · not set yet",
+    );
+  });
+
+  test("currentChapter is the next lesson's, and none once the plan is past", () => {
+    expect(currentChapter(FOUR, "2027-01-12")).toBe(2);
+    expect(currentChapter(FOUR, "2027-03-02")).toBeNull();
   });
 });

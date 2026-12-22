@@ -41,6 +41,7 @@ import {
   breaksAfter,
   dayName,
   homeworkByLesson,
+  homeworkLine,
   isTaught,
   lessonTimes,
   planStatus,
@@ -266,7 +267,7 @@ function SlotRow({
     const startChanged = startTime !== "" && startTime !== hhmm(slot.start_time);
     const changed = date !== slot.scheduled_date || chapterId !== slot.chapter_id || startChanged;
     return (
-      <li className="flex flex-wrap items-end gap-3 border-b border-line px-4 py-3 sm:col-span-full">
+      <li className="flex flex-wrap items-end gap-3 border-b border-line px-4 py-3 lg:col-span-full">
         <label ref={dateLabelRef} className="text-sm text-ink-700">
           <span className="block text-xs text-ink-500">Date</span>
           <Input
@@ -363,7 +364,7 @@ function SlotRow({
   return (
     <li
       data-slot-id={slot.id}
-      className="group flex min-w-0 flex-col items-start border-b border-line px-3.5 py-3 sm:border-l"
+      className="group flex min-w-0 flex-col items-start border-b border-line px-3.5 py-3 lg:border-l"
     >
       <p className="mb-2 flex w-full flex-wrap items-center gap-2 border-b border-dashed border-line pb-2">
         <span className={`text-[15px] font-semibold ${quiet ? "text-ink-500" : "text-ink-900"}`}>
@@ -445,7 +446,7 @@ function SlotRow({
           </Button>
           <span
             id={actionsId}
-            className={`${shown ? "flex" : "hidden"} items-center gap-1 pl-2.5 md:flex${hoverOnly}`}
+            className={`${shown ? "flex" : "hidden"} flex-wrap items-center gap-1 pl-2.5 md:flex${hoverOnly}`}
           >
             {onCancel && !taught && (
               <Button
@@ -554,7 +555,7 @@ function RowLabel({ children }: Readonly<{ children: ReactNode }>) {
 function Cells({ count, children }: Readonly<{ count: number; children: ReactNode }>) {
   return (
     <ul
-      className="grid min-w-0 sm:[grid-template-columns:repeat(var(--cols),minmax(0,1fr))]"
+      className="grid min-w-0 lg:[grid-template-columns:repeat(var(--cols),minmax(0,1fr))]"
       style={{ "--cols": Math.max(count, 1) } as CSSProperties}
     >
       {children}
@@ -562,21 +563,24 @@ function Cells({ count, children }: Readonly<{ count: number; children: ReactNod
   );
 }
 
-/** "Due Mon 23 Nov · 5 of 6 handed in", or "Draft · not set yet". */
-function homeworkLine(a: Assignment, extras: PlanExtras): string {
-  if (a.status === "draft") return "Draft · not set yet";
-  const due = a.due_at ? `Due ${shortDay(dayKeyIn(new Date(a.due_at), extras.timeZone))} · ` : "";
-  const of = extras.memberCount ? ` of ${extras.memberCount}` : "";
-  return `${due}${a.submission_count}${of} handed in`;
-}
-
 function HomeworkCell({
   slot,
   items,
   extras,
-}: Readonly<{ slot: PlanSlot; items: Assignment[]; extras: PlanExtras }>) {
+  today,
+}: Readonly<{ slot: PlanSlot; items: Assignment[]; extras: PlanExtras; today: string }>) {
+  const lesson = `${dayName(slot.scheduled_date)} ${formatCalendarDate(slot.scheduled_date)}`;
+  const taught = isTaught(slot);
+  // Homework is set just after a lesson, which is when it is recorded: a lesson
+  // in the last week still offers to add some.
+  const canAdd = !slot.cancelled && (!taught || slot.scheduled_date >= addDays(today, -7));
   return (
-    <li className="min-w-0 border-b border-line px-3.5 py-3 sm:border-l">
+    <li className="min-w-0 border-b border-line px-3.5 py-3 lg:border-l">
+      {/* Below lg the homework stacks under all the lessons, so it says which
+          lesson it follows; a screen reader always hears it. */}
+      <span className="mb-1 block text-[11.5px] font-medium text-ink-500 lg:sr-only">
+        After {lesson}
+      </span>
       {items.map((a) => (
         <Link
           key={a.id}
@@ -584,22 +588,20 @@ function HomeworkCell({
           className="-mx-1.5 block rounded-[5px] px-1.5 py-0.5 text-[13.5px] leading-snug text-ink-900 hover:bg-brand-50"
         >
           {a.title}
-          <span className="block text-xs text-ink-500">{homeworkLine(a, extras)}</span>
+          <span className="block text-xs text-ink-500">
+            {homeworkLine(a, { timeZone: extras.timeZone, memberCount: extras.memberCount })}
+          </span>
         </Link>
       ))}
-      {items.length === 0 && !slot.cancelled && !isTaught(slot) && (
+      {items.length === 0 && canAdd && (
         <Link
           to={`/tutor/groups/${extras.groupId}/new-homework`}
           className="-ml-1.5 rounded-[5px] px-1.5 py-0.5 text-[12.5px] text-ink-500 hover:bg-surface-muted hover:text-ink-900"
         >
-          + Add homework
-          <span className="sr-only">
-            {" "}
-            for {formatCalendarDate(slot.scheduled_date)}, {slot.chapter_code} {slot.chapter_title}
-          </span>
+          + Add homework<span className="sr-only"> after {lesson}</span>
         </Link>
       )}
-      {items.length === 0 && isTaught(slot) && (
+      {items.length === 0 && !canAdd && !slot.cancelled && (
         <span className="text-[12.5px] text-ink-500">None</span>
       )}
     </li>
@@ -613,10 +615,12 @@ function WeekCard({
   current,
   extras,
   homeworkBy,
+  today,
   children,
 }: Readonly<{
   week: PlanWeek;
   current: boolean;
+  today: string;
   extras?: PlanExtras;
   homeworkBy?: Map<number, Assignment[]>;
   children: ReactNode;
@@ -625,7 +629,8 @@ function WeekCard({
   const chapters = weekChapters(week);
   return (
     <section
-      id={`plan-week-${week.number}`}
+      // Only the live plan's weeks are what the year outline jumps to.
+      id={extras ? `plan-week-${week.number}` : undefined}
       aria-labelledby={headingId}
       className={`scroll-mt-4 overflow-hidden rounded-lg border bg-surface ${
         current ? "border-brand-600/40 ring-[3px] ring-brand-100" : "border-line"
@@ -645,7 +650,7 @@ function WeekCard({
           <span className="w-full text-[12.5px] text-ink-500 sm:ml-auto sm:w-auto">{chapters}</span>
         )}
       </div>
-      <div className="grid sm:grid-cols-[96px_minmax(0,1fr)]">
+      <div className="grid lg:grid-cols-[96px_minmax(0,1fr)]">
         <RowLabel>Lessons</RowLabel>
         <Cells count={week.slots.length}>{children}</Cells>
         {extras && homeworkBy && (
@@ -658,6 +663,7 @@ function WeekCard({
                   slot={slot}
                   items={homeworkBy.get(slot.id) ?? []}
                   extras={extras}
+                  today={today}
                 />
               ))}
             </Cells>
@@ -761,6 +767,7 @@ function SlotList({
           current={week.start === weekStart(today)}
           extras={extras}
           homeworkBy={homeworkBy}
+          today={today}
         >
           {week.slots.map((slot) => (
             <SlotRow
@@ -1053,8 +1060,15 @@ export default function TeachingPlanView({
     const slots = live.slots ?? [];
     const weeks = planWeeks(slots);
     const open = weeks.length > 0 ? splitWeeks(weeks, today).open : [];
+    // Homework the plan cannot put under a lesson is listed, never dropped.
+    const placed = new Set(
+      [...homeworkByLesson(slots, homework ?? [], timeZone).values()].flat().map((a) => a.id),
+    );
+    const unplaced = (homework ?? []).filter((a) => !placed.has(a.id));
     return (
       <div className="xl:grid xl:grid-cols-[210px_minmax(0,1fr)]">
+        <h3 className="sr-only xl:col-span-full">Lesson plan</h3>
+        <h4 className="sr-only xl:col-span-full">Live plan</h4>
         <YearOutline
           weeks={weeks}
           plan={live}
@@ -1062,8 +1076,6 @@ export default function TeachingPlanView({
           linked={new Set(open.map((w) => w.number))}
         />
         <div className="min-w-0 p-4 sm:p-6">
-          <h3 className="sr-only">Lesson plan</h3>
-          <h4 className="sr-only">Live plan</h4>
           <div className="flex flex-wrap items-start justify-between gap-3">
             <p className="max-w-[760px] text-[14.5px] leading-relaxed text-ink-700">
               {planStatus({ slots, examDate: live.exam_date, today, onPlan })}
@@ -1094,6 +1106,35 @@ export default function TeachingPlanView({
               breaks={live.breaks}
               extras={homework && { groupId, homework, timeZone, memberCount }}
             />
+          )}
+          {unplaced.length > 0 && (
+            <section
+              aria-labelledby={`unplaced-${groupId}`}
+              className="mt-4 rounded-lg border border-line bg-surface px-4 py-3"
+            >
+              <h5 id={`unplaced-${groupId}`} className="text-[13px] font-semibold text-ink-900">
+                Homework not under a lesson
+              </h5>
+              <p className="text-xs text-ink-500">
+                No due date, or due before the plan&apos;s first lesson.
+              </p>
+              <ul className="mt-2 space-y-1">
+                {unplaced.map((a) => (
+                  <li key={a.id}>
+                    <Link
+                      to={`/tutor/assignments/${a.id}`}
+                      className="text-[13.5px] text-ink-900 hover:text-brand-600"
+                    >
+                      {a.title}
+                      <span className="text-xs text-ink-500">
+                        {" "}
+                        · {homeworkLine(a, { timeZone, memberCount })}
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
           )}
         </div>
       </div>
