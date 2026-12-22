@@ -41,17 +41,7 @@ function sourceNote(data: GradeBoundaries): string {
   return "Nothing set yet, so this subject has no predicted grades. These are the published standard boundaries — save them to use them.";
 }
 
-export default function GradeBoundariesPage({
-  acceptDefaultsLabel,
-  saveDescribedBy,
-}: {
-  /** The onboarding flow's one-tap wording: while nothing is saved and the list
-   *  is still the untouched published default, the save button reads this. Any
-   *  edit, or boundaries already saved, brings back "Save boundaries". */
-  acceptDefaultsLabel?: string;
-  /** Id of a sentence that explains the save button (the flow's "nothing is saved until…"). */
-  saveDescribedBy?: string;
-} = {}) {
+export default function GradeBoundariesPage() {
   const queryClient = useQueryClient();
   const { toast, showToast } = useToast();
   const subjects = useQuery({ queryKey: ["subjects"], queryFn: listSubjects });
@@ -283,15 +273,9 @@ export default function GradeBoundariesPage({
               <Button
                 onClick={() => save.mutate()}
                 disabled={outOfOrder || duplicateLabels || draft.length < 2}
-                aria-describedby={saveDescribedBy}
                 loading={save.isPending}
               >
-                {acceptDefaultsLabel &&
-                boundaries.data.source !== "organization" &&
-                draft.length > 0 &&
-                JSON.stringify(draft) === JSON.stringify(boundaries.data.boundaries)
-                  ? acceptDefaultsLabel
-                  : "Save boundaries"}
+                Save boundaries
               </Button>
             </div>
             {save.isError && (
