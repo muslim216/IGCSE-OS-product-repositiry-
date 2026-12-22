@@ -280,6 +280,20 @@ function acceptedClassOf(onboarding: OnboardingState | undefined, sawFlow: boole
     .find((c) => c.steps.some((st) => st.key === "plan_accepted" && st.done));
 }
 
+/** Today's plan lessons that are over and nobody has recorded: the week grid
+ *  asks how they went, as it does for earlier days. Re-read on every poll. */
+function endedToday(agenda: TodayOverview["agenda"]): Set<number> {
+  const now = Date.now();
+  return new Set(
+    agenda
+      .filter(
+        (a) =>
+          !a.recorded && a.slot_id != null && a.ends_at != null && Date.parse(a.ends_at) <= now,
+      )
+      .map((a) => a.slot_id as number),
+  );
+}
+
 function QuietRetry({ children, onRetry }: Readonly<{ children: string; onRetry: () => void }>) {
   return (
     <p role="status" className="flex items-center gap-2 text-sm text-ink-500">
@@ -377,6 +391,7 @@ function DashboardMain({
           and Cancel. Renders nothing the rest of the time. */}
       <LessonReminders dismissals={dismissals} />
       <NeedsYou
+        today={dayZone ? dayKeyIn(new Date(), dayZone) : undefined}
         items={attentionItems}
         remarks={remarks}
         behind={view.behind_classes ?? []}
@@ -397,6 +412,7 @@ function DashboardMain({
           lessons={overview.data.week_lessons}
           classes={view.classes}
           today={dayKeyIn(new Date(), dayZone)}
+          ended={endedToday(overview.data.agenda)}
         />
       )}
 

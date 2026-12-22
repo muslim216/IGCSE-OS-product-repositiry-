@@ -229,7 +229,7 @@ test("no student is named outside the review list", async () => {
   await screen.findByRole("heading", { name: /Needs you/ });
   // Needs you names the work; the student is named only on its own row there.
   const needsYou = screen.getByRole("heading", { name: /Needs you/ }).closest("section")!;
-  for (const el of screen.queryAllByText(/Aya Hassan/)) expect(needsYou).toContainElement(el);
+  for (const el of screen.getAllByText(/Aya Hassan/)) expect(needsYou).toContainElement(el);
 });
 
 test("an unreadable past paper under NEEDS YOU links to the shelf that fixes it", async () => {
@@ -388,7 +388,7 @@ test("if the overview fails to load, the rest of the page stays and Retry is off
   // The page itself still renders from the home aggregate.
   expect(screen.getByRole("heading", { level: 1, name: "This week" })).toBeInTheDocument();
   // And a failure is not presented as an empty day.
-  expect(screen.queryByText("No lessons scheduled today.")).not.toBeInTheDocument();
+  expect(screen.queryByText("No lessons this week.")).not.toBeInTheDocument();
 });
 
 test("Needs you says why: a re-mark request quotes the student, other work its reason", async () => {
@@ -522,4 +522,154 @@ test("what needs the tutor comes before the week, as on the board", async () => 
     return found;
   });
   expect(headings).toEqual(order);
+});
+
+test("the sign-off never prints while a lesson or a chapter is still in Needs you (T-115)", async () => {
+  const clearDay = {
+    ...ONE_CLASS,
+    classes: [classRow({ status: "on_track", predicted_grade: "8", score: 82 })],
+    review_count: 0,
+  };
+  stubFetch(
+    {
+      ...clearDay,
+      behind_classes: [
+        {
+          group_id: 5,
+          group_name: "Physics A",
+          missed: 2,
+          earliest_missed_date: "2026-10-01",
+          chapter_id: 2,
+        },
+      ],
+    } as TodayView,
+    null,
+    [],
+  );
+  const { unmount } = renderDashboard();
+  expect(
+    await screen.findByRole("link", { name: "2 lessons not recorded in the plan" }),
+  ).toBeInTheDocument();
+  expect(screen.queryByText("That's everything. Enjoy your day.")).not.toBeInTheDocument();
+  unmount();
+
+  stubFetch(
+    {
+      ...clearDay,
+      chapter_prompts: [
+        {
+          group_id: 5,
+          group_name: "Physics A",
+          subject_name: "Physics",
+          chapter_id: 9,
+          chapter_code: "4",
+          chapter_title: "Waves",
+          starts_on: "2026-10-01",
+          ends_on: "2026-10-20",
+          started: true,
+        },
+      ],
+    } as TodayView,
+    null,
+    [],
+  );
+  renderDashboard();
+  expect(
+    await screen.findByRole("link", { name: "Upload the classified for Waves" }),
+  ).toBeInTheDocument();
+  expect(screen.queryByText("That's everything. Enjoy your day.")).not.toBeInTheDocument();
+});
+
+test("a lesson still on today keeps the sign-off back, counted from the agenda (T-083)", async () => {
+  stubFetch(
+    {
+      ...ONE_CLASS,
+      classes: [classRow({ status: "on_track", predicted_grade: "8", score: 82 })],
+      review_count: 0,
+      lessons: [],
+    },
+    null,
+    [],
+    overviewWith({
+      agenda: [
+        {
+          key: "slot-7",
+          group_id: 5,
+          group_name: "Physics A",
+          subject_name: "Physics",
+          slot_id: 7,
+          lesson_id: null,
+          source: "plan",
+          start_time: "16:00:00",
+          starts_at: new Date(Date.now() + 3 * 3_600_000).toISOString(),
+          ends_at: new Date(Date.now() + 4 * 3_600_000).toISOString(),
+          duration_min: 60,
+          chapter_id: 2,
+          chapter_code: "2",
+          chapter_title: "Bonding",
+          topics: [],
+          local_date: "2026-10-07",
+          recorded: false,
+        },
+      ] as TodayOverview["agenda"],
+    }),
+  );
+  renderDashboard();
+  await screen.findByRole("heading", { level: 1, name: "This week" });
+  await screen.findByRole("heading", { name: "The week" });
+  expect(screen.queryByText("That's everything. Enjoy your day.")).not.toBeInTheDocument();
+});
+
+test("a lesson that ended earlier today and nobody recorded asks how it went (T-115)", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-10-07T18:00:00Z"));
+  try {
+    const week_lessons = [
+      {
+        group_id: 5,
+        lesson_date: "2026-10-07",
+        start_time: "16:00:00",
+        chapter_title: "Bonding",
+        slot_id: 4,
+        recorded: false,
+      },
+    ];
+    const agendaItem = {
+      key: "slot-4",
+      group_id: 5,
+      group_name: "Physics A",
+      subject_name: "Physics",
+      slot_id: 4,
+      lesson_id: null,
+      source: "plan",
+      start_time: "16:00:00",
+      starts_at: "2026-10-07T16:00:00Z",
+      ends_at: "2026-10-07T17:00:00Z",
+      duration_min: 60,
+      chapter_id: 2,
+      chapter_code: "2",
+      chapter_title: "Bonding",
+      topics: [],
+      local_date: "2026-10-07",
+      recorded: false,
+    };
+    stubFetch(
+      ONE_CLASS,
+      null,
+      [],
+      overviewWith({
+        week: { ...EMPTY_OVERVIEW.week, week_start: "2026-10-05", week_end: "2026-10-11" },
+        week_lessons,
+        agenda: [agendaItem] as TodayOverview["agenda"],
+      }),
+    );
+    renderDashboard();
+    const table = await screen.findByRole("table");
+    expect(within(table).getByRole("link", { name: "How did it go?" })).toHaveAttribute(
+      "href",
+      "/tutor/groups/5/plan?slot=4&date=2026-10-07",
+    );
+  } finally {
+    vi.useRealTimers();
+  }
 });

@@ -1,12 +1,13 @@
-import type { ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import type { AssignmentAttention } from "../../api/homework";
 import type { BehindClass, ChapterPrompt, RemarkItem } from "../../api/today";
 import NotNow from "../../components/NotNow";
 import { attentionHref } from "../../lib/attention";
 import { useReportHidden, type Dismissals } from "../../lib/dismissals";
-import { shortDay, shortDayYear, weekdayOf } from "../../lib/dates";
+import { shortDay, shortDayYear } from "../../lib/dates";
 import { REASON_LABELS } from "../../lib/labels";
+import { dayKeyIn } from "../../lib/timezones";
 
 /** Marking rows shown before "See all": the rest wait on the review page. */
 const SHOWN = 6;
@@ -41,19 +42,31 @@ function Row({
   verb: string;
   aside?: ReactNode;
 }>) {
+  // The link wraps only the title, so the class or student and the reason are
+  // tied to it: three students' work on one homework must not read as three
+  // identical links.
+  const id = useId();
   return (
     <li className="relative grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3.5 gap-y-1.5 border-t border-line px-4 py-3 hover:bg-surface-muted sm:grid-cols-[auto_minmax(0,1fr)_auto_auto]">
       <span aria-hidden className={`h-2 w-2 rounded-full ${DOT[kind]}`} />
       <span className="min-w-0">
         <Link
           to={to}
+          aria-describedby={detail ? `${id}-detail ${id}-when` : `${id}-when`}
           className="block text-sm font-medium text-ink-900 after:absolute after:inset-0 after:content-['']"
         >
           {title}
         </Link>
-        {detail && <span className="mt-0.5 block text-[13px] text-ink-500">{detail}</span>}
+        {detail && (
+          <span id={`${id}-detail`} className="mt-0.5 block text-[13px] text-ink-500">
+            {detail}
+          </span>
+        )}
       </span>
-      <span className="col-start-2 text-[13px] whitespace-nowrap text-ink-500 sm:col-start-auto">
+      <span
+        id={`${id}-when`}
+        className="col-start-2 text-[13px] whitespace-nowrap text-ink-500 sm:col-start-auto"
+      >
         {when}
       </span>
       <span className="col-start-2 flex items-center gap-2 sm:col-start-auto">
@@ -69,11 +82,14 @@ function Row({
   );
 }
 
-function lessonRow(b: BehindClass) {
+/** The plan counts as "missed" both lessons nobody recorded and cancelled ones it
+ *  could not fit back in, whatever their date, so the row cannot ask how a
+ *  lesson went (it may never have happened); it says what the plan is short of. */
+function lessonRow(b: BehindClass, today: string) {
   const title =
     b.missed === 1
-      ? `Tell Avora how ${weekdayOf(b.earliest_missed_date)}'s lesson went`
-      : `Tell Avora how ${b.missed} lessons went`;
+      ? "1 lesson not recorded in the plan"
+      : `${b.missed} lessons not recorded in the plan`;
   return (
     <Row
       key={`lesson-${b.group_id}`}
@@ -81,7 +97,7 @@ function lessonRow(b: BehindClass) {
       to={`/tutor/groups/${b.group_id}/plan`}
       title={title}
       detail={b.group_name}
-      when={`Since ${shortDayYear(b.earliest_missed_date)}`}
+      when={`${b.earliest_missed_date <= today ? "Since" : "From"} ${shortDayYear(b.earliest_missed_date)}`}
       verb="Fill in"
     />
   );
@@ -102,12 +118,15 @@ export default function NeedsYou({
   behind = [],
   prompts = [],
   dismissals,
+  today = dayKeyIn(new Date()),
 }: Readonly<{
   items: AssignmentAttention[];
   remarks: RemarkItem[];
   behind?: BehindClass[];
   prompts?: ChapterPrompt[];
   dismissals?: Dismissals;
+  /** The tutor's today, to tell a lesson already gone from a cancelled one ahead. */
+  today?: string;
 }>) {
   const shownPrompts = prompts.filter((p) => !dismissals?.isHidden(promptKey(p)));
   useReportHidden(
@@ -139,7 +158,7 @@ export default function NeedsYou({
         </span>
       </h2>
       <ul>
-        {behind.map(lessonRow)}
+        {behind.map((b) => lessonRow(b, today))}
         {shownRemarks.map((r) => (
           <Row
             key={`remark-${r.submission_id}`}

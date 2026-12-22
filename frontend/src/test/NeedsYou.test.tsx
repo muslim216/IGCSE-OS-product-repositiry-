@@ -53,9 +53,9 @@ function renderList(props: Partial<Parameters<typeof NeedsYou>[0]> = {}) {
 }
 
 test("lessons to record come first and link to the class plan", () => {
-  renderList({ behind: [behind()], items: [work(1)], prompts: [prompt] });
+  renderList({ behind: [behind()], items: [work(1)], prompts: [prompt], today: "2026-10-08" });
   const rows = within(screen.getByRole("list")).getAllByRole("listitem");
-  expect(rows[0]).toHaveTextContent("Tell Avora how Wednesday's lesson went");
+  expect(rows[0]).toHaveTextContent("1 lesson not recorded in the plan");
   expect(rows[0]).toHaveTextContent("Since Wed 7 Oct");
   expect(within(rows[0]).getByRole("link")).toHaveAttribute("href", "/tutor/groups/5/plan");
   expect(rows[1]).toHaveTextContent("Homework 1");
@@ -65,8 +65,34 @@ test("lessons to record come first and link to the class plan", () => {
 
 test("several unrecorded lessons in one class are one row with the count", () => {
   renderList({ behind: [behind({ missed: 3, earliest_missed_date: "2026-10-01" })] });
-  expect(screen.getByRole("link", { name: "Tell Avora how 3 lessons went" })).toBeInTheDocument();
+  expect(
+    screen.getByRole("link", { name: "3 lessons not recorded in the plan" }),
+  ).toBeInTheDocument();
   expect(screen.getByText("Since Thu 1 Oct")).toBeInTheDocument();
+});
+
+test("a cancelled lesson still ahead is never asked about as if it happened", () => {
+  // The plan counts a cancelled lesson it could not fit back in, whatever its date.
+  renderList({ behind: [behind({ earliest_missed_date: "2026-10-15" })], today: "2026-10-08" });
+  const row = screen.getByRole("listitem");
+  expect(row).not.toHaveTextContent(/how .* went/);
+  expect(row).toHaveTextContent("From Thu 15 Oct");
+});
+
+test("each link is told apart by its class or student and its reason", () => {
+  renderList({
+    items: [work(1), { ...work(2), assignment_id: 1, assignment_title: "Homework 1" }],
+  });
+  const [first, second] = screen.getAllByRole("link", { name: "Homework 1" });
+  expect(first).toHaveAccessibleDescription(/Student 1/);
+  expect(second).toHaveAccessibleDescription(/Student 2/);
+});
+
+test("a chapter already under way says so", () => {
+  renderList({ prompts: [prompt] });
+  const row = screen.getByRole("listitem");
+  expect(row).toHaveTextContent("on chapter 4 now");
+  expect(row).toHaveTextContent("Chapter started");
 });
 
 test("a chapter row names the class and chapter and links to setting homework", () => {
