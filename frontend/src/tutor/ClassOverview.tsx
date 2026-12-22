@@ -1,31 +1,25 @@
 import { Link } from "react-router-dom";
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { classOverview, type ClassLearnerRow } from "../api/today";
+import { classOverview, type ClassLearnerRow, type ClassOverview } from "../api/today";
 import { createInvite, generateClassBrief } from "../api/groups";
 import { groupNarrative } from "../api/narrative";
-import { DirectionMark, SectionCard } from "../components/ui";
+import { groupAnalytics, type TutorAnalytics } from "../api/readiness";
+import { DirectionMark, Kpi, SectionCard, SectionHeader } from "../components/ui";
 import { Button } from "../components/controls";
 import { VerdictLine } from "../components/VerdictLine";
-import { SectionSkeleton } from "../components/page";
+import { ErrorState, SectionSkeleton } from "../components/page";
 import ReadinessFigure from "../components/ReadinessFigure";
 import { ABSENT } from "../lib/labels";
 import { bandOf } from "../lib/readiness";
 import { friendlyError } from "../lib/errors";
 
-/**
- * The class page's headline: verdict → WHY → NEEDS YOU, then the roster.
- *
- * NEEDS YOU is selected on **direction, not level**. A learner sliding from a
- * grade 8 to a 6 appears; a learner who has been a stable grade 4 all year does
- * not — they are why the class carries its status, and they are still right
- * there under Learners. Nothing is hidden, it is ordered by what the tutor can
- * act on.
- */
-
-function LearnerRow({ row }: { row: ClassLearnerRow }) {
+/** One student: their work handed in, their readiness, which way it is moving,
+ *  and what is behind it. */
+function StudentRow({ row }: Readonly<{ row: ClassLearnerRow }>) {
+  const measured = row.score != null || row.predicted_grade != null;
   return (
-    <li className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-line py-2.5">
+    <li className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-line py-3">
       <span className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-0.5">
         <Link
           to={`/tutor/students/${row.student_id}`}
@@ -41,15 +35,10 @@ function LearnerRow({ row }: { row: ClassLearnerRow }) {
           </span>
         )}
       </span>
-      <span className="flex items-center gap-2.5">
-        {/* The learner's predicted grade, said as one — a bare "6" beside a name
-            reads as anything from a rank to a score out of ten. */}
-        {row.predicted_grade && (
-          <span className="text-sm whitespace-nowrap tabular-nums text-ink-700">
-            Grade{" "}
-            <span className="font-display text-[15px] text-ink-900">{row.predicted_grade}</span>
-          </span>
-        )}
+      <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+        {/* The status is in the verdict beside it, so it is not said twice. With
+            nothing measured the verdict alone says so (PROD-2). */}
+        {measured && <ReadinessFigure score={row.score} grade={row.predicted_grade} />}
         <DirectionMark direction={row.direction} />
         {/* The shared verdict in the tutor's wording — "Needs attention: Moles".
             The next step is left to the learner's profile; a roster row has no
@@ -57,6 +46,30 @@ function LearnerRow({ row }: { row: ClassLearnerRow }) {
         <VerdictLine role="tutor" verdict={row.verdict} showNextStep={false} />
       </span>
     </li>
+  );
+}
+
+const names = new Intl.ListFormat("en-GB", { style: "long", type: "conjunction" });
+
+/** Every student once, lowest readiness first, those with none after them. Who
+ *  has slipped is said above the list, chosen on direction and not level: a
+ *  student sliding from an 8 to a 6 is named, one steady on a 4 is not. */
+function Students({ overview }: Readonly<{ overview: ClassOverview }>) {
+  const slipping = overview.needs_you.map((r) => r.student_name);
+  return (
+    <SectionCard>
+      <SectionHeader title="Students" level="h2" />
+      {slipping.length > 0 && (
+        <p className="mt-1 text-sm text-ink-700">
+          {names.format(slipping)} {slipping.length === 1 ? "has" : "have"} slipped recently.
+        </p>
+      )}
+      <ul className="mt-3">
+        {overview.learners.map((row) => (
+          <StudentRow key={row.student_id} row={row} />
+        ))}
+      </ul>
+    </SectionCard>
   );
 }
 
@@ -90,8 +103,8 @@ function EmptyRoom({ groupId }: { groupId: number }) {
     <SectionCard className="space-y-3">
       <h2 className="text-lg text-ink-900">No one has joined yet.</h2>
       <p className="max-w-prose text-sm text-ink-500">
-        Readiness appears once you've marked their first work — there is nothing to set up in the
-        meantime.
+        Readiness appears once you've marked their first work. There is nothing to set up until
+        then.
       </p>
       <Button
         variant="secondary"
@@ -102,7 +115,7 @@ function EmptyRoom({ groupId }: { groupId: number }) {
         Share again
       </Button>
       {link && (
-        <p className="break-all rounded-md bg-surface-muted px-3 py-2 font-mono text-xs text-ink-700">
+        <p className="break-all rounded-md bg-surface-muted px-3 py-2 font-mono text-[13px] text-ink-700">
           {link}
         </p>
       )}
@@ -120,7 +133,20 @@ const NARRATIVE_POLL_MS = 4000;
 /** And how long to keep asking before accepting that it is not coming. */
 const NARRATIVE_POLL_TIMEOUT_MS = 60_000;
 
-export default function ClassOverviewPanel({ groupId }: { groupId: number }) {
+/** Read-only, below the fold, and only where the tutor already chose to
+ * look. Never pushed at them: a paragraph waiting to be read is a task,
+ * and this deliberately is not one (D2).
+
+ * This is the CLASS narrative (audience tutor_class) — the tutor's own
+ * paragraph. It was briefly labelled "What the parents see", which was
+ * simply untrue: the parent paragraph is a different audience with
+ * different rules (aggregates only, no gendered pronoun) and is stored
+ * per student, not per class. Surfacing the real per-child parent text
+ * to the tutor belongs with the parent screen (PR 25); mislabelling this
+ * one as parent-facing told the tutor they had checked something they
+ * had not.
+ */
+function ClassSummary({ groupId, canPrepare }: Readonly<{ groupId: number; canPrepare: boolean }>) {
   const queryClient = useQueryClient();
   // The regenerated text is written by a background job, so the POST returning
   // is not the text being ready. Invalidating once would refetch the *old* row
@@ -129,10 +155,6 @@ export default function ClassOverviewPanel({ groupId }: { groupId: number }) {
   // the stored row moves past it.
   const [awaitedSince, setAwaitedSince] = useState<string | null>(null);
 
-  const overview = useQuery({
-    queryKey: ["class-overview", groupId],
-    queryFn: () => classOverview(groupId),
-  });
   const narrative = useQuery({
     queryKey: ["narrative", "group", groupId],
     queryFn: () => groupNarrative(groupId),
@@ -174,32 +196,202 @@ export default function ClassOverviewPanel({ groupId }: { groupId: number }) {
     },
   });
 
-  if (overview.isLoading) {
-    return (
-      <SectionCard>
-        <SectionSkeleton rows={3} label="Loading the class overview" />
-      </SectionCard>
-    );
-  }
+  const hasSummary = Boolean(narrative.data?.text);
+  const preparing = prepare.isPending || awaitedSince !== null;
+  return (
+    <SectionCard>
+      <div className="mb-2">
+        <SectionHeader title="Class summary" level="h2" />
+      </div>
+      {/* Loading is its own state: "No summary yet" before the request has
+            answered is a claim about a row nobody has read (PROD-2). */}
+      {narrative.isPending ? (
+        <SectionSkeleton rows={2} label="Loading the class summary" />
+      ) : narrative.data?.text ? (
+        <p className="max-w-prose text-sm leading-relaxed text-ink-700">
+          {narrative.data.text}
+          {(narrative.isFetching || awaitedSince !== null) && (
+            <span className="ml-2 text-[13px] text-ink-500" aria-live="polite">
+              {ABSENT.updating}
+            </span>
+          )}
+        </p>
+      ) : narrative.isError ? (
+        <p className="text-sm text-ink-500">{ABSENT.loadFailed}</p>
+      ) : preparing ? (
+        <p className="text-sm text-ink-500" aria-live="polite">
+          Writing the summary. It appears here in a moment.
+        </p>
+      ) : canPrepare ? (
+        <p className="max-w-prose text-sm text-ink-500">
+          No summary yet. One is written once work is marked, or you can prepare one now.
+        </p>
+      ) : (
+        <p className="max-w-prose text-sm text-ink-500">
+          No summary yet. One is written once work is marked.
+        </p>
+      )}
+      {/* The label follows the state: "again" only makes sense once there is
+            something on screen to redo — so it waits for the narrative to
+            answer. Busy for the whole wait, not just the POST: the job runs
+            after the request returns, and a second press meanwhile queues a
+            second forced regeneration. */}
+      {canPrepare && !narrative.isPending && (
+        <Button
+          variant="secondary"
+          size="sm"
+          className="mt-3"
+          loading={preparing}
+          onClick={() => prepare.mutate()}
+        >
+          {hasSummary ? "Prepare again" : "Prepare summary"}
+        </Button>
+      )}
+      {prepare.isError && <p className="mt-2 text-sm text-ink-500">{ABSENT.aiUnavailable}</p>}
+    </SectionCard>
+  );
+}
+
+/** The figures along the top, as on the once-built board. "Handed in on time" is
+ *  on the board too, and is left out until Avora can count it for a class. */
+function Figures({
+  overview: c,
+  analytics,
+}: Readonly<{ overview: ClassOverview; analytics?: TutorAnalytics }>) {
+  const weakest = analytics?.weak_topics[0];
+  const rate = analytics?.agreement.agreement_rate ?? null;
+  const rounded = c.score == null ? null : `${Math.round(c.score)}%`;
+  return (
+    <div className="grid gap-x-8 gap-y-5 sm:grid-cols-3">
+      <Kpi label="Class average" value={rounded} />
+      {analytics && (
+        <>
+          {/* Topics exist and none is weak: a strong class, not a missing figure. */}
+          {weakest || analytics.topic_mean_count === 0 ? (
+            <Kpi label="Weakest topic" value={weakest?.topic_title} />
+          ) : (
+            <Kpi label="Weakest topic" value="None is weak" />
+          )}
+          <Kpi
+            label="Avora marks you kept"
+            value={rate === null ? null : `${Math.round(rate)}%`}
+            suffix={`of ${analytics.agreement.total_marked_questions} you checked`}
+          />
+        </>
+      )}
+    </div>
+  );
+}
+
+/** The class's weak topics, lowest first. Scores are in plain ink: the feed has
+ *  no band, and a literal 70/50 cut would claim a threshold the subject never
+ *  set (UX-28). */
+function WeakTopics({
+  analytics: a,
+  scored,
+}: Readonly<{ analytics: TutorAnalytics; scored: boolean }>) {
+  return (
+    <SectionCard>
+      <SectionHeader
+        title="Weakest topics"
+        description="Class average on each topic, lowest first."
+        level="h2"
+      />
+      {a.weak_topics.length > 0 ? (
+        <>
+          <ul className="mt-3 text-sm">
+            {a.weak_topics.map((t) => (
+              <li
+                key={t.topic_code}
+                className="flex items-center justify-between gap-4 border-t border-line py-3"
+              >
+                <span className="min-w-0 text-ink-900">
+                  {t.topic_title}
+                  <span className="ml-2 text-[13px] text-ink-500">{t.topic_code}</span>
+                  {t.includes_tutor_estimate && (
+                    <span className="ml-2 text-[13px] text-ink-500">includes tutor estimate</span>
+                  )}
+                </span>
+                <span className="shrink-0 text-right tabular-nums text-ink-500">
+                  <span className="font-medium text-ink-900">{Math.round(t.avg_score)}%</span>
+                  {" · "}
+                  {t.student_count} {t.student_count === 1 ? "student" : "students"}
+                </span>
+              </li>
+            ))}
+          </ul>
+          {/* A student's own weak topics also count low-confidence marks, so
+              the two lists can differ. */}
+          <p className="mt-2 text-[13px] text-ink-500">
+            Class averages count medium- and high-confidence marks only.
+          </p>
+        </>
+      ) : (
+        /* The list holds only topics at or below the tutor's weak threshold —
+           60 unless they changed it (task 5.6) — from the class means, which
+           count medium/high-confidence marks only. So empty has three meanings,
+           and each claim must be one the data supports (PROD-2): means exist
+           and none is weak; students are scored but no topic has a mean, so
+           nothing was compared; or there is nothing at all. `topic_mean_count`
+           tells the first two apart. */
+        <div className="mt-3 text-sm text-ink-500">
+          {a.topic_mean_count > 0 ? (
+            <p>
+              No topic is at or below the weak threshold. You set the threshold in{" "}
+              <Link
+                to="/tutor/subject-setup#preferences"
+                className="font-medium text-brand-600 hover:text-brand-700"
+              >
+                Preferences
+              </Link>
+              .
+            </p>
+          ) : scored ? (
+            <p>
+              Not enough confident topic data yet. A topic's class average appears once marked work
+              is tagged to it.
+            </p>
+          ) : (
+            <p>No topic scores yet. They appear once work is marked.</p>
+          )}
+        </div>
+      )}
+    </SectionCard>
+  );
+}
+
+/**
+ * How a class is doing, as on the once-built Results board: the figures, the
+ * students, the topics pulling the class down, then the written summary. Each
+ * student and each topic is listed once. The board's topic-by-student grid needs
+ * figures the server does not send for a class yet.
+ */
+export default function ClassOverviewPanel({ groupId }: Readonly<{ groupId: number }>) {
+  const overview = useQuery({
+    queryKey: ["class-overview", groupId],
+    queryFn: () => classOverview(groupId),
+  });
+  const analytics = useQuery({
+    queryKey: ["analytics", groupId],
+    queryFn: () => groupAnalytics(groupId),
+  });
+
+  if (overview.isLoading) return <SectionSkeleton rows={5} label="Loading the class's results" />;
   // A failed load is stated, not rendered as nothing: an empty region here reads
   // as a class with no data, which is a different and wrong claim (PROD-2).
-  // Same treatment TodayDashboard gives the same condition.
-  if (overview.isError || !overview.data) {
+  if (!overview.data) {
     return (
-      <SectionCard className="flex flex-wrap items-center justify-between gap-3">
-        <p role="alert" className="text-sm text-ink-500">
-          {ABSENT.loadFailedRetry}
-        </p>
-        <Button variant="secondary" size="sm" onClick={() => overview.refetch()}>
-          Try again
-        </Button>
-      </SectionCard>
+      <ErrorState
+        title="Couldn't load this class's results"
+        error={overview.error}
+        onRetry={() => overview.refetch()}
+      />
     );
   }
 
   const c = overview.data;
-  const hasSummary = Boolean(narrative.data?.text);
-  const preparing = prepare.isPending || awaitedSince !== null;
+  // A class nobody has joined gets the empty room rather than a dashboard.
+  if (c.member_count === 0) return <EmptyRoom groupId={groupId} />;
   // Nothing can be prepared for a class without evidence: POST /brief answers
   // "not enough evidence" without queueing the narrative job, and the job
   // itself writes nothing without marked evidence. Offering the button there
@@ -208,150 +400,39 @@ export default function ClassOverviewPanel({ groupId }: { groupId: number }) {
   // the same class readiness this overview is built from.
   const canPrepare = c.students_with_evidence > 0 || c.weak_topics.length > 0;
 
-  // A class nobody has joined gets the empty room rather than a dashboard.
-  if (c.member_count === 0) return <EmptyRoom groupId={groupId} />;
-
   return (
-    <SectionCard className="space-y-6">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <ReadinessFigure
-          score={c.score}
-          grade={c.predicted_grade}
-          status={bandOf(c.status)}
-          boundariesMissing={c.boundaries_missing}
-          size="lg"
-        />
-        {/* Coverage, so a status drawn from part of the class never reads as
-            one drawn from all of it. member_count is non-zero here: the empty
-            room returned above. */}
-        <span className="text-sm text-ink-500">
-          Readiness scores for {c.students_with_evidence} of {c.member_count}{" "}
-          {c.member_count === 1 ? "learner" : "learners"}
-        </span>
+    <div className="space-y-8">
+      <div className="space-y-4">
+        <Figures overview={c} analytics={analytics.data} />
+        <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-ink-500">
+          <ReadinessFigure
+            score={c.score}
+            grade={c.predicted_grade}
+            status={bandOf(c.status)}
+            boundariesMissing={c.boundaries_missing}
+          />
+          {/* Coverage, so a status drawn from part of the class never reads as
+              one drawn from all of it. member_count is non-zero here: the empty
+              room returned above. */}
+          <span>
+            Readiness scores for {c.students_with_evidence} of {c.member_count}{" "}
+            {c.member_count === 1 ? "student" : "students"}
+          </span>
+        </p>
       </div>
-
-      {c.weak_topics.length > 0 && (
-        <section>
-          <h2 className="avora-label">Why</h2>
-          <p className="mb-2 mt-1 text-sm text-ink-500">
-            The topics pulling the class down, by class average.
-          </p>
-          <ul className="text-sm">
-            {c.weak_topics.map((t) => (
-              <li
-                key={t.topic_code}
-                className="flex items-center justify-between gap-4 border-t border-line py-2"
-              >
-                <span className="min-w-0 text-ink-700">
-                  {t.topic_title}
-                  <span className="ml-2 text-xs text-ink-500">{t.topic_code}</span>
-                  {t.includes_tutor_estimate && (
-                    <span className="ml-2 text-xs text-ink-500">includes tutor estimate</span>
-                  )}
-                </span>
-                <span className="shrink-0 tabular-nums text-ink-500">
-                  <span className="font-medium text-ink-900">{Math.round(t.avg_score)}%</span>
-                  {" · "}
-                  {t.student_count} {t.student_count === 1 ? "learner" : "learners"}
-                </span>
-              </li>
-            ))}
-          </ul>
-          {/* A student's own weak topics also count low-confidence marks, so
-              the two lists can differ. */}
-          <p className="mt-2 text-xs text-ink-500">
-            Class averages count medium- and high-confidence marks only.
-          </p>
-        </section>
+      <Students overview={c} />
+      {analytics.isLoading && <SectionSkeleton rows={3} label="Loading the class's topics" />}
+      {analytics.data && (
+        <WeakTopics analytics={analytics.data} scored={c.students_with_evidence > 0} />
       )}
-
-      {c.needs_you.length > 0 && (
-        <section>
-          <h2 className="avora-label mb-2">Needs you</h2>
-          <p className="mb-1 text-sm text-ink-500">
-            {c.needs_you.length === 1
-              ? "One learner has declined recently."
-              : `${c.needs_you.length} learners have declined recently.`}
-          </p>
-          <ul>
-            {c.needs_you.map((row) => (
-              <LearnerRow key={row.student_id} row={row} />
-            ))}
-          </ul>
-        </section>
+      {!analytics.data && analytics.isError && (
+        <ErrorState
+          title="Couldn't load the class's topics"
+          error={analytics.error}
+          onRetry={() => analytics.refetch()}
+        />
       )}
-
-      {c.learners.length > 0 && (
-        <section>
-          <h2 className="avora-label mb-2">Learners</h2>
-          <ul>
-            {c.learners.map((row) => (
-              <LearnerRow key={row.student_id} row={row} />
-            ))}
-          </ul>
-        </section>
-      )}
-
-      {/* Read-only, below the fold, and only where the tutor already chose to
-          look. Never pushed at them: a paragraph waiting to be read is a task,
-          and this deliberately is not one (D2).
-
-          This is the CLASS narrative (audience tutor_class) — the tutor's own
-          paragraph. It was briefly labelled "What the parents see", which was
-          simply untrue: the parent paragraph is a different audience with
-          different rules (aggregates only, no gendered pronoun) and is stored
-          per student, not per class. Surfacing the real per-child parent text
-          to the tutor belongs with the parent screen (PR 25); mislabelling this
-          one as parent-facing told the tutor they had checked something they
-          had not. */}
-      <section className="border-t border-line pt-4">
-        <h2 className="avora-label mb-2">Class summary</h2>
-        {/* Loading is its own state: "No summary yet" before the request has
-            answered is a claim about a row nobody has read (PROD-2). */}
-        {narrative.isPending ? (
-          <SectionSkeleton rows={2} label="Loading the class summary" />
-        ) : narrative.data?.text ? (
-          <p className="max-w-prose text-sm leading-relaxed text-ink-700">
-            {narrative.data.text}
-            {(narrative.isFetching || awaitedSince !== null) && (
-              <span className="ml-2 text-xs text-ink-500" aria-live="polite">
-                {ABSENT.updating}
-              </span>
-            )}
-          </p>
-        ) : narrative.isError ? (
-          <p className="text-sm text-ink-500">{ABSENT.loadFailed}</p>
-        ) : preparing ? (
-          <p className="text-sm text-ink-500" aria-live="polite">
-            Writing the summary — it appears here in a moment.
-          </p>
-        ) : canPrepare ? (
-          <p className="max-w-prose text-sm text-ink-500">
-            No summary yet. One is written once work is marked, or you can prepare one now.
-          </p>
-        ) : (
-          <p className="max-w-prose text-sm text-ink-500">
-            No summary yet. One is written once work is marked.
-          </p>
-        )}
-        {/* The label follows the state: "again" only makes sense once there is
-            something on screen to redo — so it waits for the narrative to
-            answer. Busy for the whole wait, not just the POST: the job runs
-            after the request returns, and a second press meanwhile queues a
-            second forced regeneration. */}
-        {canPrepare && !narrative.isPending && (
-          <Button
-            variant="secondary"
-            size="sm"
-            className="mt-3"
-            loading={preparing}
-            onClick={() => prepare.mutate()}
-          >
-            {hasSummary ? "Prepare again" : "Prepare summary"}
-          </Button>
-        )}
-        {prepare.isError && <p className="mt-2 text-sm text-ink-500">{ABSENT.aiUnavailable}</p>}
-      </section>
-    </SectionCard>
+      <ClassSummary groupId={groupId} canPrepare={canPrepare} />
+    </div>
   );
 }

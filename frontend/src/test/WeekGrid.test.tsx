@@ -44,9 +44,9 @@ test("on a phone, two classes on one day are both listed, each under its name", 
   renderWeek();
   const list = within(screen.getByRole("list"));
   expect(list.getAllByRole("listitem")).toHaveLength(1);
-  for (const text of ["Physics A", "Waves", "Chemistry B", "Bonding"]) {
-    expect(list.getByText(text)).toBeInTheDocument();
-  }
+  expect(list.getByText("Physics A").parentElement).toHaveTextContent("Waves");
+  expect(list.getByText("Physics A").parentElement).not.toHaveTextContent("Bonding");
+  expect(list.getByText("Chemistry B").parentElement).toHaveTextContent("Bonding");
 });
 
 test("each How did it go? says which lesson it means", () => {

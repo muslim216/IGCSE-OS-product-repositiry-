@@ -5,6 +5,25 @@ import { afterEach, expect, test, vi } from "vitest";
 import ClassOverviewPanel from "../tutor/ClassOverview";
 import type { ClassOverview } from "../api/today";
 import { ABSENT } from "../lib/labels";
+import type { components } from "../api/schema";
+
+// The generated contract, so a fixture missing a field the server sends fails to
+// compile (FE-4).
+type TutorAnalytics = components["schemas"]["TutorAnalytics"];
+
+const ANALYTICS: TutorAnalytics = {
+  weak_students: [],
+  weak_topics: [],
+  topic_mean_count: 0,
+  agreement: { total_marked_questions: 0, ai_agreed: 0, agreement_rate: null },
+};
+const WEAK_TOPIC = {
+  topic_code: "1.3",
+  topic_title: "Atomic structure",
+  avg_score: 40,
+  student_count: 2,
+  includes_tutor_estimate: false,
+};
 
 function learner(over: Partial<ClassOverview["learners"][number]> = {}) {
   return {
@@ -35,7 +54,11 @@ const BASE: ClassOverview = {
   weak_topics: [],
 };
 
-function stubFetch(overview: ClassOverview, narrative: string | null = null) {
+function stubFetch(
+  overview: ClassOverview,
+  narrative: string | null = null,
+  analytics: TutorAnalytics | null = ANALYTICS,
+) {
   vi.stubGlobal(
     "fetch",
     vi.fn(async (input: RequestInfo | URL) => {
@@ -45,6 +68,8 @@ function stubFetch(overview: ClassOverview, narrative: string | null = null) {
         return json({ text: narrative, generated_at: null, prompt_version: null });
       }
       if (url.includes("/today/classes/")) return json(overview);
+      if (url.includes("/analytics/groups/"))
+        return analytics ? json(analytics) : new Response("{}", { status: 500 });
       return json([]);
     }),
   );
@@ -65,16 +90,23 @@ function renderPanel() {
 
 afterEach(() => vi.unstubAllGlobals());
 
-test("a declining learner appears in NEEDS YOU", async () => {
-  const slider = learner({ student_name: "Slider", direction: "down", predicted_grade: "6" });
-  stubFetch({ ...BASE, needs_you: [slider], learners: [slider] });
+const studentsSection = async () =>
+  (await screen.findByRole("heading", { name: "Students" })).closest("section")!;
+/** The figure under a label in the row along the top. */
+const figure = (label: string) => screen.getByText(label).parentElement!;
+
+test("students who have slipped are named above the list, and listed once", async () => {
+  const ali = learner({ student_name: "Ali", direction: "down" });
+  const mona = learner({ student_id: 2, student_name: "Mona", direction: "down" });
+  stubFetch({ ...BASE, needs_you: [ali, mona], learners: [ali, mona] });
   renderPanel();
 
-  const section = (await screen.findByText("Needs you")).closest("section")!;
-  expect(within(section).getByText("Slider")).toBeInTheDocument();
+  const section = await studentsSection();
+  expect(within(section).getByText("Ali and Mona have slipped recently.")).toBeInTheDocument();
+  expect(screen.getAllByRole("link", { name: "Ali" })).toHaveLength(1);
 });
 
-test("a stable low learner is absent from NEEDS YOU but present under Learners", async () => {
+test("a stable low student is listed and not said to have slipped", async () => {
   const steady = learner({
     student_id: 2,
     student_name: "Steady",
@@ -85,10 +117,88 @@ test("a stable low learner is absent from NEEDS YOU but present under Learners",
   stubFetch({ ...BASE, needs_you: [], learners: [steady] });
   renderPanel();
 
-  const learners = (await screen.findByText("Learners")).closest("section")!;
-  expect(within(learners).getByText("Steady")).toBeInTheDocument();
-  // The section that would single them out is not rendered at all.
-  expect(screen.queryByText("Needs you")).not.toBeInTheDocument();
+  expect(within(await studentsSection()).getByText("Steady")).toBeInTheDocument();
+  expect(screen.queryByText(/slipped recently/)).not.toBeInTheDocument();
+});
+
+test("a student with no score says so once, and never as 0%", async () => {
+  stubFetch({
+    ...BASE,
+    learners: [
+      learner({
+        score: null,
+        predicted_grade: null,
+        direction: null,
+        verdict: { status: "not_enough_data", reason_topics: [], next_step: "x" },
+      }),
+    ],
+  });
+  renderPanel();
+
+  const row = within(await studentsSection())
+    .getByText("Sara")
+    .closest("li")!;
+  expect(row).toHaveTextContent(/^SaraNot enough data yet$/);
+});
+
+test("the figures along the top", async () => {
+  stubFetch(BASE, null, {
+    ...ANALYTICS,
+    weak_topics: [WEAK_TOPIC],
+    topic_mean_count: 4,
+    agreement: { total_marked_questions: 210, ai_agreed: 197, agreement_rate: 93.8 },
+  });
+  renderPanel();
+
+  await screen.findByText("Weakest topic");
+  expect(figure("Class average")).toHaveTextContent("62%");
+  expect(figure("Weakest topic")).toHaveTextContent("Atomic structure");
+  expect(figure("Avora marks you kept")).toHaveTextContent("94%of 210 you checked");
+});
+
+test("a figure nobody has measured is not a zero", async () => {
+  stubFetch({ ...BASE, score: null, predicted_grade: null, status: null });
+  renderPanel();
+
+  await screen.findByText("Weakest topic");
+  for (const label of ["Class average", "Weakest topic", "Avora marks you kept"]) {
+    expect(figure(label)).toHaveTextContent("No data yet");
+    expect(figure(label)).not.toHaveTextContent("0");
+  }
+});
+
+test("topics that did not load are said to have failed, not to be missing", async () => {
+  stubFetch({ ...BASE, learners: [learner()] }, null, null);
+  renderPanel();
+
+  expect(await screen.findByText("Couldn't load the class's topics")).toBeInTheDocument();
+  expect(screen.queryByText("Weakest topic")).not.toBeInTheDocument();
+  expect(screen.getByText("Sara")).toBeInTheDocument();
+});
+
+// The list holds only topics at or below the tutor's threshold, so an empty one
+// is a strong class only when there were topic averages to compare (PROD-2).
+test("a class with topic averages and none weak is told so", async () => {
+  stubFetch(BASE, null, { ...ANALYTICS, topic_mean_count: 4 });
+  renderPanel();
+
+  expect(await screen.findByText(/No topic is at or below the weak threshold/)).toBeInTheDocument();
+  expect(figure("Weakest topic")).toHaveTextContent("None is weak");
+});
+
+test("scored students with no topic averages do not claim no topic is weak", async () => {
+  stubFetch(BASE);
+  renderPanel();
+
+  expect(await screen.findByText(/Not enough confident topic data yet/)).toBeInTheDocument();
+  expect(screen.queryByText(/No topic is at or below/)).not.toBeInTheDocument();
+});
+
+test("a class with nothing marked says there are no topic scores yet", async () => {
+  stubFetch({ ...BASE, students_with_evidence: 0, score: null });
+  renderPanel();
+
+  expect(await screen.findByText(/No topic scores yet/)).toBeInTheDocument();
 });
 
 test("a learner with one readiness point renders no arrow", async () => {
@@ -114,8 +224,8 @@ test("a class with nobody in it renders the empty room, not a dashboard of absen
   renderPanel();
 
   expect(await screen.findByText(/No one has joined yet/)).toBeInTheDocument();
-  expect(screen.queryByText("Learners")).not.toBeInTheDocument();
-  expect(screen.queryByText("Why")).not.toBeInTheDocument();
+  expect(screen.queryByText("Students")).not.toBeInTheDocument();
+  expect(screen.queryByText("Weakest topics")).not.toBeInTheDocument();
   // The state changes between visits, and the one thing the tutor can do to
   // change it is share the code again — so that is the only control here.
   expect(screen.getByRole("button", { name: /Share again/ })).toBeInTheDocument();
@@ -186,15 +296,16 @@ test("the control stays busy while the new summary is written, not only while th
   expect(screen.getByRole("button", { name: "Prepare again" })).toBeDisabled();
 });
 
-test("grades are labelled as grades, never a bare number", async () => {
+test("a student reads grade, percentage and status in one row", async () => {
   stubFetch({ ...BASE, learners: [learner({ predicted_grade: "6" })] });
   renderPanel();
 
-  // The class headline reads grade · status · percentage (coherence C.6).
-  expect(await screen.findByText("Learners")).toBeInTheDocument();
-  expect(screen.getAllByText(/Grade/).length).toBeGreaterThan(1);
-  const learners = (await screen.findByText("Learners")).closest("section")!;
-  expect(within(learners).getByText(/Grade/)).toHaveTextContent("Grade 6");
+  const row = within(await studentsSection())
+    .getByText("Sara")
+    .closest("li")!;
+  expect(row).toHaveTextContent("Grade 6");
+  expect(row).toHaveTextContent("62%");
+  expect(row).toHaveTextContent("Needs attention");
 });
 
 test("a subject with no boundaries offers the action that fixes it", async () => {
@@ -220,67 +331,31 @@ test("no homework row renders no completion line, never 0 of 0", async () => {
   expect(screen.queryByText(/handed in/)).not.toBeInTheDocument();
 });
 
-test("a class weak topic that leans on a tutor estimate is labelled", async () => {
-  stubFetch({
-    ...BASE,
-    weak_topics: [
-      {
-        topic_code: "1.3",
-        topic_title: "Atomic structure",
-        avg_score: 40,
-        student_count: 2,
-        includes_tutor_estimate: true,
-      },
-    ],
+test("a weak topic that leans on a tutor estimate is labelled, with what the averages count", async () => {
+  stubFetch(BASE, null, {
+    ...ANALYTICS,
+    weak_topics: [{ ...WEAK_TOPIC, includes_tutor_estimate: true }],
   });
   renderPanel();
 
   expect(await screen.findByText("includes tutor estimate")).toBeInTheDocument();
+  expect(screen.getByText(CONFIDENCE_NOTE)).toBeInTheDocument();
 });
 
-test("a class weak topic from marked work alone carries no estimate label", async () => {
-  stubFetch({
-    ...BASE,
-    weak_topics: [
-      {
-        topic_code: "1.3",
-        topic_title: "Atomic structure",
-        avg_score: 40,
-        student_count: 2,
-        includes_tutor_estimate: false,
-      },
-    ],
-  });
+test("a weak topic from marked work alone carries no estimate label", async () => {
+  stubFetch(BASE, null, { ...ANALYTICS, weak_topics: [WEAK_TOPIC] });
   renderPanel();
 
-  await screen.findByText("Atomic structure");
+  expect(await screen.findByText("1.3")).toBeInTheDocument();
   expect(screen.queryByText("includes tutor estimate")).not.toBeInTheDocument();
 });
 
 const CONFIDENCE_NOTE = "Class averages count medium- and high-confidence marks only.";
 
-test("the class weak-topic list says which marks the class average counts", async () => {
-  stubFetch({
-    ...BASE,
-    weak_topics: [
-      {
-        topic_code: "1.3",
-        topic_title: "Atomic structure",
-        avg_score: 40,
-        student_count: 2,
-        includes_tutor_estimate: false,
-      },
-    ],
-  });
-  renderPanel();
-
-  expect(await screen.findByText(CONFIDENCE_NOTE)).toBeInTheDocument();
-});
-
-test("no class weak-topic list renders no note about it", async () => {
+test("no weak-topic list renders no note about it", async () => {
   stubFetch({ ...BASE, learners: [learner()] });
   renderPanel();
 
-  await screen.findByText("Sara");
+  await screen.findByText(/Not enough confident topic data yet/);
   expect(screen.queryByText(CONFIDENCE_NOTE)).not.toBeInTheDocument();
 });
