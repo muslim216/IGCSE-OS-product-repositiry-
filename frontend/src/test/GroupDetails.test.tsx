@@ -7,7 +7,7 @@ import GroupDetails from "../tutor/GroupDetails";
 /* T-117: a class's details on its Settings tab, as on the once-built board. */
 
 const SUBJECT = { exam_board: "Cambridge IGCSE", name: "Chemistry", code: "0620" };
-const slot = (id: number, date: string, cancelled = false) => ({
+const slot = (id: number, date: string) => ({
   id,
   chapter_id: 1,
   chapter_code: "1",
@@ -15,7 +15,7 @@ const slot = (id: number, date: string, cancelled = false) => ({
   scheduled_date: date,
   sequence: id,
   provenance: "generated",
-  cancelled,
+  cancelled: false,
 });
 
 function stub(lessons: unknown, plan: unknown) {
@@ -107,12 +107,47 @@ test("a plan with no papers names its one exam date", async () => {
 
 test("a plan drafted and not accepted yet says so, not that there is none", async () => {
   stub([], {
-    draft: { id: 2, exam_date: "2027-05-04", papers: [], slots: [] },
+    draft: { id: 2, exam_date: "2027-05-04", papers: [], slots: [slot(1, "2026-11-02")] },
     accepted: null,
     timetable_defaults: {},
   });
   renderIt();
   expect(await screen.findByText("Plan drafted, not accepted yet")).toBeInTheDocument();
+});
+
+test("saved plan inputs with no lessons drafted yet are not called a plan", async () => {
+  stub([], {
+    draft: { id: 2, exam_date: "2027-05-04", papers: [], slots: [] },
+    accepted: null,
+    timetable_defaults: {},
+  });
+  renderIt();
+  expect(await screen.findByText("No teaching plan yet")).toBeInTheDocument();
+});
+
+test("a failed refresh keeps the details already shown", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => new Response("{}", { status: 500 })),
+  );
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  client.setQueryData(["lessons", 4], [{ id: 1, weekday: 0, start_time: "17:00:00" }]);
+  client.setQueryData(["plan", 4], {
+    draft: null,
+    accepted: { id: 1, exam_date: "2027-05-04", papers: [], slots: [] },
+    timetable_defaults: {},
+  });
+  render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter>
+        <GroupDetails groupId={4} subject={SUBJECT} />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+  await client.refetchQueries();
+  expect(screen.getByText("Mondays, 17:00")).toBeInTheDocument();
+  expect(screen.getByText("Exam on 4 May 2027")).toBeInTheDocument();
+  expect(screen.queryByText(/Couldn't load/)).toBeNull();
 });
 
 test("a failed read says so in words", async () => {

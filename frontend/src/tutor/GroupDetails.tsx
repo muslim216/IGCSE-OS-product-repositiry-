@@ -10,7 +10,7 @@ type Plan = NonNullable<PlanOverview["accepted"]>;
 /** "Paper 2 on 4 May, Paper 4 on 11 May": the plan's exam papers. Not when the
  *  class started: the plan's first lesson may still be ahead, and a re-plan
  *  drops past lessons nobody recorded, so its first date is not that. */
-export function calendarLine(plan: Plan): string {
+function calendarLine(plan: Plan): string {
   if (plan.papers.length === 0) return `Exam on ${formatCalendarDate(plan.exam_date)}`;
   return plan.papers.map((p) => `${p.name} on ${formatCalendarDate(p.exam_date)}`).join(", ");
 }
@@ -58,7 +58,9 @@ export default function GroupDetails({
   if (plan.data) {
     const { accepted, draft } = plan.data;
     if (accepted) calendar = calendarLine(accepted);
-    else calendar = draft ? "Plan drafted, not accepted yet" : "No teaching plan yet";
+    // Saving the plan's inputs makes a draft with no lessons: only one with
+    // lessons is a plan waiting to be accepted.
+    else calendar = draft?.slots.length ? "Plan drafted, not accepted yet" : "No teaching plan yet";
   } else if (plan.isError) calendar = "Couldn't load the plan.";
 
   return (
