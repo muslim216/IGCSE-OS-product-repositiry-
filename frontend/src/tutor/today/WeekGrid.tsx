@@ -51,9 +51,8 @@ function Lesson({
             to={record}
             className="mt-0.5 block font-medium text-brand-600 hover:text-brand-700"
           >
-            How did it go?
+            How did it go?{" "}
             <span className="sr-only">
-              {" "}
               {[group, shortDay(lesson.lesson_date)].filter(Boolean).join(", ")}
             </span>
           </Link>
@@ -144,7 +143,7 @@ export default function WeekGrid({
         <>
           <WeekList days={days} lessons={lessons} classes={classes} today={today} ended={ended} />
           {/* Each row holds links, so a keyboard scrolls it by moving through them. */}
-          <div className="overflow-x-auto border-y border-line-strong max-[1199px]:hidden">
+          <div className="overflow-x-auto border-y border-line-strong max-[1200px]:hidden">
             <table className="w-full min-w-[48rem] table-fixed border-collapse text-left">
               <thead>
                 <tr>
