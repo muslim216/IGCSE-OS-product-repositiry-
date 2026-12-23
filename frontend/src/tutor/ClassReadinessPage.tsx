@@ -44,7 +44,7 @@ export default function ClassReadinessPage() {
       // No score means nothing to show. A score with no status (no grade
       // boundaries, or too little to band) stays: the figure prints the score
       // alone and the table says why there is no status, rather than the
-      // learner vanishing into "No marked work yet".
+      // learner vanishing into "No readiness scores yet".
       l.score === null || l.score === undefined
         ? []
         : [

@@ -52,12 +52,46 @@ const CONFIDENCE_LABEL: Record<string, string> = {
 const STATUS_BADGE: Record<string, { label: string; classes: string }> = {
   submitted: { label: "Waiting to be marked", classes: "text-ink-700" },
   marking: { label: "Being marked", classes: "text-ink-700" },
-  ai_marked: { label: "Ready for you to check", classes: "bg-warn-100 text-warn-700" },
+  ai_marked: { label: "Marked, not returned yet", classes: "bg-warn-100 text-warn-700" },
   ai_failed: { label: "Avora couldn't mark this", classes: "bg-risk-100 text-risk-600" },
   needs_review: { label: "Some marks to check", classes: "bg-warn-100 text-warn-700" },
   auto_finalized: { label: "Marked automatically", classes: "bg-ok-100 text-ok-700" },
   finalized: { label: "Returned", classes: "bg-ok-100 text-ok-700" },
 };
+
+/** What the tutor can do about work Avora couldn't mark. */
+function failedMarkingNextStep({
+  marks,
+  can_retry,
+}: Pick<SubmissionDetail, "marks" | "can_retry">): string {
+  if (marks.length === 0) {
+    return "No questions have been read for it yet, so check the paper first.";
+  }
+  if (can_retry) {
+    return "Mark each question yourself below, or try again.";
+  }
+  return "Mark each question yourself below.";
+}
+
+/** What the marks still need, above the questions. The tutor's own picks count
+ *  at once, as in the total. A box is filled a moment after the page draws, so
+ *  until then the saved mark stands in for it: without that the page would
+ *  first say nothing is marked. */
+function marksLine(
+  { marks, status }: Pick<SubmissionDetail, "marks" | "status">,
+  drafts: Record<number, Draft>,
+): string {
+  if (marks.length === 0) return "There are no questions to mark yet";
+  const waiting = marks.filter((m) => m.needs_review || m.remark_requested).length;
+  if (waiting > 0) return `${waiting} of ${marks.length} marks are waiting for you`;
+  const unmarked = marks.filter((m) => {
+    const draft = drafts[m.question_id];
+    return (draft ? draft.final_marks : (m.final_marks ?? m.ai_marks)) === null;
+  }).length;
+  if (unmarked > 0) return `${unmarked} of ${marks.length} questions not marked yet`;
+  if (status === "ai_marked" || status === "ai_failed") return "Marked, not returned yet";
+  return "Nothing here is waiting for you";
+}
 
 /**
  * One uploaded page of the student's work, fetched with the tutor's token.
@@ -301,8 +335,6 @@ export default function SubmissionReviewPage() {
   }, [submission.data]);
 
   const finalized = submission.data?.status === "finalized";
-  const reviewCount =
-    submission.data?.marks.filter((m) => m.needs_review || m.remark_requested).length ?? 0;
 
   const save = useMutation({
     mutationFn: () =>
@@ -531,11 +563,12 @@ export default function SubmissionReviewPage() {
         {s.ai_error && (
           <div className="rounded-xl border border-line bg-warn-100 px-4 py-3 text-sm text-ink-900">
             <p>
-              <span className="font-medium">Avora couldn't mark this work.</span> Mark each question
-              yourself below
-              {s.status === "ai_failed" ? ", or try again." : "."}
+              <span className="font-medium">Avora couldn't mark this work.</span>{" "}
+              {failedMarkingNextStep(s)}
             </p>
-            {s.status === "ai_failed" && (
+            {/* The server's call: a colleague may open this work and mark it,
+                but only a tutor who teaches the student may send it back. */}
+            {s.can_retry && (
               <Button
                 variant="secondary"
                 size="sm"
@@ -624,11 +657,7 @@ export default function SubmissionReviewPage() {
           <h2 id="marks-heading" className="text-lg text-ink-900">
             Marks
           </h2>
-          <p className="text-sm text-ink-500">
-            {reviewCount > 0
-              ? `${reviewCount} of ${s.marks.length} marks are waiting for you`
-              : "Nothing here is waiting for you"}
-          </p>
+          <p className="text-sm text-ink-500">{marksLine(s, drafts)}</p>
           <fieldset disabled={busy} className="min-w-0 space-y-3">
             <legend className="sr-only">Marks for each question</legend>
             {s.marks.map((m) => (
@@ -693,7 +722,7 @@ export default function SubmissionReviewPage() {
               </Button>
               <Button
                 loading={finalize.isPending}
-                disabled={busy}
+                disabled={busy || s.marks.length === 0}
                 onClick={() => finalize.mutate(inQueue)}
               >
                 {inQueue ? (next ? "Return and next" : "Return and finish") : "Return marks"}

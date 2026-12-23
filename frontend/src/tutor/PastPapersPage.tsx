@@ -310,7 +310,7 @@ export default function PastPapersPage() {
             <SectionHeader
               level="h2"
               title="Add a paper"
-              description="The AI reads the session, paper number and questions off the paper itself — all you choose is the subject and the files."
+              description="Choose the subject and the files. Avora reads the session, paper number and questions off the paper."
             />
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Subject">

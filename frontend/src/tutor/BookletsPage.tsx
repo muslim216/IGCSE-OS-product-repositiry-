@@ -362,7 +362,7 @@ export default function BookletsPage() {
     <div>
       <PageHeader
         title="Booklets"
-        description="One PDF holding several whole past papers. The AI reads out what is inside, you check the list, and each paper is cut into its own past paper for students to sit."
+        description="One PDF holding several whole past papers. Avora lists what is inside, you check the list, and each one becomes a past paper of its own."
         back={{ to: "/tutor/past-papers", label: "Past papers" }}
       />
 
@@ -371,7 +371,7 @@ export default function BookletsPage() {
           <form onSubmit={onSubmit} className="space-y-4">
             <SectionHeader
               title="Add a booklet"
-              description="A booklet must be a PDF — the papers are cut out of it by page. A single paper, or a photo of one, goes on the Past papers page instead."
+              description="It has to be a PDF. A single paper, or a photo of one, goes on the Past papers page."
             />
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Subject">

@@ -131,7 +131,7 @@ function TutorClass({ c }: { c: TutorClassFacts }) {
   return (
     <ClassCard title={c.group_name} subtitle={c.subject_name}>
       <PlanRows plan={c.plan} />
-      <Row label="Learners">
+      <Row label="Students">
         {measured.length > 0 ? (
           <span className="flex flex-wrap justify-end gap-x-3 gap-y-1">
             {measured.map((v) => (

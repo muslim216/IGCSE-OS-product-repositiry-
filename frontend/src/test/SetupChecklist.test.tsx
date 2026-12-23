@@ -166,7 +166,9 @@ test("each kind of row shows with its link, and the counts are the server's", as
   const card = await screen.findByRole("region", { name: "Later, when you want" });
 
   expect(within(card).getByText(/Avora works without any of this/)).toBeInTheDocument();
-  expect(within(card).getByText(/Time zone, AI language and weekly send day/)).toBeInTheDocument();
+  expect(
+    within(card).getByText(/Check your time zone, AI language and weekly send day/),
+  ).toBeInTheDocument();
   expect(within(card).getByRole("link", { name: /Review account settings/ })).toHaveAttribute(
     "href",
     "/tutor/settings",
@@ -318,7 +320,7 @@ test("a class shows only its first undone step, linked to where it is done", asy
     "href",
     "/tutor/groups/13/plan?settings=1",
   );
-  expect(link(/Accept the teaching plan for Chem D/)).toHaveAttribute(
+  expect(link(/Start using the teaching plan for Chem D/)).toHaveAttribute(
     "href",
     "/tutor/groups/14/plan",
   );
@@ -553,6 +555,6 @@ test("a class that cannot get a plan is not asked to accept one", async () => {
   });
   renderCard();
   await waitFor(() => expect(client.isFetching()).toBe(0));
-  expect(screen.queryByText(/Accept the teaching plan/)).not.toBeInTheDocument();
+  expect(screen.queryByText(/Start using the teaching plan/)).not.toBeInTheDocument();
   expect(screen.queryByRole("region", { name: "Later, when you want" })).not.toBeInTheDocument();
 });

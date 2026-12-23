@@ -340,7 +340,7 @@ test("the results table shows a mark only once it is final, and never a 0 for a 
   expect(
     within(rowOf("Bo")).getByText("Sitting it now", { selector: "td:nth-child(2)" }),
   ).toBeInTheDocument();
-  expect(within(rowOf("Cy")).getByText("Being marked by the AI")).toBeInTheDocument();
+  expect(within(rowOf("Cy")).getByText("Being marked")).toBeInTheDocument();
   expect(within(rowOf("Di")).getByText("Waiting for your review")).toBeInTheDocument();
   expect(within(rowOf("Ed")).getByText("42/60")).toBeInTheDocument();
   expect(within(rowOf("Ed")).getByText("Late")).toBeInTheDocument();
@@ -407,7 +407,7 @@ test("the results poll while a student is mid-mock and stop when none is", async
     },
   });
   renderMock();
-  expect(await screen.findByText("Being marked by the AI")).toBeInTheDocument();
+  expect(await screen.findByText("Being marked")).toBeInTheDocument();
   await vi.advanceTimersByTimeAsync(15100);
   expect(await screen.findByText("Waiting for your review")).toBeInTheDocument();
   const after = reads;
@@ -562,6 +562,7 @@ function stubReview(over: Record<string, unknown>) {
       bare_question_count: 2,
       mistakes_analysed: true,
       can_redo: false,
+      can_retry: false,
       ...over,
     }),
     "GET /api/v1/submissions/review-queue": json([]),

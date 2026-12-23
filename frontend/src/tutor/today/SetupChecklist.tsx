@@ -37,7 +37,7 @@ function classStep(group: OnboardingClass): { label: string; to: string } | null
     case "plan_inputs":
       return { label: "Enter the plan details", to: `${base}/plan?settings=1` };
     case "plan_accepted":
-      return { label: "Accept the teaching plan", to: `${base}/plan` };
+      return { label: "Start using the teaching plan", to: `${base}/plan` };
     default:
       return { label: "Finish setting up this class", to: base };
   }
@@ -261,9 +261,7 @@ export default function SetupChecklist({
       {data.is_owner !== false && data.account.state === "default" && !hidden(ACCOUNT_LINE) && (
         <ul className="mt-4 border-t border-line">
           <li className={ROW}>
-            <p className={ROW_TEXT}>
-              Time zone, AI language and weekly send day are on the standard choice.
-            </p>
+            <p className={ROW_TEXT}>Check your time zone, AI language and weekly send day.</p>
             <Link to="/tutor/settings" className={LINK} aria-label="Review account settings">
               Review
             </Link>

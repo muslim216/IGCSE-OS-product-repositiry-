@@ -88,7 +88,7 @@ export default function MyTimezoneSetting() {
                 ? save.isSuccess
                   ? `Saved. Dates addressed to you now follow ${current}.`
                   : `Dates addressed to you follow ${current}.`
-                : `Not set — you're following ${fallbackName}.`
+                : `Not set, so you're following ${fallbackName}.`
             }
             error={
               save.isError ? friendlyError(save.error, "Couldn't save that. Try again.") : null

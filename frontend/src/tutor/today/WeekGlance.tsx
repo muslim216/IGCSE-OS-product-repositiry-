@@ -117,7 +117,7 @@ export default function WeekGlance({ week }: { week: Week }) {
       {week.auto_marked_questions > 0 && week.auto_marked_estimate_minutes != null && (
         <p className="mt-3 text-sm text-ink-700">
           {week.auto_marked_questions} {week.auto_marked_questions === 1 ? "question" : "questions"}{" "}
-          marked for you this week — {roughMarkingTime(week.auto_marked_estimate_minutes)} of
+          marked for you this week, {roughMarkingTime(week.auto_marked_estimate_minutes)} of
           marking.{" "}
           <span className="text-ink-500">
             An estimate, at {week.auto_marked_minutes_per_question} minutes a question.

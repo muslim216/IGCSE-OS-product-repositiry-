@@ -59,6 +59,7 @@ function submissionBody(
     bare_question_count: bareQuestionCount,
     mistakes_analysed: mistakesAnalysed,
     can_redo: false,
+    can_retry: false,
   };
 }
 
@@ -263,6 +264,41 @@ test("the total states how many questions are still unmarked", async () => {
   ]);
   renderPage();
   expect(await screen.findByText(/2 not marked yet/)).toBeInTheDocument();
+  // None of these is flagged for review, as after a failed marking: the page
+  // must not say nothing is waiting while questions have no mark.
+  expect(screen.getByText("2 of 3 questions not marked yet")).toBeInTheDocument();
+  expect(screen.queryByText("Nothing here is waiting for you")).not.toBeInTheDocument();
+});
+
+test("marked work that has not gone back says so, as the list that led here does", async () => {
+  stubSubmission([mark({ question_id: 1, final_marks: 8 })], [], "ai_marked");
+  renderPage();
+  // The badge under the name, and the line above the questions.
+  expect(await screen.findAllByText("Marked, not returned yet")).toHaveLength(2);
+  expect(screen.queryByText("Nothing here is waiting for you")).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Return marks" })).toBeEnabled();
+});
+
+test("after a failed marking, the line follows the tutor's own marks as they are picked", async () => {
+  stubSubmission([mark({ question_id: 1, max_marks: 2, final_marks: null })], [], "ai_failed");
+  renderPage();
+  expect(await screen.findByText("1 of 1 questions not marked yet")).toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole("button", { name: "Question 1: 2 of 2" }));
+
+  expect(await screen.findByText("Marked, not returned yet")).toBeInTheDocument();
+  expect(screen.queryByText(/not marked yet/)).not.toBeInTheDocument();
+});
+
+test("a mark the tutor clears counts as not marked, though one is still saved", async () => {
+  stubSubmission([mark({ question_id: 1, max_marks: 20, final_marks: 8 })], [], "ai_marked");
+  renderPage();
+  const box = await screen.findByRole("spinbutton", { name: "Marks" });
+  await waitFor(() => expect(box).toHaveValue(8));
+
+  fireEvent.change(box, { target: { value: "" } });
+
+  expect(await screen.findByText("1 of 1 questions not marked yet")).toBeInTheDocument();
 });
 
 test("a fully marked submission shows no unmarked note", async () => {

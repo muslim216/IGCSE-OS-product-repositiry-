@@ -860,7 +860,7 @@ function Reasons({ outcome }: { outcome: DraftOutcome }) {
               {c.chapter_code ?? "Chapter"} {c.chapter_title ?? "(removed)"}
             </span>{" "}
             <span className="tabular-nums text-ink-500">weight {c.weight}</span>
-            {c.reason ? ` — ${c.reason}` : ""}
+            {c.reason ? `: ${c.reason}` : ""}
             {!c.reason && outcome.weight_source === "ai" && outcome.defaulted_chapters > 0 && (
               <span className="ml-2 rounded-full bg-warn-100 px-2 py-0.5 text-[13px] text-warn-700">
                 default share

@@ -34,7 +34,7 @@ const RESULT_STATUS: Record<MockResult["status"], string> = {
   not_started: "Not started",
   in_progress: "Sitting it now",
   handed_in: "Handed in",
-  marked: "Marked by the AI",
+  marked: "Marked by Avora",
   final: "Marked",
 };
 
@@ -50,7 +50,7 @@ function marksCell(r: MockResult): string {
     case "marked":
       return "Waiting for your review";
     case "handed_in":
-      return "Being marked by the AI";
+      return "Being marked";
     case "in_progress":
       return "Sitting it now";
     default:
