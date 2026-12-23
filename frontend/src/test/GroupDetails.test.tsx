@@ -139,7 +139,7 @@ test("new dates waiting in a draft are said beside the dates in use", async () =
   renderIt();
   expect(
     await screen.findByText(
-      "Paper 2 on 4 May 2027. New dates saved: they count once you accept the new plan.",
+      "Paper 2 on 4 May 2027. You saved changes: they count once you accept a new plan.",
     ),
   ).toBeInTheDocument();
 });
