@@ -60,7 +60,7 @@ function StopView({
         <p className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1.5 text-sm">
           {stop.flow.map((part, i) => (
             <span key={part} className="inline-flex items-center gap-2">
-              <span className="py-1 font-medium text-brand-700">{part}</span>
+              <span className="py-1 font-medium text-ink-900">{part}</span>
               {i < stop.flow.length - 1 && (
                 <ArrowRight aria-label="then" className="h-3.5 w-3.5 text-ink-500" />
               )}
