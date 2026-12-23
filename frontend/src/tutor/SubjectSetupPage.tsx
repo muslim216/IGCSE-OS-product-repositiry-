@@ -101,12 +101,12 @@ export default function SubjectSetupPage() {
         </div>
       ) : list && list.length === 0 ? (
         <SectionCard className="mb-6">
-          <EmptyState title="No subjects yet." hint="Add a syllabus below to start one." />
+          <EmptyState title="No subjects yet." hint="Add a syllabus below and apply it." />
         </SectionCard>
       ) : (
         <Field
           label="Subject"
-          hint="Everything below except the syllabus is for this subject."
+          hint="Everything below is for this subject, except the syllabus and your settings for all subjects."
           className="mb-6 max-w-sm"
         >
           <Select

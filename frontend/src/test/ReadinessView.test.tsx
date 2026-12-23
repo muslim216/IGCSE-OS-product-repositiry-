@@ -155,7 +155,7 @@ test("markers are explained in words, not left to a tooltip or a bare '?'", () =
   // backend scores at `low` with no marked work behind it at all.
   expect(screen.getByText("Not much marked work yet")).toBeInTheDocument();
   expect(screen.getByText(/the score can still change a lot/)).toBeInTheDocument();
-  expect(screen.getByText(/the level you gave before work was marked/)).toBeInTheDocument();
+  expect(screen.getByText(/the level you gave, not marked work/)).toBeInTheDocument();
 });
 
 test("no legend appears when no row carries a marker", () => {

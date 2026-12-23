@@ -57,7 +57,7 @@ const FULL: ClassReport = {
           avg_score: 42,
           student_count: 2,
           weak: true,
-          includes_tutor_estimate: false,
+          includes_tutor_estimate: true,
         },
         {
           topic_id: 12,
@@ -210,6 +210,8 @@ test("frames chapters against the plan and flags weak topics at the shared thres
   const row = screen.getByText("1.1 Structure").closest("tr")!;
   expect(row).toHaveTextContent("42%");
   expect(row).toHaveTextContent("Weak");
+  // An average that leans on a tutor's own estimate says so (PROD-8).
+  expect(row).toHaveTextContent("2 students · includes a starting estimate");
   // A topic with no measurement says so; it is not a 0%.
   const unmeasured = screen.getByText("1.2 Isotopes").closest("tr")!;
   expect(unmeasured).toHaveTextContent("not enough data yet");

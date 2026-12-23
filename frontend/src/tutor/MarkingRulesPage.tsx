@@ -196,7 +196,7 @@ export default function MarkingRulesPage() {
                 // Skippable by design (AV-87) — say so, rather than leaving a
                 // blank box that reads as unfinished setup.
                 <p className="text-xs text-ink-500">
-                  Leave it empty and work is marked to the mark scheme only.
+                  Optional. Your chapter notes still apply without it.
                 </p>
               )}
             </div>

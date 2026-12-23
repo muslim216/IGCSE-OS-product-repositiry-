@@ -177,6 +177,7 @@ function EvidenceBody({ evidence }: Readonly<{ evidence: UseQueryResult<TopicEvi
    only subject figure. Category names are the tutor's own words — rendered,
    never branched on, because they can be renamed tomorrow. */
 const countMistakes = (n: number) => `${n} mistake${n === 1 ? "" : "s"}`;
+const countQuestions = (n: number) => `${n} question${n === 1 ? "" : "s"}`;
 
 function CategoryChips({ categories }: Readonly<{ categories: MistakeTally["categories"] }>) {
   return (
@@ -284,7 +285,7 @@ function MistakeRollupBody({
   if (d.total.mistakes === 0) {
     return (
       <p className="mt-1 max-w-prose text-sm text-ink-500">
-        No mistakes in the {d.analysed_questions} questions checked so far.
+        No mistakes in the {countQuestions(d.analysed_questions)} checked so far.
       </p>
     );
   }
@@ -292,7 +293,7 @@ function MistakeRollupBody({
     <>
       <p className="mt-1 flex flex-wrap items-baseline gap-2 text-sm text-ink-700">
         <span>
-          {countMistakes(d.total.mistakes)} in {d.analysed_questions} questions checked
+          {countMistakes(d.total.mistakes)} in {countQuestions(d.analysed_questions)} checked
         </span>
         <span className="text-xs text-ink-500">severity {d.total.severity_total}</span>
         <CategoryChips categories={d.total.categories} />

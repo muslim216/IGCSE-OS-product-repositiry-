@@ -91,7 +91,7 @@ export default function ReadinessTable({
               {flagged === 1 ? "needs" : "need"} attention.
             </>
           ) : onTrack === rows.length ? (
-            <>Everyone with marked work is on track.</>
+            <>Everyone with a score is on track.</>
           ) : null}
         </p>
       )}
@@ -152,7 +152,7 @@ export default function ReadinessTable({
       ) : rows.length === 0 ? (
         <EmptyState
           art={<Feather score={null} />}
-          title="No marked work yet."
+          title="No readiness scores yet."
           hint="Marked homework, tests and past papers build up each student's picture."
           action={
             <Link to="/tutor/homework" className="font-medium text-brand-600 hover:text-brand-700">
@@ -222,7 +222,7 @@ export default function ReadinessTable({
       {rows.length > 0 && (
         <p className="mt-3 text-xs text-ink-500">
           {capped && "Showing the students with the lowest readiness in each class. "}
-          Students with no marked work aren't listed yet.
+          Students without a score yet aren't listed.
         </p>
       )}
     </div>

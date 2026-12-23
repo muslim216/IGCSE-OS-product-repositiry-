@@ -213,7 +213,7 @@ test("a failed request reads as an error, not as an empty or clean record", asyn
 
   expect(await screen.findByText(new RegExp(ABSENT.loadFailed))).toBeInTheDocument();
   expect(screen.queryByText(/No mistakes in/)).not.toBeInTheDocument();
-  expect(screen.queryByText(new RegExp(ABSENT.noEvidence))).not.toBeInTheDocument();
+  expect(screen.queryByText(/hasn't been checked for mistakes yet/)).not.toBeInTheDocument();
   expect(screen.queryByText("By topic")).not.toBeInTheDocument();
 });
 

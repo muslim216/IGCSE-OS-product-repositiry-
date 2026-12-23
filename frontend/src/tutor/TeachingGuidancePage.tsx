@@ -88,7 +88,7 @@ export default function TeachingGuidancePage() {
     <PageHeader
       title="Teaching guidance"
       meta={<SetupState item="teaching_guidance" />}
-      description="Your scheme of work, kept beside the syllabus. Avora doesn't use it for anything yet."
+      description="Your scheme of work. Avora reads it when it drafts a teaching plan."
       back={{ to: "/tutor/subject-setup", label: "Subject setup" }}
     />
   );

@@ -92,7 +92,7 @@ test("an unset subject says so, and says leaving it empty is fine", async () => 
 
   // AV-87: skippable by design, so it says what happens and not that a step is
   // unfinished.
-  expect(await screen.findByText(/Leave it empty and work is marked/)).toBeTruthy();
+  expect(await screen.findByText(/Your chapter notes still apply without it/)).toBeTruthy();
 });
 
 test("the page asks for what a new teacher would need, with an example answer", async () => {
@@ -129,7 +129,7 @@ test("switching subject loads that subject's own rules, never the other's draft"
 
   await screen.findByLabelText("How you mark Biology");
   expect(screen.queryByDisplayValue("Chemistry rules.")).toBeNull();
-  expect(await screen.findByText(/Leave it empty and work is marked/)).toBeTruthy();
+  expect(await screen.findByText(/Your chapter notes still apply without it/)).toBeTruthy();
 });
 
 test("mid-switch, there is nothing to save and no text from the old subject", async () => {
@@ -202,7 +202,7 @@ test("saving whitespace-only rules leaves the box cleared, not still full of spa
 
   await waitFor(() => expect(saved).toHaveLength(1));
   await waitFor(() => expect(box.value).toBe(""));
-  expect(await screen.findByText(/Leave it empty and work is marked/)).toBeTruthy();
+  expect(await screen.findByText(/Your chapter notes still apply without it/)).toBeTruthy();
   expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
 });
 

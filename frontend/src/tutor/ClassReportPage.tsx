@@ -84,7 +84,7 @@ function PlanSection({ plan, groupId }: { plan: PlanReport; groupId: number }) {
       <Section title="Plan & countdown">
         <EmptyState
           title="No teaching plan in use yet"
-          hint="Once the class has a plan, this shows whether it is on schedule, how many lessons are left and how long until the exam."
+          hint="Once the class starts using a plan, this shows whether it is on schedule, how many lessons are left and how long until the exam."
           action={
             <Link to={`/tutor/groups/${groupId}`} className={buttonClasses("secondary", "sm")}>
               Open the class

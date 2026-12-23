@@ -93,6 +93,25 @@ test("colours learners by the backend's band, not a percentage threshold", async
   expect(within(omarRow).getByText("On track")).toBeInTheDocument();
 });
 
+test.each([
+  [1, "1 student needs attention."],
+  [2, "2 students need attention."],
+  [0, "Everyone with a score is on track."],
+])("the line above the list, with %i flagged: %s", async (flagged, line) => {
+  stubFetch({
+    ...OVERVIEW,
+    learners: OVERVIEW.learners.map((l, i) => ({
+      ...l,
+      verdict: { ...l.verdict, status: i < flagged ? "needs_attention" : "on_track" },
+    })),
+  });
+  renderPage();
+  await screen.findByText("Aya Hassan");
+  expect(
+    screen.getByText((_, el) => el?.tagName === "P" && el.textContent === line),
+  ).toBeInTheDocument();
+});
+
 test("each learner reads grade, status and percentage in one cell (coherence C.6)", async () => {
   stubFetch();
   renderPage();
@@ -117,10 +136,10 @@ test("a subject with no boundaries keeps its scored learners, unbanded, and says
   });
   renderPage();
 
-  // The score is shown — the class page shows it too — not "No readiness evidence yet".
+  // The score is shown — the class page shows it too — not "No readiness scores yet".
   const ayaRow = (await screen.findByText("Aya Hassan")).closest("tr")!;
   expect(ayaRow.textContent).toContain("43%");
-  expect(screen.queryByText("No readiness evidence yet.")).not.toBeInTheDocument();
+  expect(screen.queryByText("No readiness scores yet.")).not.toBeInTheDocument();
   expect(screen.getByText(/no grade boundaries yet/)).toBeInTheDocument();
   expect(screen.getByRole("link", { name: "Set them →" })).toHaveAttribute(
     "href",

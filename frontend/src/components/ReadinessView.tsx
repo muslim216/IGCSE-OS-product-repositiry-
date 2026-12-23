@@ -51,7 +51,7 @@ export function SubjectReadinessCard({
             {subject.is_updating && (
               <span
                 className="text-xs font-medium text-ink-500"
-                title="New work was marked, so this score is being updated."
+                title="This score is being updated."
               >
                 {ABSENT.updating}
               </span>
@@ -199,7 +199,7 @@ export function SubjectReadinessCard({
             <div>
               <dt className="inline font-medium text-ink-700">{ESTIMATE_BADGE}: </dt>
               <dd className="inline">
-                the level you gave before work was marked. It counts less as marked work comes in.
+                the level you gave, not marked work. It counts less as marked work comes in.
               </dd>
             </div>
           )}
