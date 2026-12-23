@@ -54,7 +54,7 @@ test("the report links are there when the results fail to load", async () => {
   expectReportLinks();
 });
 
-test("the syllabus is on the tab, whether or not the results load", async () => {
+test("the syllabus is on the tab even when the results fail to load", async () => {
   vi.stubGlobal(
     "fetch",
     vi.fn(async (input: RequestInfo | URL) =>

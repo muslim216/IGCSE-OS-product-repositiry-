@@ -293,7 +293,10 @@ test("topics that did not load are said to have failed, not to be missing", asyn
   stubFetch({ ...BASE, learners: [learner()] }, null, null);
   renderPanel();
 
-  expect(await screen.findByText("Couldn't load the class's topics")).toBeInTheDocument();
+  const failed = await screen.findByText("Couldn't load the class's topics");
+  // Above the students: on a long list it would be missed below them.
+  const students = screen.getByRole("heading", { name: "Students" });
+  expect(failed.compareDocumentPosition(students)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   expect(screen.queryByText("Weakest topic")).not.toBeInTheDocument();
   expect(screen.getByText("Sara")).toBeInTheDocument();
 
