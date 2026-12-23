@@ -279,6 +279,17 @@ test("marked work that has not gone back says so, as the list that led here does
   expect(screen.getByRole("button", { name: "Return marks" })).toBeEnabled();
 });
 
+test("after a failed marking, the line follows the tutor's own marks as they are picked", async () => {
+  stubSubmission([mark({ question_id: 1, max_marks: 2, final_marks: null })], [], "ai_failed");
+  renderPage();
+  expect(await screen.findByText("1 of 1 questions not marked yet")).toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole("button", { name: "Question 1: 2 of 2" }));
+
+  expect(await screen.findByText("Marked, not returned yet")).toBeInTheDocument();
+  expect(screen.queryByText(/not marked yet/)).not.toBeInTheDocument();
+});
+
 test("a fully marked submission shows no unmarked note", async () => {
   stubSubmission([
     mark({ question_id: 1, final_marks: 8 }),

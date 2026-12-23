@@ -59,14 +59,21 @@ const STATUS_BADGE: Record<string, { label: string; classes: string }> = {
   finalized: { label: "Returned", classes: "bg-ok-100 text-ok-700" },
 };
 
-/** What the marks still need, above the questions. Counted from what is saved,
- *  not from the boxes: those are filled a moment after the page draws, and it
- *  would first say nothing is marked. */
-function marksLine({ marks, status }: Pick<SubmissionDetail, "marks" | "status">): string {
+/** What the marks still need, above the questions. The tutor's own picks count
+ *  at once, as in the total. A box is filled a moment after the page draws, so
+ *  until then the saved mark stands in for it: without that the page would
+ *  first say nothing is marked. */
+function marksLine(
+  { marks, status }: Pick<SubmissionDetail, "marks" | "status">,
+  drafts: Record<number, Draft>,
+): string {
   if (marks.length === 0) return "There are no questions to mark yet";
   const waiting = marks.filter((m) => m.needs_review || m.remark_requested).length;
   if (waiting > 0) return `${waiting} of ${marks.length} marks are waiting for you`;
-  const unmarked = marks.filter((m) => (m.final_marks ?? m.ai_marks) === null).length;
+  const unmarked = marks.filter((m) => {
+    const draft = drafts[m.question_id];
+    return (draft ? draft.final_marks : (m.final_marks ?? m.ai_marks)) === null;
+  }).length;
   if (unmarked > 0) return `${unmarked} of ${marks.length} questions not marked yet`;
   if (status === "ai_marked" || status === "ai_failed") return "Marked, not returned yet";
   return "Nothing here is waiting for you";
@@ -641,7 +648,7 @@ export default function SubmissionReviewPage() {
           <h2 id="marks-heading" className="text-lg text-ink-900">
             Marks
           </h2>
-          <p className="text-sm text-ink-500">{marksLine(s)}</p>
+          <p className="text-sm text-ink-500">{marksLine(s, drafts)}</p>
           <fieldset disabled={busy} className="min-w-0 space-y-3">
             <legend className="sr-only">Marks for each question</legend>
             {s.marks.map((m) => (
