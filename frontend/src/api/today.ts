@@ -49,8 +49,6 @@ export type TodayOverview = components["schemas"]["TodayOverview"];
 export type WeekGlance = components["schemas"]["WeekGlance"];
 export type WeekLesson = components["schemas"]["WeekLesson"];
 export type AgendaItem = components["schemas"]["AgendaItem"];
-export type ClassCard = components["schemas"]["ClassCard"];
-export type ClassAttention = components["schemas"]["ClassAttention"];
 export type RemarkItem = components["schemas"]["RemarkItem"];
 
 export const todayOverview = () => api<TodayOverview>("/api/v1/today/overview");

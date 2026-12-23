@@ -70,9 +70,7 @@ export default function CreateLessonModal({
   return (
     <Modal open={open} onClose={onClose} title="Schedule a weekly lesson">
       <form onSubmit={submit} className="space-y-3">
-        <p className="text-sm text-ink-500">
-          Lessons repeat weekly. Today's sessions update as soon as it's saved.
-        </p>
+        <p className="text-sm text-ink-500">It repeats every week.</p>
 
         <label className={LABEL}>
           Class

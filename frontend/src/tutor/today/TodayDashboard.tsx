@@ -276,10 +276,6 @@ function DashboardMain({ ctx, view }: Readonly<{ ctx: BodyContext; view: TodayVi
         }
       />
 
-      {/* Gated on the rows it renders, not on review_count: the count comes from
-        the aggregate and the rows from separate queries, so while those load
-        (or resolve empty) a heading over an empty list is the empty panel
-        UX-29 forbids. */}
       {attention.isError && (
         <QuietRetry onRetry={() => attention.refetch()}>Couldn't check what needs you.</QuietRetry>
       )}
@@ -290,6 +286,9 @@ function DashboardMain({ ctx, view }: Readonly<{ ctx: BodyContext; view: TodayVi
         today={dayZone ? dayKeyIn(new Date(), dayZone) : undefined}
         items={attentionItems}
         remarks={remarks}
+        // Held until the list has answered, or its homework would first show as
+        // an unnamed count. A failed list still leaves the count to go on.
+        reviewCount={attention.isPending ? 0 : view.review_count}
         behind={view.behind_classes ?? []}
         prompts={view.chapter_prompts ?? []}
         dismissals={dismissals}
@@ -297,7 +296,7 @@ function DashboardMain({ ctx, view }: Readonly<{ ctx: BodyContext; view: TodayVi
 
       {overview.isError && (
         <QuietRetry onRetry={() => overview.refetch()}>
-          Couldn't load this week's lessons.
+          Couldn't load this week's lessons or any re-mark requests.
         </QuietRetry>
       )}
       {/* Nothing at all from a server that does not send the week yet (the two are

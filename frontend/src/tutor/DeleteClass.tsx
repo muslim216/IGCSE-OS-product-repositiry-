@@ -28,7 +28,6 @@ const LIST_KEYS = [
   "groups",
   "today",
   "today-overview",
-  "today-lessons",
   "onboarding",
   "homework",
   "students",

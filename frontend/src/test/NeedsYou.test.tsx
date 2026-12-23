@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import NeedsYou from "../tutor/today/NeedsYou";
 import type { BehindClass, ChapterPrompt } from "../api/today";
 import type { AssignmentAttention } from "../api/homework";
+import type { Dismissals } from "../lib/dismissals";
 
 /* T-111: Today's one "Needs you" list, as on the once-built board: lessons to
    record, work to check, and chapters with no homework set yet. */
@@ -151,4 +152,40 @@ test("a long re-mark reason wraps rather than pushing the row out of sight", () 
   expect(when).not.toHaveClass("whitespace-nowrap");
   expect(when).toHaveClass("break-words", "min-w-0");
   expect(screen.getByRole("link", { name: "Homework 9" })).toBeInTheDocument();
+});
+
+test("a past paper or mock waiting to be marked shows, though no list names it", () => {
+  renderList({ reviewCount: 1 });
+  expect(screen.getByRole("link", { name: "1 piece of work to check" })).toHaveAttribute(
+    "href",
+    "/tutor/review",
+  );
+  expect(screen.getByRole("heading", { name: /Needs you/ })).toHaveTextContent("1");
+  expect(screen.queryByText(/See all/)).not.toBeInTheDocument();
+});
+
+test("work the lists already name is not counted again", () => {
+  renderList({ items: [work(1)], reviewCount: 1 });
+  expect(screen.getAllByRole("listitem")).toHaveLength(1);
+  expect(screen.getByRole("heading", { name: /Needs you/ })).toHaveTextContent("1");
+  expect(screen.queryByText(/See all/)).not.toBeInTheDocument();
+});
+
+test("beside named homework, the rest waits behind See all", () => {
+  // Marking that failed is not in the review page's count, so it does not hide
+  // a past paper that is.
+  const failed = { ...work(2), reason: "ai_failed" };
+  renderList({ items: [work(1), failed], reviewCount: 3 });
+  expect(screen.getAllByRole("listitem")).toHaveLength(2);
+  expect(screen.getByRole("link", { name: "See all 4 to check" })).toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: /Needs you/ })).toHaveTextContent("4");
+});
+
+test("only a chapter row can be put aside", () => {
+  const dismissals = { isHidden: () => false } as unknown as Dismissals;
+  renderList({ behind: [behind()], items: [work(1)], prompts: [prompt], dismissals });
+  const rows = screen.getAllByRole("listitem");
+  expect(within(rows[0]).queryByRole("button")).not.toBeInTheDocument();
+  expect(within(rows[1]).queryByRole("button")).not.toBeInTheDocument();
+  expect(within(rows[2]).getByRole("button", { name: /Not now/ })).toBeInTheDocument();
 });

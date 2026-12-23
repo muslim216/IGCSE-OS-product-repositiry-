@@ -661,6 +661,55 @@ test("the sign-off never prints while a lesson or a chapter is still in Needs yo
   expect(screen.queryByText("That's everything. Enjoy your day.")).not.toBeInTheDocument();
 });
 
+const CLEAR_VIEW = {
+  ...ONE_CLASS,
+  classes: [classRow({ status: "on_track", predicted_grade: "8", score: 82 })],
+  lessons: [],
+  review_count: 0,
+} as TodayView;
+
+test("an open re-mark request keeps the sign-off back on its own", async () => {
+  stubFetch(
+    CLEAR_VIEW,
+    null,
+    [],
+    overviewWith({
+      remarks: [
+        {
+          submission_id: 7,
+          assignment_title: "Forces worksheet",
+          student_name: "Aya Hassan",
+          group_name: "Physics A",
+          reason: null,
+        },
+      ],
+    }),
+  );
+  renderDashboard();
+  expect(await screen.findByRole("link", { name: "Forces worksheet" })).toBeInTheDocument();
+  await bothReadsAnswered();
+  expect(screen.queryByText("That's everything. Enjoy your day.")).not.toBeInTheDocument();
+});
+
+test("a past paper waiting to be marked is in Needs you, though no homework is", async () => {
+  // The attention list and the re-marks name homework only; the count is every kind.
+  stubFetch({ ...CLEAR_VIEW, review_count: 1 }, null, []);
+  renderDashboard();
+  expect(await screen.findByRole("link", { name: "1 piece of work to check" })).toHaveAttribute(
+    "href",
+    "/tutor/review",
+  );
+  await bothReadsAnswered();
+  expect(screen.queryByText("That's everything. Enjoy your day.")).not.toBeInTheDocument();
+});
+
+test("when the list of work can't be loaded, the count of it still shows", async () => {
+  stubFetch({ ...CLEAR_VIEW, review_count: 2 }, null, "fail");
+  renderDashboard();
+  expect(await screen.findByText("Couldn't check what needs you.")).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "2 pieces of work to check" })).toBeInTheDocument();
+});
+
 test("a lesson still on today keeps the sign-off back, counted from the agenda (T-083)", async () => {
   stubFetch(
     {
