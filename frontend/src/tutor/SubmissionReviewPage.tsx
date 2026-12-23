@@ -533,9 +533,11 @@ export default function SubmissionReviewPage() {
             <p>
               <span className="font-medium">The AI couldn't mark this work.</span> Mark each
               question yourself below
-              {s.status === "ai_failed" ? ", or send it back to the AI to try again." : "."}
+              {s.can_retry ? ", or send it back to the AI to try again." : "."}
             </p>
-            {s.status === "ai_failed" && (
+            {/* The server's call: a colleague may open this work and mark it,
+                but only a tutor who teaches the student may send it back. */}
+            {s.can_retry && (
               <Button
                 variant="secondary"
                 size="sm"
@@ -628,7 +630,9 @@ export default function SubmissionReviewPage() {
           <p className="text-sm text-ink-500">
             {reviewCount > 0
               ? `${reviewCount} of ${s.marks.length} marks are waiting for you`
-              : "Nothing here is waiting for you"}
+              : totals.unmarked > 0
+                ? `${totals.unmarked} of ${s.marks.length} questions not marked yet`
+                : "Nothing here is waiting for you"}
           </p>
           <fieldset disabled={busy} className="min-w-0 space-y-3">
             <legend className="sr-only">Marks for each question</legend>

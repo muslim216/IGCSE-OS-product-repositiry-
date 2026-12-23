@@ -1,5 +1,15 @@
 import type { AssignmentAttention } from "../api/homework";
 
+/** What kind of work this is, when it is not homework: homework is the usual
+ * case and goes unsaid. One place, for the same reason as `attentionHref`. */
+export function workKind(item: {
+  past_paper_id?: number | null;
+  mock_id?: number | null;
+}): "Past paper" | "Mock" | null {
+  if (item.past_paper_id) return "Past paper";
+  return item.mock_id ? "Mock" : null;
+}
+
 /** Where an item on the tutor's to-do list is dealt with.
  *
  * One place, because the list renders on Today and on Review, and two copies

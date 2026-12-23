@@ -11,13 +11,14 @@
  * Exactly these four, matching what the backend sends: `extraction_failed`
  * from api/assignments.py — homework or a past paper whose questions the AI
  * could not read — and the three Submission statuses that endpoint filters to:
- * `ai_failed`, `ai_marked`, `needs_review`. A reason added to the backend is
+ * `ai_failed`, `ai_marked` (every mark is decided, and the work has not gone
+ * back to the student), `needs_review`. A reason added to the backend is
  * added here in the same change (FE-4).
  */
 export const REASON_LABELS: Record<string, string> = {
   extraction_failed: "Couldn't read the questions",
-  ai_failed: "AI marking failed",
-  ai_marked: "AI-marked — awaiting your review",
+  ai_failed: "Avora couldn't mark this",
+  ai_marked: "Marked, not returned yet",
   needs_review: "Some marks need your decision",
 };
 

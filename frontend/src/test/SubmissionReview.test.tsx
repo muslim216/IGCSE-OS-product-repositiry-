@@ -59,6 +59,7 @@ function submissionBody(
     bare_question_count: bareQuestionCount,
     mistakes_analysed: mistakesAnalysed,
     can_redo: false,
+    can_retry: false,
   };
 }
 
@@ -263,6 +264,10 @@ test("the total states how many questions are still unmarked", async () => {
   ]);
   renderPage();
   expect(await screen.findByText(/2 not marked yet/)).toBeInTheDocument();
+  // None of these is flagged for review, as after a failed marking: the page
+  // must not say nothing is waiting while questions have no mark.
+  expect(screen.getByText("2 of 3 questions not marked yet")).toBeInTheDocument();
+  expect(screen.queryByText("Nothing here is waiting for you")).not.toBeInTheDocument();
 });
 
 test("a fully marked submission shows no unmarked note", async () => {

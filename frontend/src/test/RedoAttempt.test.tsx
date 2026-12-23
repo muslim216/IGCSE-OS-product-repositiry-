@@ -28,6 +28,7 @@ function submissionBody(canRedo: boolean) {
     bare_question_count: 0,
     mistakes_analysed: true,
     can_redo: canRedo,
+    can_retry: false,
   };
 }
 

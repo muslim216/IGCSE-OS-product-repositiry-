@@ -834,7 +834,7 @@ test("Needs you says why: a re-mark request quotes the student, other work its r
   // The remarked submission is listed once, as the request — not again as a
   // generic "some marks need your decision".
   expect(screen.queryByText("Some marks need your decision")).not.toBeInTheDocument();
-  expect(screen.getByText("AI-marked — awaiting your review")).toBeInTheDocument();
+  expect(screen.getByText("Marked, not returned yet")).toBeInTheDocument();
   expect(screen.getByRole("link", { name: /Moles/ })).toHaveAttribute(
     "href",
     "/tutor/submissions/8",

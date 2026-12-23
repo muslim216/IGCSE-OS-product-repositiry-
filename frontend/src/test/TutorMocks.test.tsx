@@ -562,6 +562,7 @@ function stubReview(over: Record<string, unknown>) {
       bare_question_count: 2,
       mistakes_analysed: true,
       can_redo: false,
+      can_retry: false,
       ...over,
     }),
     "GET /api/v1/submissions/review-queue": json([]),

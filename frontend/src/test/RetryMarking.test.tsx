@@ -7,7 +7,7 @@ import SubmissionReviewPage from "../tutor/SubmissionReviewPage";
 /* "Try marking again" on work the AI couldn't mark. Before it, a failed
    marking had one way out: the tutor marking every question by hand. */
 
-function body(status: string, aiError: string | null, id = 1) {
+function body(status: string, aiError: string | null, id = 1, canRetry = status === "ai_failed") {
   return {
     id,
     assignment_id: 7,
@@ -26,12 +26,13 @@ function body(status: string, aiError: string | null, id = 1) {
     bare_question_count: 0,
     mistakes_analysed: true,
     can_redo: false,
+    can_retry: canRetry,
   };
 }
 
 const posts: string[] = [];
 
-function stub(retryAnswer: { status: number; body: unknown }) {
+function stub(retryAnswer: { status: number; body: unknown }, canRetry = true) {
   posts.length = 0;
   vi.stubGlobal(
     "fetch",
@@ -40,7 +41,7 @@ function stub(retryAnswer: { status: number; body: unknown }) {
       const method = (init?.method ?? "GET").toUpperCase();
       const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status });
       if (method === "GET" && path === "/api/v1/submissions/1")
-        return json(body("ai_failed", "AI is not configured"));
+        return json(body("ai_failed", "AI is not configured", 1, canRetry));
       // The next item in the queue: waiting to be marked, never retried here.
       if (method === "GET" && path === "/api/v1/submissions/2")
         return json(body("submitted", null, 2));
@@ -101,6 +102,16 @@ test("work the AI couldn't mark can be sent back to it", async () => {
   expect(posts).toEqual(["/api/v1/submissions/1/retry-marking"]);
   // The failure panel goes with the error: the work is queued again.
   expect(screen.queryByText("The AI couldn't mark this work.")).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Try marking again" })).not.toBeInTheDocument();
+});
+
+test("a colleague who may only open the work is not offered a retry the server would refuse", async () => {
+  stub({ status: 404, body: { detail: "Submission not found" } }, false);
+  renderPage();
+
+  const failed = await screen.findByText("The AI couldn't mark this work.");
+  expect(failed.closest("p")).toHaveTextContent("Mark each question yourself below.");
+  expect(failed.closest("p")).not.toHaveTextContent("try again");
   expect(screen.queryByRole("button", { name: "Try marking again" })).not.toBeInTheDocument();
 });
 
