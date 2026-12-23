@@ -90,32 +90,28 @@ test("an unset subject says so, and says leaving it empty is fine", async () => 
   stub();
   renderPage();
 
-  expect(await screen.findByText(/Nothing set for this subject/)).toBeTruthy();
-  // AV-87: skippable by design, so the empty box is not an unfinished step.
-  expect(screen.getByText(/Leaving it empty is fine/)).toBeTruthy();
+  // AV-87: skippable by design, so it says what happens and not that a step is
+  // unfinished.
+  expect(await screen.findByText(/Leave it empty and work is marked/)).toBeTruthy();
 });
 
-test("the page does not claim to decide when a mark counts, and is honest that marking reads it", async () => {
+test("the page asks for what a new teacher would need, with an example answer", async () => {
   stub();
   renderPage();
 
-  await screen.findByLabelText("Marking rules for Chemistry");
-  // AV-25 is not reachable from this screen, and nothing marks with these yet.
-  // Matched on the paragraph itself: the sentence is split by <strong> tags,
-  // and ancestors match a textContent test too.
-  const paragraphs = Array.from(document.querySelectorAll("p")).map((p) => p.textContent ?? "");
-  expect(paragraphs.some((t) => /never.*when.*a mark counts/is.test(t))).toBe(true);
-  // Since task 3.2 marking *does* read them, so the old "not yet" line would be
-  // an understatement — PROD-1 cuts both ways.
-  expect(paragraphs.some((t) => /does not read them yet/i.test(t))).toBe(false);
-  expect(paragraphs.some((t) => /reads\s+them on every piece of work/i.test(t))).toBe(true);
+  const box = await screen.findByLabelText("How you mark Chemistry");
+  // And that it beats the mark scheme, which is what marking does with it.
+  expect(screen.getByText(/would tell a new teacher.*even where the mark scheme/)).toBeTruthy();
+  expect(box.getAttribute("placeholder")).toMatch(/^For example: give method marks/);
+  // It says nothing about when a mark counts: that is not decided here (AV-25).
+  expect(document.body.textContent).not.toMatch(/mark counts|auto/i);
 });
 
 test("saving sends the draft for the selected subject", async () => {
   const { saved } = stub();
   renderPage();
 
-  const box = await screen.findByLabelText("Marking rules for Chemistry");
+  const box = await screen.findByLabelText("How you mark Chemistry");
   fireEvent.change(box, { target: { value: "Award method marks." } });
   fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
@@ -131,9 +127,9 @@ test("switching subject loads that subject's own rules, never the other's draft"
 
   fireEvent.change(screen.getByLabelText("Subject"), { target: { value: "8" } });
 
-  await screen.findByLabelText("Marking rules for Biology");
+  await screen.findByLabelText("How you mark Biology");
   expect(screen.queryByDisplayValue("Chemistry rules.")).toBeNull();
-  expect(await screen.findByText(/Nothing set for this subject/)).toBeTruthy();
+  expect(await screen.findByText(/Leave it empty and work is marked/)).toBeTruthy();
 });
 
 test("mid-switch, there is nothing to save and no text from the old subject", async () => {
@@ -206,7 +202,7 @@ test("saving whitespace-only rules leaves the box cleared, not still full of spa
 
   await waitFor(() => expect(saved).toHaveLength(1));
   await waitFor(() => expect(box.value).toBe(""));
-  expect(await screen.findByText(/Nothing set for this subject/)).toBeTruthy();
+  expect(await screen.findByText(/Leave it empty and work is marked/)).toBeTruthy();
   expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
 });
 
@@ -217,16 +213,14 @@ test("saving new rules drops the old shortened form rather than showing it again
   stub({ 7: "Award method marks." }, { summaries: { 7: "- Award method marks." } });
   renderPage();
 
-  fireEvent.click(await screen.findByText("What marking actually reads"));
+  fireEvent.click(await screen.findByText("The short version used when marking"));
   expect(screen.getByText(/- Award method marks\./)).toBeTruthy();
 
-  const box = screen.getByLabelText("Marking rules for Chemistry");
+  const box = screen.getByLabelText("How you mark Chemistry");
   fireEvent.change(box, { target: { value: "Never award method marks." } });
   fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
-  await waitFor(() =>
-    expect(screen.getByText(/marking is using your full text above/)).toBeTruthy(),
-  );
+  await waitFor(() => expect(screen.getByText(/marking uses your full text above/)).toBeTruthy());
   expect(screen.queryByText(/- Award method marks\./)).toBeNull();
 });
 
@@ -242,9 +236,9 @@ test("the tutor can see the shortened form marking actually reads", async () => 
   );
   renderPage();
 
-  fireEvent.click(await screen.findByText("What marking actually reads"));
+  fireEvent.click(await screen.findByText("The short version used when marking"));
   expect(screen.getByText(/- Award method marks\./)).toBeTruthy();
-  expect(screen.getByText(/shortened by AI so they fit/)).toBeTruthy();
+  expect(screen.getByText(/shortened by AI/)).toBeTruthy();
 });
 
 test("no summary yet says marking is using the full text, not that something failed", async () => {
@@ -253,6 +247,6 @@ test("no summary yet says marking is using the full text, not that something fai
   stub({ 7: "Award method marks." });
   renderPage();
 
-  fireEvent.click(await screen.findByText("What marking actually reads"));
-  expect(screen.getByText(/marking is using your full text above/)).toBeTruthy();
+  fireEvent.click(await screen.findByText("The short version used when marking"));
+  expect(screen.getByText(/marking uses your full text above/)).toBeTruthy();
 });

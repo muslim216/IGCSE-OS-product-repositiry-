@@ -154,8 +154,8 @@ test("the six sections render in order, each under its heading", async () => {
     "Syllabus",
     "Grade boundaries",
     "Teaching guidance",
-    "Marking rules",
-    "Mistake categories",
+    "How you mark",
+    "Types of mistake",
     "Preferences",
   ];
   await waitFor(() =>
@@ -181,7 +181,7 @@ test("there is one Subject picker, at the top, and none inside the sections", as
   await screen.findByLabelText("Minimum percentage for grade 9");
   expect(screen.getAllByRole("combobox", { name: "Subject" })).toHaveLength(1);
   expect(screen.queryByRole("combobox", { name: "Settings for" })).not.toBeInTheDocument();
-  for (const name of ["Grade boundaries", "Teaching guidance", "Marking rules", "Preferences"]) {
+  for (const name of ["Grade boundaries", "Teaching guidance", "How you mark", "Preferences"]) {
     expect(within(screen.getByRole("region", { name })).queryByRole("combobox")).toBeNull();
   }
 });
@@ -280,7 +280,7 @@ test("the account-wide readiness settings stay reachable without a second picker
   renderPage();
   // Wait for the subject's own settings: the section remounts once the subject
   // list resolves, and a click on the earlier button would land on a dead node.
-  await screen.findByText(/Using the built-in defaults/);
+  await screen.findByText(/Using the standard choice/);
   const prefs = screen.getByRole("region", { name: "Preferences" });
   fireEvent.click(
     within(prefs).getByRole("button", { name: "Edit the settings for all subjects" }),
@@ -332,14 +332,14 @@ test("one section throwing does not take the others down, and retries alone", as
   vi.spyOn(console, "error").mockImplementation(() => {});
   state.broken = true;
   renderPage();
-  const broken = await screen.findByRole("region", { name: "Marking rules" });
+  const broken = await screen.findByRole("region", { name: "How you mark" });
   expect(within(broken).getByText("This section didn't load")).toBeInTheDocument();
   expect(await screen.findByLabelText("Minimum percentage for grade 9")).toBeInTheDocument();
   expect(screen.getByRole("region", { name: "Preferences" })).toBeInTheDocument();
 
   state.broken = false;
   fireEvent.click(within(broken).getByRole("button", { name: /Try again/ }));
-  expect(await within(broken).findByLabelText(/Marking rules for Chemistry/)).toBeInTheDocument();
+  expect(await within(broken).findByLabelText(/How you mark Chemistry/)).toBeInTheDocument();
 });
 
 const item = (key: string, state: string, kind = "defaulted") => ({ key, kind, state });
@@ -385,21 +385,21 @@ test("each section says whether its value is the default, for the selected subje
   renderPage();
   const boundaries = await screen.findByRole("region", { name: "Grade boundaries" });
   expect(
-    await within(boundaries).findByText("Not set: no predicted grades for this subject yet"),
+    await within(boundaries).findByText("Not set, so no predicted grades yet"),
   ).toBeInTheDocument();
   expect(
-    within(screen.getByRole("region", { name: "Marking rules" })).getByText(
-      "Avora's default, not reviewed yet",
+    within(screen.getByRole("region", { name: "How you mark" })).getByText(
+      "The standard choice, not checked yet",
     ),
   ).toBeInTheDocument();
   expect(
-    within(screen.getByRole("region", { name: "Mistake categories" })).getByText(
-      "Avora's default, kept by you",
+    within(screen.getByRole("region", { name: "Types of mistake" })).getByText(
+      "The standard choice, kept by you",
     ),
   ).toBeInTheDocument();
   expect(
     within(screen.getByRole("region", { name: "Preferences" })).getByText(
-      "Weak-topic threshold: Set by you",
+      "When a topic counts as weak: Set by you",
     ),
   ).toBeInTheDocument();
   expect(
@@ -410,11 +410,11 @@ test("each section says whether its value is the default, for the selected subje
 
   // Switching subject switches the labels.
   fireEvent.change(subjectPicker(), { target: { value: "8" } });
-  const marking = screen.getByRole("region", { name: "Marking rules" });
+  const marking = screen.getByRole("region", { name: "How you mark" });
   await waitFor(() => expect(within(marking).getByText("Set by you")).toBeInTheDocument());
   expect(
-    within(screen.getByRole("region", { name: "Mistake categories" })).getByText(
-      "Avora's default, not reviewed yet",
+    within(screen.getByRole("region", { name: "Types of mistake" })).getByText(
+      "The standard choice, not checked yet",
     ),
   ).toBeInTheDocument();
 });
@@ -422,9 +422,11 @@ test("each section says whether its value is the default, for the selected subje
 test("no label shows when the onboarding read has not answered with a valid state", async () => {
   stub();
   renderPage();
-  const marking = await screen.findByRole("region", { name: "Marking rules" });
-  await screen.findByLabelText(/Marking rules for Chemistry/);
-  expect(within(marking).queryByText("Avora's default, not reviewed yet")).not.toBeInTheDocument();
+  const marking = await screen.findByRole("region", { name: "How you mark" });
+  await screen.findByLabelText(/How you mark Chemistry/);
+  expect(
+    within(marking).queryByText("The standard choice, not checked yet"),
+  ).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: /Keep the default/ })).not.toBeInTheDocument();
 });
 
@@ -433,7 +435,7 @@ test("a default offers Keep the default, which acknowledges that item for that s
   stub();
   renderPage();
   const keep = await screen.findByRole("button", {
-    name: "Keep the default for Marking rules, Chemistry",
+    name: "Keep the default for How you mark, Chemistry",
   });
   // Boundaries are not_set: there is no default in force to keep.
   expect(screen.getAllByRole("button", { name: /Keep the default/ })).toHaveLength(1);
@@ -452,9 +454,9 @@ test("saving marking rules refetches the onboarding state", async () => {
   onboarding = ONBOARDING;
   stub();
   renderPage();
-  const marking = await screen.findByRole("region", { name: "Marking rules" });
-  const box = await within(marking).findByLabelText(/Marking rules for Chemistry/);
-  await within(marking).findByText("Avora's default, not reviewed yet");
+  const marking = await screen.findByRole("region", { name: "How you mark" });
+  const box = await within(marking).findByLabelText(/How you mark Chemistry/);
+  await within(marking).findByText("The standard choice, not checked yet");
   const reads = () => requested.filter((r) => r === "/api/v1/onboarding").length;
   // Let the labels' own mount-time reads settle, so only the save moves the count.
   await new Promise((r) => setTimeout(r, 50));
@@ -471,15 +473,15 @@ test("a failed Keep the default shows its error on the pressed label only", asyn
   renderPage("/tutor/subject-setup?subject=8");
   // Physics has two defaults: mistake categories and the weak-topic threshold.
   fireEvent.click(
-    await screen.findByRole("button", { name: "Keep the default for Mistake categories, Physics" }),
+    await screen.findByRole("button", { name: "Keep the default for Types of mistake, Physics" }),
   );
-  const mistakes = screen.getByRole("region", { name: "Mistake categories" });
+  const mistakes = screen.getByRole("region", { name: "Types of mistake" });
   expect(await within(mistakes).findByRole("alert")).toHaveTextContent(/went wrong/i);
   expect(
     within(screen.getByRole("region", { name: "Preferences" })).queryByRole("alert"),
   ).not.toBeInTheDocument();
   // The button stays in the tab order and usable for a retry.
   expect(
-    screen.getByRole("button", { name: "Keep the default for Mistake categories, Physics" }),
+    screen.getByRole("button", { name: "Keep the default for Types of mistake, Physics" }),
   ).not.toBeDisabled();
 });

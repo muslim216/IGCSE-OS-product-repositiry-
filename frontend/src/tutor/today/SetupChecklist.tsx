@@ -37,7 +37,7 @@ function classStep(group: OnboardingClass): { label: string; to: string } | null
     case "plan_inputs":
       return { label: "Enter the plan details", to: `${base}/plan?settings=1` };
     case "plan_accepted":
-      return { label: "Accept the teaching plan", to: `${base}/plan` };
+      return { label: "Start using the teaching plan", to: `${base}/plan` };
     default:
       return { label: "Finish setting up this class", to: base };
   }
@@ -262,7 +262,7 @@ export default function SetupChecklist({
         <ul className="mt-4 border-t border-line">
           <li className={ROW}>
             <p className={ROW_TEXT}>
-              Time zone, AI language and weekly send day are on Avora&apos;s defaults.
+              Time zone, language and the day of the weekly update are on the standard choice.
             </p>
             <Link to="/tutor/settings" className={LINK} aria-label="Review account settings">
               Review
@@ -291,7 +291,7 @@ export default function SetupChecklist({
                 {name}
               </h3>
               <p className="text-sm text-ink-500">
-                {subject.reviewed_count} of {subject.review_total} settings reviewed
+                {subject.reviewed_count} of {subject.review_total} settings checked
               </p>
             </div>
             <ul className="mt-1 divide-y divide-line">
@@ -329,7 +329,7 @@ export default function SetupChecklist({
                   <li key={item.key} className={ROW}>
                     <span className={ROW_TEXT}>
                       {label}
-                      <span className="text-ink-500">: Avora&apos;s default, not reviewed yet</span>
+                      <span className="text-ink-500">: the standard choice</span>
                     </span>
                     <Link
                       to={subjectSetupPath(ITEM_SECTIONS[item.key] ?? "", subject.subject_id)}

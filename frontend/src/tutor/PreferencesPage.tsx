@@ -24,37 +24,37 @@ const FACTORS: { weight: WeightKey; enabled: EnabledKey; label: string; hint: st
     weight: "weight_topic_mastery",
     enabled: "enabled_topic_mastery",
     label: "Topic mastery",
-    hint: "Per-topic marks from homework and past papers",
+    hint: "Marks on each topic, from homework and past papers",
   },
   {
     weight: "weight_past_paper_performance",
     enabled: "enabled_past_paper_performance",
-    label: "Past paper performance",
-    hint: "Full papers under exam conditions",
+    label: "Past papers",
+    hint: "Whole papers under exam conditions",
   },
   {
     weight: "weight_homework_performance",
     enabled: "enabled_homework_performance",
-    label: "Homework performance",
-    hint: "Overall homework marks",
+    label: "Homework",
+    hint: "Homework marks overall",
   },
   {
     weight: "weight_assessment_performance",
     enabled: "enabled_assessment_performance",
-    label: "Assessment performance",
-    hint: "Mocks and class tests",
+    label: "Mocks and tests",
+    hint: "Mock exams and class tests",
   },
   {
     weight: "weight_syllabus_coverage",
     enabled: "enabled_syllabus_coverage",
     label: "Syllabus coverage",
-    hint: "How much of the syllabus has been taught and evidenced",
+    hint: "How much of the syllabus has been taught and has marked work",
   },
   {
     weight: "weight_mistake_analysis",
     enabled: "enabled_mistake_analysis",
-    label: "Mistake analysis",
-    hint: "Recurring mistakes and their severity",
+    label: "Repeated mistakes",
+    hint: "Mistakes that keep coming back, and how serious they are",
   },
 ];
 
@@ -123,13 +123,13 @@ function formatWeight(weight: number): string {
 function sourceNote(data: ReadinessWeights): string | null {
   if (data.subject_id === null) {
     return data.source === "default"
-      ? "Built-in defaults — nothing saved yet. These apply to every subject without its own settings."
-      : "These apply to every subject without its own settings.";
+      ? "The standard choice, for every subject without its own settings."
+      : "For every subject without its own settings.";
   }
   if (data.source === "subject") return "This subject has its own settings.";
   return data.source === "account"
-    ? "Using your account settings. Saving creates settings for this subject only."
-    : "Using the built-in defaults. Saving creates settings for this subject only.";
+    ? "Using your settings for all subjects. Saving here changes this subject only."
+    : "Using the standard choice. Saving here changes this subject only.";
 }
 
 export default function PreferencesPage() {
@@ -224,8 +224,8 @@ export default function PreferencesPage() {
     <div className="max-w-2xl">
       <PageHeader
         title="Preferences"
-        meta={<SetupState item="weak_threshold" prefix="Weak-topic threshold" />}
-        description="How much each of the six readiness factors counts towards your students' scores, for all subjects or just one. Saving a change to the factors recalculates everyone you teach."
+        meta={<SetupState item="weak_threshold" prefix="When a topic counts as weak" />}
+        description="When a topic counts as weak, and how much each kind of work counts towards readiness."
         back={{ to: "/tutor/subject-setup", label: "Subject setup" }}
       />
 
@@ -311,7 +311,7 @@ export default function PreferencesPage() {
                   }}
                   loading={remove.isPending}
                 >
-                  Remove override
+                  Use the settings for all subjects
                 </Button>
               )}
             </div>
@@ -356,7 +356,7 @@ export default function PreferencesPage() {
             <div className="space-y-5 border-t border-line pt-5">
               <div className="space-y-1.5">
                 <Slider
-                  label="Recency half-life"
+                  label="How fast older work fades"
                   value={form.half_life_days}
                   display={`${form.half_life_days} days`}
                   min={7}
@@ -365,14 +365,14 @@ export default function PreferencesPage() {
                   onChange={(v) => setForm({ ...form, half_life_days: v })}
                 />
                 <p className="text-xs text-ink-500">
-                  How long it takes a piece of evidence to count half as much as something new.
+                  After this many days, a piece of work counts half as much as new work.
                 </p>
               </div>
               {/* Spelled out rather than a <Field>: the box is a few digits wide
                   while its hint runs the full width, and Field sizes both alike. */}
               <div>
                 <label htmlFor="weak-threshold" className="block text-sm font-medium text-ink-900">
-                  Weak topic threshold (%)
+                  A topic counts as weak at or below (%)
                 </label>
                 <div className="mt-1.5 w-24">
                   <Input
@@ -394,22 +394,18 @@ export default function PreferencesPage() {
                     role="alert"
                     className="mt-1.5 text-xs text-risk-600"
                   >
-                    Enter a threshold from 0 to 100.
+                    Enter a number from 0 to 100.
                   </p>
                 ) : (
                   <p id="weak-threshold-hint" className="mt-1.5 text-xs text-ink-500">
-                    Topics at or below this mastery score are shown as weak. Takes effect straight
-                    away; no scores are recalculated.
+                    Weak topics are flagged for you. The standard choice is 60.
                   </p>
                 )}
               </div>
             </div>
 
             <p className="text-xs leading-relaxed text-ink-500">
-              A higher weight counts that factor more; a shorter half-life lets recent evidence take
-              over faster. A factor with no evidence is left out of the score rather than counted as
-              zero. A switched-off factor never counts, but is still worked out and kept, so nothing
-              is lost if you switch it back on.
+              Anything with no marked work yet is left out, not counted as zero.
             </p>
 
             <div className="flex flex-wrap items-center gap-3 border-t border-line pt-4">
@@ -425,11 +421,11 @@ export default function PreferencesPage() {
               </Button>
               {saved && (
                 <span role="status" className="text-sm text-ok-700">
-                  {saved === "rescoring" ? "Saved — recomputing readiness…" : "Saved."}
+                  {saved === "rescoring" ? "Saved. Updating readiness…" : "Saved."}
                 </span>
               )}
               {noneEnabled && (
-                <span className="text-sm text-risk-600">Keep at least one factor switched on.</span>
+                <span className="text-sm text-risk-600">Keep at least one switched on.</span>
               )}
             </div>
             {/* One line for both actions, so each resets the other's failure
@@ -437,7 +433,7 @@ export default function PreferencesPage() {
                 tried — a failed removal is not reported as a failed save. */}
             {(save.isError || remove.isError) && (
               <p className="text-sm text-risk-600" role="alert">
-                {remove.isError ? "That override wasn't removed." : "That didn't save."}{" "}
+                {remove.isError ? "That didn't change back." : "That didn't save."}{" "}
                 {friendlyError(
                   remove.isError ? remove.error : save.error,
                   "Try again in a moment.",
