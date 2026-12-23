@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, expect, test, vi } from "vitest";
@@ -104,6 +104,7 @@ test("students who have slipped are named above the list, and listed once", asyn
 
   const section = await studentsSection();
   expect(within(section).getByText("Ali and Mona have slipped recently.")).toBeInTheDocument();
+  expect(within(section).getAllByRole("img", { name: "Trending down" })).toHaveLength(2);
   expect(screen.getAllByRole("link", { name: "Ali" })).toHaveLength(1);
 });
 
@@ -143,7 +144,7 @@ test("a student with no score says so once, and never as 0%", async () => {
 });
 
 test("the figures along the top", async () => {
-  stubFetch(BASE, null, {
+  stubFetch({ ...BASE, score: 62.4 }, null, {
     ...ANALYTICS,
     // Lowest first, as the server sends them.
     weak_topics: [WEAK_TOPIC, { ...WEAK_TOPIC, topic_code: "2.1", topic_title: "Salts" }],
@@ -156,6 +157,17 @@ test("the figures along the top", async () => {
   expect(figure("Class average")).toHaveTextContent("62%");
   expect(figure("Weakest topic")).toHaveTextContent("Atomic structure");
   expect(figure("Avora marks you kept")).toHaveTextContent("94%of 210 you checked");
+  // How the class is doing, and how much of it that is drawn from.
+  const line = screen.getByText("Readiness scores for 9 of 11 students").parentElement!;
+  expect(line).toHaveTextContent("Needs attention");
+  // The topics below, lowest first, with how many students each is drawn from.
+  const topics = within(
+    screen.getByRole("heading", { name: "Weakest topics" }).closest("section")!,
+  ).getAllByRole("listitem");
+  expect(topics.map((t) => t.textContent)).toEqual([
+    "Atomic structure1.340% · 2 students",
+    "Salts2.140% · 2 students",
+  ]);
 });
 
 test("a measured zero is shown as a zero, and 100% only when every mark was kept", async () => {
@@ -176,6 +188,15 @@ test("a measured zero is shown as a zero, and 100% only when every mark was kept
   renderPanel();
   await screen.findByText("Weakest topic");
   expect(figure("Avora marks you kept")).toHaveTextContent("99%of 200 you checked");
+  cleanup();
+
+  stubFetch(BASE, null, {
+    ...ANALYTICS,
+    agreement: { total_marked_questions: 200, ai_agreed: 200, agreement_rate: 100 },
+  });
+  renderPanel();
+  await screen.findByText("Weakest topic");
+  expect(figure("Avora marks you kept")).toHaveTextContent("100%of 200 you checked");
 });
 
 test("a weakest topic that leans on a tutor estimate says so in the figures too", async () => {

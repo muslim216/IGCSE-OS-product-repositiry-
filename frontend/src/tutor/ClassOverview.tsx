@@ -79,7 +79,7 @@ function Students({
             key={row.student_id}
             row={row}
             // The class and subject travel with it, so the student opens on this
-            // subject and "Back to class" comes back here.
+            // subject and "Back to class" goes to this class.
             href={`/tutor/students/${row.student_id}?group=${overview.group_id}&subject=${subjectId}`}
           />
         ))}
@@ -482,17 +482,18 @@ export default function ClassOverviewPanel({
           </span>
         </p>
       </div>
-      <Students overview={c} subjectId={subjectId} />
-      {analytics.isLoading && <SectionSkeleton rows={3} label="Loading the class's topics" />}
-      {analytics.data && (
-        <WeakTopics analytics={analytics.data} scored={c.students_with_evidence > 0} />
-      )}
+      {/* Above the students: it is why two of the figures are missing. */}
       {!analytics.data && analytics.isError && (
         <ErrorState
           title="Couldn't load the class's topics"
           error={analytics.error}
           onRetry={() => analytics.refetch()}
         />
+      )}
+      <Students overview={c} subjectId={subjectId} />
+      {analytics.isLoading && <SectionSkeleton rows={3} label="Loading the class's topics" />}
+      {analytics.data && (
+        <WeakTopics analytics={analytics.data} scored={c.students_with_evidence > 0} />
       )}
       <ClassSummary groupId={groupId} canPrepare={canPrepare} />
     </div>

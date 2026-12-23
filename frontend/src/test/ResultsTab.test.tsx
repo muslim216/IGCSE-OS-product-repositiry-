@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Outlet, Route, Routes } from "react-router-dom";
 import { afterEach, expect, test, vi } from "vitest";
@@ -52,4 +52,32 @@ test("the report links are there when the results fail to load", async () => {
   renderTab();
   expect(await screen.findByText("Couldn't load this class's results")).toBeInTheDocument();
   expectReportLinks();
+});
+
+test("the syllabus is on the tab, whether or not the results load", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (input: RequestInfo | URL) =>
+      String(input).includes("/topics")
+        ? new Response(
+            JSON.stringify([{ id: 1, code: "1.3", title: "Atomic structure", parent_id: null }]),
+          )
+        : new Response("{}", { status: 500 }),
+    ),
+  );
+  renderTab();
+  expect(await screen.findByText("Atomic structure")).toBeInTheDocument();
+});
+
+test("results that failed to load are asked for again", async () => {
+  const fetch = vi.fn(async (_input: RequestInfo | URL) => new Response("{}", { status: 500 }));
+  vi.stubGlobal("fetch", fetch);
+  renderTab();
+  const alert = (await screen.findByText("Couldn't load this class's results")).closest(
+    "[role=alert]",
+  ) as HTMLElement;
+  const asked = () => fetch.mock.calls.filter(([url]) => String(url).includes("/today/classes/"));
+  const before = asked().length;
+  fireEvent.click(within(alert).getByRole("button", { name: "Try again" }));
+  await waitFor(() => expect(asked()).toHaveLength(before + 1));
 });

@@ -22,7 +22,9 @@ function calendarText({ accepted, draft }: PlanOverview): string {
   if (accepted) {
     const inUse = calendarLine(accepted);
     if (!draft || calendarLine(draft) === inUse) return inUse;
-    return `${inUse}. You saved changes: they count once you draft and accept a new plan.`;
+    // Saving the dates empties the draft; drafting fills it with lessons.
+    const next = draft.slots.length ? "accept the new plan" : "draft and accept a new plan";
+    return `${inUse}. You saved changes: they count once you ${next}.`;
   }
   if (!draft) return "No teaching plan yet";
   // Saving the plan's inputs makes a draft with no lessons: only one with

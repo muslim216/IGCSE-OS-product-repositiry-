@@ -130,6 +130,25 @@ test("saved plan inputs with no lessons drafted yet are not called a plan", asyn
 
 const paper = (exam_date: string) => ({ name: "Paper 2", exam_date });
 
+test("a drafted plan with new dates only needs accepting", async () => {
+  stub([], {
+    draft: {
+      id: 2,
+      exam_date: "2027-05-11",
+      papers: [paper("2027-05-11")],
+      slots: [slot(1, "2026-11-02")],
+    },
+    accepted: { id: 1, exam_date: "2027-05-04", papers: [paper("2027-05-04")], slots: [] },
+    timetable_defaults: {},
+  });
+  renderIt();
+  expect(
+    await screen.findByText(
+      "Paper 2 on 4 May 2027. You saved changes: they count once you accept the new plan.",
+    ),
+  ).toBeInTheDocument();
+});
+
 test("new dates waiting in a draft are said beside the dates in use", async () => {
   stub([], {
     draft: { id: 2, exam_date: "2027-05-11", papers: [paper("2027-05-11")], slots: [] },
