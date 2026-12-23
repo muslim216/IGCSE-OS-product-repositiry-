@@ -113,8 +113,8 @@ export default function MistakeCategoriesPage() {
   const save = useMutation({
     // The subject and the rows are handed in by the click, not read from this
     // closure. TanStack Query takes up a new closure in an effect, just after the
-    // screen is drawn, so a click in that gap saved the draft from the render
-    // before: an empty list (T-123).
+    // screen is drawn, so a click in that gap could send the draft from the render
+    // before: an empty list, which the API refuses (T-123).
     mutationFn: ({ subject, rows }: { subject: number; rows: DraftCategory[] }) =>
       saveMistakeCategories(
         subject,

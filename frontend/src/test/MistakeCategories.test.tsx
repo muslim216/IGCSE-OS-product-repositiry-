@@ -1,7 +1,10 @@
-import { Profiler } from "react";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  MutationObserver as SaveObserver,
+  QueryClient,
+  QueryClientProvider,
+} from "@tanstack/react-query";
 import { afterEach, expect, test, vi } from "vitest";
 import MistakeCategoriesPage from "../tutor/MistakeCategoriesPage";
 
@@ -202,43 +205,38 @@ test("a saved category keeps its id, so a second save edits rather than duplicat
   fireEvent.click(screen.getByRole("button", { name: /save/i }));
   await waitFor(() => expect(saved).toHaveLength(2), { timeout: 5000 });
   // Second save: every row now carries the id the first reply gave it.
+  expect((saved[1] as { categories: unknown[] }).categories).toHaveLength(2);
   expect((saved[1] as { categories: { id?: number }[] }).categories.every((c) => !!c.id)).toBe(
     true,
   );
 }, 20_000);
 
-test("a click the instant the list is drawn saves the list on screen", async () => {
-  // Profiler reports inside the commit: the rows are in the page and the effects
-  // that follow it have not run. A slow machine leaves that gap wide enough to
-  // click in, which saved an empty list and failed the test above by chance.
-  // Whether one click lands on the wrong side of it is still a race, about even,
-  // so the page is opened and clicked twelve times.
+test("Save sends the list on screen, not the one an earlier render held", async () => {
+  // TanStack Query takes up a render's save function in an effect, after the rows
+  // are drawn. On a slow machine a click landed before that effect and sent the
+  // list from before loading: an empty one, which failed the test above by
+  // chance. Never taking up a later function makes that gap permanent, so this
+  // does not depend on timing. A page that reads its state in the function has no
+  // subject either, so its save goes nowhere and nothing is recorded here.
   const { saved } = stub({ source: "none" });
-  for (let round = 1; round <= 12; round++) {
-    let clicked = false;
-    const clickOnceDrawn = () => {
-      const save = screen.queryByText<HTMLButtonElement>("Save categories");
-      if (clicked || !save || save.disabled) return;
-      clicked = true;
-      save.click();
-    };
-    const { unmount } = render(
-      <QueryClientProvider client={new QueryClient()}>
-        <MemoryRouter>
-          <Profiler id="page" onRender={clickOnceDrawn}>
-            <MistakeCategoriesPage />
-          </Profiler>
-        </MemoryRouter>
-      </QueryClientProvider>,
-    );
-    await waitFor(() => expect(saved).toHaveLength(round), { timeout: 5000 });
-    unmount();
-  }
+  const takeUp = SaveObserver.prototype.setOptions;
+  const frozen = vi.spyOn(SaveObserver.prototype, "setOptions").mockImplementation(function (
+    this: SaveObserver,
+    options,
+  ) {
+    if (!this.options) takeUp.call(this, options);
+  });
+  try {
+    renderPage();
+    await screen.findByDisplayValue("Careless", {}, { timeout: 5000 });
+    fireEvent.click(screen.getByRole("button", { name: /save/i }));
 
-  const names = (saved as { categories: { name: string }[] }[]).map((s) =>
-    s.categories.map((c) => c.name),
-  );
-  expect(names).toEqual(Array(12).fill(["Careless", "Content gap"]));
+    await waitFor(() => expect(saved).toHaveLength(1), { timeout: 5000 });
+    const sent = saved[0] as { categories: { name: string }[] };
+    expect(sent.categories.map((c) => c.name)).toEqual(["Careless", "Content gap"]);
+  } finally {
+    frozen.mockRestore();
+  }
 }, 20_000);
 
 test("new server data arriving mid-edit does not overwrite what the tutor has typed", async () => {
