@@ -6,8 +6,8 @@ import App from "./App";
 import { AuthProvider } from "./auth/AuthContext";
 // Self-hosted webfonts. The CSP blocks external font hosts (font-src 'self'),
 // so these are bundled by Vite as same-origin assets rather than loaded from a
-// CDN. Inter is the app's one family, headings included; EB Garamond is for the
-// public pages' headings, and a browser fetches it only where it is used.
+// CDN. EB Garamond sets page and section headings, in the app and on the public
+// pages; Inter sets everything else.
 import "@fontsource-variable/inter/wght.css";
 import "@fontsource-variable/eb-garamond/wght.css";
 import "./index.css";

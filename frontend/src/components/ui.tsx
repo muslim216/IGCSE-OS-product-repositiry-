@@ -90,7 +90,7 @@ const TAB_BASE =
 const tabTone = (on: boolean) =>
   on
     ? "border-ink-900 font-medium text-ink-900"
-    : "border-transparent text-ink-500 hover:text-ink-900";
+    : "border-transparent text-ink-500 hover:text-ink-900 forced-colors:border-b-[Canvas]";
 
 function TabBadge({ count }: Readonly<{ count: number }>) {
   return (

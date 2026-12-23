@@ -23,7 +23,7 @@ const LATER = ["Syllabus", "Teaching plan", "Past papers", "Grade boundaries", "
  *  an outlined one before that. */
 function circleTone(done: boolean, now: boolean) {
   if (done) return "bg-ok-100 text-ok-700";
-  return now ? "bg-brand-600 text-white" : "border border-line-strong text-ink-700";
+  return now ? "bg-brand-600 text-white" : "border border-line-control! text-ink-700";
 }
 
 function Rail({ step }: Readonly<{ step: number }>) {
@@ -292,7 +292,7 @@ export function StartCard() {
   return (
     <SectionCard className="flex flex-wrap items-center justify-between gap-4">
       <div>
-        <h1 className="text-lg font-semibold text-ink-900">Set up your first class</h1>
+        <h1 className="text-lg text-ink-900">Set up your first class</h1>
         <p className="mt-1 text-sm text-ink-500">
           Three steps: the class, its students, and their first homework.
         </p>
