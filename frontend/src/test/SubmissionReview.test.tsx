@@ -290,6 +290,17 @@ test("after a failed marking, the line follows the tutor's own marks as they are
   expect(screen.queryByText(/not marked yet/)).not.toBeInTheDocument();
 });
 
+test("a mark the tutor clears counts as not marked, though one is still saved", async () => {
+  stubSubmission([mark({ question_id: 1, max_marks: 20, final_marks: 8 })], [], "ai_marked");
+  renderPage();
+  const box = await screen.findByRole("spinbutton", { name: "Marks" });
+  await waitFor(() => expect(box).toHaveValue(8));
+
+  fireEvent.change(box, { target: { value: "" } });
+
+  expect(await screen.findByText("1 of 1 questions not marked yet")).toBeInTheDocument();
+});
+
 test("a fully marked submission shows no unmarked note", async () => {
   stubSubmission([
     mark({ question_id: 1, final_marks: 8 }),

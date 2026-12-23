@@ -59,6 +59,20 @@ const STATUS_BADGE: Record<string, { label: string; classes: string }> = {
   finalized: { label: "Returned", classes: "bg-ok-100 text-ok-700" },
 };
 
+/** What the tutor can do about work the AI couldn't mark. */
+function failedMarkingNextStep({
+  marks,
+  can_retry,
+}: Pick<SubmissionDetail, "marks" | "can_retry">): string {
+  if (marks.length === 0) {
+    return "No questions have been read for it yet, so check the paper first.";
+  }
+  if (can_retry) {
+    return "Mark each question yourself below, or send it back to the AI to try again.";
+  }
+  return "Mark each question yourself below.";
+}
+
 /** What the marks still need, above the questions. The tutor's own picks count
  *  at once, as in the total. A box is filled a moment after the page draws, so
  *  until then the saved mark stands in for it: without that the page would
@@ -550,11 +564,7 @@ export default function SubmissionReviewPage() {
           <div className="rounded-xl border border-line bg-warn-100 px-4 py-3 text-sm text-ink-900">
             <p>
               <span className="font-medium">The AI couldn't mark this work.</span>{" "}
-              {s.marks.length === 0
-                ? "No questions have been read for it yet, so check the paper first."
-                : `Mark each question yourself below${
-                    s.can_retry ? ", or send it back to the AI to try again." : "."
-                  }`}
+              {failedMarkingNextStep(s)}
             </p>
             {/* The server's call: a colleague may open this work and mark it,
                 but only a tutor who teaches the student may send it back. */}
