@@ -1,3 +1,4 @@
+import { Profiler } from "react";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -182,7 +183,9 @@ test("a saved category keeps its id, so a second save edits rather than duplicat
   fireEvent.click(screen.getByRole("button", { name: /save/i }));
 
   await waitFor(() => expect(saved).toHaveLength(1), { timeout: 5000 });
-  // First save: the offered defaults carry no id, so they are new.
+  // First save: the offered defaults carry no id, so they are new. Counted first,
+  // because "every" is also true of an empty list.
+  expect((saved[0] as { categories: unknown[] }).categories).toHaveLength(2);
   expect((saved[0] as { categories: { id?: number }[] }).categories.every((c) => !c.id)).toBe(true);
 
   // The request body is recorded before the reply lands. Clicking again in that
@@ -202,6 +205,40 @@ test("a saved category keeps its id, so a second save edits rather than duplicat
   expect((saved[1] as { categories: { id?: number }[] }).categories.every((c) => !!c.id)).toBe(
     true,
   );
+}, 20_000);
+
+test("a click the instant the list is drawn saves the list on screen", async () => {
+  // Profiler reports inside the commit: the rows are in the page and the effects
+  // that follow it have not run. A slow machine leaves that gap wide enough to
+  // click in, which saved an empty list and failed the test above by chance.
+  // Whether one click lands on the wrong side of it is still a race, about even,
+  // so the page is opened and clicked twelve times.
+  const { saved } = stub({ source: "none" });
+  for (let round = 1; round <= 12; round++) {
+    let clicked = false;
+    const clickOnceDrawn = () => {
+      const save = screen.queryByText<HTMLButtonElement>("Save categories");
+      if (clicked || !save || save.disabled) return;
+      clicked = true;
+      save.click();
+    };
+    const { unmount } = render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter>
+          <Profiler id="page" onRender={clickOnceDrawn}>
+            <MistakeCategoriesPage />
+          </Profiler>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    await waitFor(() => expect(saved).toHaveLength(round), { timeout: 5000 });
+    unmount();
+  }
+
+  const names = (saved as { categories: { name: string }[] }[]).map((s) =>
+    s.categories.map((c) => c.name),
+  );
+  expect(names).toEqual(Array(12).fill(["Careless", "Content gap"]));
 }, 20_000);
 
 test("new server data arriving mid-edit does not overwrite what the tutor has typed", async () => {
