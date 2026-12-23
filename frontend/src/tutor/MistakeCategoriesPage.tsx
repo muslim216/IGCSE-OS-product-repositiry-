@@ -55,12 +55,12 @@ function toDraft(categories: MistakeCategoryItem[]): DraftCategory[] {
 }
 
 function sourceNote(data: MistakeCategories): string {
-  if (data.source === "organization") return "Your organisation's mistake categories.";
+  if (data.source === "organization") return "These are your labels.";
   // PROD-8/UX-20: nobody has confirmed this list yet. It is the published
   // starting point, pre-filled so the tutor is not made to invent five
   // categories from nothing — but it must never read as though it is already
   // in force, because until it is saved nothing is tagged against any of it.
-  return "Nothing set yet. These are the published starting categories, not your organisation's own — save them to make them yours.";
+  return "Not saved yet. These are the standard ones. Save them to make them yours.";
 }
 
 export default function MistakeCategoriesPage() {
@@ -141,7 +141,7 @@ export default function MistakeCategoriesPage() {
       setHydratedFor(data.subject_id);
       setDraft(toDraft(data.categories));
       queryClient.invalidateQueries({ queryKey: ["onboarding"] });
-      showToast("Mistake categories saved.");
+      showToast("Types of mistake saved.");
     },
   });
 
@@ -162,9 +162,8 @@ export default function MistakeCategoriesPage() {
    */
   const nameError = (i: number): string | null => {
     if (draft[i].name.length > 60) return "Name must be 60 characters or fewer.";
-    if (trimmedNames[i].length === 0) return "Every category needs a name.";
-    if (folded.some((n, j) => j !== i && n === folded[i]))
-      return "Each category name can appear only once.";
+    if (trimmedNames[i].length === 0) return "Every type needs a name.";
+    if (folded.some((n, j) => j !== i && n === folded[i])) return "Each name can appear only once.";
     return null;
   };
   // Measured on what is actually sent, which is the trimmed string.
@@ -181,9 +180,9 @@ export default function MistakeCategoriesPage() {
 
   const header = (
     <PageHeader
-      title="Mistake categories"
+      title="Types of mistake"
       meta={<SetupState item="mistake_categories" />}
-      description="The words used to sort what went wrong on a marked answer. These are your organisation's own — nothing forces every tutor of every subject to sort mistakes the same way."
+      description="The labels you use when you go through a student's mistakes."
       back={{ to: "/tutor/subject-setup", label: "Subject setup" }}
     />
   );
@@ -214,7 +213,7 @@ export default function MistakeCategoriesPage() {
         <SectionCard>
           <EmptyState
             title="No subjects yet."
-            hint="Mistake categories are set per subject — add a syllabus first."
+            hint="Types of mistake belong to a subject. Add a syllabus first."
           />
         </SectionCard>
       </div>
@@ -230,7 +229,7 @@ export default function MistakeCategoriesPage() {
   const saveError =
     save.error instanceof ApiError && save.error.status === 404 && save.error.message
       ? save.error.message
-      : friendlyError(save.error, "Your categories didn't save. Try again.");
+      : friendlyError(save.error, "That didn't save. Try again.");
 
   return (
     <div className="max-w-3xl">
@@ -264,7 +263,7 @@ export default function MistakeCategoriesPage() {
           <ErrorState error={categories.error} onRetry={() => categories.refetch()} />
         ) : categories.isLoading || !categories.data || hydratedFor !== selected ? (
           <SectionCard>
-            <SectionSkeleton rows={5} label="Loading mistake categories" />
+            <SectionSkeleton rows={5} label="Loading types of mistake" />
           </SectionCard>
         ) : (
           <SectionCard className="space-y-4">
@@ -288,7 +287,7 @@ export default function MistakeCategoriesPage() {
                   <div className="flex items-start gap-3">
                     <div className="flex-1 space-y-2">
                       <label htmlFor={`category-name-${category.key}`} className="sr-only">
-                        Category {i + 1} name
+                        Name of type {i + 1}
                       </label>
                       <Input
                         id={`category-name-${category.key}`}
@@ -302,11 +301,11 @@ export default function MistakeCategoriesPage() {
                             draft.map((c, j) => (i === j ? { ...c, name: e.target.value } : c)),
                           )
                         }
-                        placeholder="Category name"
+                        placeholder="For example: misread the question"
                         className="font-medium"
                       />
                       <label htmlFor={`category-description-${category.key}`} className="sr-only">
-                        Description for {category.name || `category ${i + 1}`}
+                        Description for {category.name || `type ${i + 1}`}
                       </label>
                       <Textarea
                         id={`category-description-${category.key}`}
@@ -324,12 +323,12 @@ export default function MistakeCategoriesPage() {
                             ),
                           )
                         }
-                        placeholder="Description (optional) — the AI reads this when it tags a mistake with this category"
+                        placeholder="What counts as this mistake (optional)"
                         rows={2}
                       />
                     </div>
                     <Button variant="ghost" size="sm" onClick={() => removeRow(i)}>
-                      Remove<span className="sr-only"> {category.name || `category ${i + 1}`}</span>
+                      Remove<span className="sr-only"> {category.name || `type ${i + 1}`}</span>
                     </Button>
                   </div>
                   {nameError(i) && (
@@ -350,12 +349,12 @@ export default function MistakeCategoriesPage() {
             </ul>
 
             {draft.length === 0 && (
-              <p className="text-sm text-ink-500">Add at least one category before saving.</p>
+              <p className="text-sm text-ink-500">Add at least one before saving.</p>
             )}
             {/* Empty and duplicate names used to be reported here, as page
                 footnotes that never said which row was wrong. They are on the
                 rows now. This one stays: it is about the list, not a field. */}
-            {tooMany && <p className="text-sm text-risk-600">You can have up to 40 categories.</p>}
+            {tooMany && <p className="text-sm text-risk-600">You can have up to 40.</p>}
 
             <div className="flex flex-wrap items-center gap-3 border-t border-line pt-4">
               {/* A plain <button> with the shared classes rather than <Button>:
@@ -370,7 +369,7 @@ export default function MistakeCategoriesPage() {
                 className={buttonClasses("ghost", "md")}
               >
                 <Plus aria-hidden className="h-4 w-4" />
-                Add a category
+                Add a type of mistake
               </button>
               <span className="flex-1" />
               <Button
@@ -378,7 +377,7 @@ export default function MistakeCategoriesPage() {
                 disabled={invalid}
                 loading={save.isPending}
               >
-                Save categories
+                Save types
               </Button>
             </div>
 
