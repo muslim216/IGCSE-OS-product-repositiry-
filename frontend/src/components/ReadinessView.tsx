@@ -1,10 +1,11 @@
 import { Sparkles } from "lucide-react";
 import type { SubjectReadiness } from "../api/readiness";
 import ReadinessFigure from "./ReadinessFigure";
+import { Feather } from "./drawings";
 import { ABSENT } from "../lib/labels";
 import { NOT_CALCULATED, VerdictLine } from "./VerdictLine";
 
-/* A topic has no band of its own, so its bar is drawn in one neutral colour and
+/* A topic has no band of its own, so its feather is always the same indigo and
    the number beside it carries the meaning (UX-28). The subject's own band is
    the status badge in its verdict line and in <ReadinessFigure>, derived from
    the grade's position in the subject's boundaries, never a percentage
@@ -23,11 +24,7 @@ const CONFIDENCE_NOTE: Record<string, string> = {
 };
 
 function Badge({ children }: { children: string }) {
-  return (
-    <span className="shrink-0 rounded-md bg-surface-muted px-1.5 py-0.5 text-[11px] font-medium text-ink-500">
-      {children}
-    </span>
-  );
+  return <span className="shrink-0 text-xs font-medium text-ink-700">{children}</span>;
 }
 
 export function SubjectReadinessCard({
@@ -43,14 +40,16 @@ export function SubjectReadinessCard({
   const anyLowConfidence = subject.topics.some((t) => t.confidence === "low");
 
   return (
-    <div className="rounded-xl border border-line bg-surface p-5 shadow-[0_1px_2px_rgba(24,24,27,0.05)]">
+    <div className="border-t border-line-strong py-5">
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
         <div className="min-w-0 grow basis-52">
           <div className="flex flex-wrap items-center gap-2">
-            <h3 className="font-display text-lg text-ink-900">{subject.subject_name}</h3>
+            <h3 className="font-serif text-xl leading-tight font-medium text-ink-900">
+              {subject.subject_name}
+            </h3>
             {subject.is_updating && (
               <span
-                className="rounded-md bg-brand-50 px-2 py-0.5 text-xs font-medium text-brand-700"
+                className="text-xs font-medium text-ink-500"
                 title="New evidence has come in — this score is being recalculated."
               >
                 {ABSENT.updating}
@@ -80,7 +79,8 @@ export function SubjectReadinessCard({
             />
           </div>
         ) : (
-          <span className="shrink-0 rounded-md bg-surface-muted px-2 py-1 text-xs text-ink-500">
+          <span className="inline-flex shrink-0 items-center gap-2 text-sm text-ink-500">
+            {!subject.calculation_failed && <Feather score={null} />}
             {subject.calculation_failed ? NOT_CALCULATED : "Not enough data yet"}
           </span>
         )}
@@ -122,9 +122,9 @@ export function SubjectReadinessCard({
           apart from the measured numbers above — a proposal for the tutor to
           weigh, not a finding (UX-22, PROD-7). */}
       {(subject.rationale || subject.recommended_revision) && (
-        <div className="mt-4 rounded-lg border border-line bg-canvas p-3 text-sm">
+        <div className="mt-4 max-w-3xl text-sm">
           <p className="flex items-center gap-1.5 text-xs font-medium text-ink-500">
-            <Sparkles aria-hidden className="h-3.5 w-3.5 text-brand-600" />
+            <Sparkles aria-hidden className="h-3.5 w-3.5 text-ink-500" />
             AI summary of the evidence — check it against the topics below
           </p>
           {subject.rationale && <p className="mt-2 text-ink-700">{subject.rationale}</p>}
@@ -140,17 +140,17 @@ export function SubjectReadinessCard({
       {subject.weak_topics.length > 0 && (
         <div className="mt-4">
           <p className="text-sm font-medium text-ink-900">Focus on these topics</p>
-          <div className="mt-2 flex flex-wrap gap-1.5">
+          <div className="mt-1 flex flex-wrap gap-x-5">
             {subject.weak_topics.map((t) => (
               <button
                 key={t.topic_id}
                 type="button"
                 onClick={() => onTopicClick?.(t.topic_id)}
-                className="inline-flex items-center gap-1.5 rounded-full bg-risk-100 px-2.5 py-1 text-xs text-risk-600 transition-colors hover:opacity-80"
+                className="inline-flex min-h-8 items-center gap-1.5 text-sm text-risk-600 underline decoration-1 underline-offset-4 hover:decoration-2"
                 title={`${t.topic_code} · ${Math.round(t.score)}%`}
               >
                 <span className="font-medium">{t.topic_title}</span>
-                <span className="tabular-nums opacity-80">{Math.round(t.score)}%</span>
+                <span className="tabular-nums">{Math.round(t.score)}%</span>
                 {t.tutor_estimate && (
                   <>
                     <span aria-hidden>·</span>
@@ -172,7 +172,7 @@ export function SubjectReadinessCard({
                 <button
                   type="button"
                   onClick={() => onTopicClick?.(t.topic_id)}
-                  className="grid w-full grid-cols-[minmax(0,1fr)_5rem_3rem] items-center gap-3 rounded-md px-2 py-1.5 text-left text-sm transition-colors hover:bg-surface-muted"
+                  className="grid w-full grid-cols-[minmax(0,1fr)_1.5rem_3rem] items-center gap-3 rounded-md py-1 text-left text-sm transition-colors hover:bg-surface-muted"
                   title={CONFIDENCE_NOTE[t.confidence]}
                 >
                   <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
@@ -181,15 +181,7 @@ export function SubjectReadinessCard({
                     {t.tutor_estimate && <Badge>{ESTIMATE_BADGE}</Badge>}
                     {t.confidence === "low" && <Badge>{LOW_CONFIDENCE_BADGE}</Badge>}
                   </span>
-                  <span
-                    aria-hidden
-                    className="block h-1.5 overflow-hidden rounded-full bg-surface-muted"
-                  >
-                    <span
-                      className="block h-full rounded-full bg-brand-500"
-                      style={{ width: `${Math.max(0, Math.min(100, t.score))}%` }}
-                    />
-                  </span>
+                  <Feather score={t.score} size="sm" />
                   <span className="text-right tabular-nums text-ink-700">
                     {Math.round(t.score)}%
                   </span>

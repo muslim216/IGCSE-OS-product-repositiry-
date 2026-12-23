@@ -12,6 +12,7 @@ import {
 import { NavLink, useLocation } from "react-router-dom";
 import { createPortal } from "react-dom";
 import { usePresence } from "../lib/motion";
+import { LooseFeather } from "./drawings";
 
 /* Shared Avora primitives. Generic by design: every component here takes its
    data via props so it can be reused across Students, Lessons, Homework,
@@ -27,7 +28,7 @@ export function InitialsAvatar({ name, size = "md" }: { name: string; size?: "sm
   return (
     <span
       aria-hidden
-      className={`grid ${sizing} shrink-0 place-items-center rounded-full bg-brand-100 font-semibold text-brand-700`}
+      className={`grid ${sizing} shrink-0 place-items-center rounded-full border border-line bg-surface font-medium text-ink-700`}
     >
       {initials(name)}
     </span>
@@ -49,16 +50,18 @@ export function SectionHeader({
   return (
     <div className="flex items-baseline justify-between gap-4">
       <div>
-        <Heading className="text-[11px] font-semibold uppercase tracking-[0.14em] text-brand-600">
+        <Heading className="font-serif text-xl leading-snug font-medium text-ink-900">
           {title}
         </Heading>
-        {description && <p className="mt-0.5 text-xs text-ink-500">{description}</p>}
+        {description && <p className="mt-0.5 text-sm text-ink-500">{description}</p>}
       </div>
       {action && <div className="shrink-0 text-sm">{action}</div>}
     </div>
   );
 }
 
+/** One section of a page, set off by a single line above it. Not a box: a box is
+    for something you can open or pick up (T-100). */
 export function SectionCard({
   children,
   className = "",
@@ -67,7 +70,7 @@ export function SectionCard({
   className?: string;
 }) {
   return (
-    <section className={`avora-card rounded-[10px] border border-line bg-surface p-5 ${className}`}>
+    <section className={`avora-enter border-t border-line-strong py-5 ${className}`}>
       {children}
     </section>
   );
@@ -91,10 +94,7 @@ const tabTone = (on: boolean) =>
 
 function TabBadge({ count }: Readonly<{ count: number }>) {
   return (
-    <span
-      title={`${count} to review`}
-      className="rounded-full bg-warn-100 px-1.5 text-xs font-semibold text-warn-700"
-    >
+    <span title={`${count} to review`} className="text-xs font-semibold text-warn-700">
       {count}
       <span className="sr-only"> to review</span>
     </span>
@@ -221,7 +221,7 @@ export function Kpi({
 }>) {
   const missing = value === undefined || value === null || value === "" || Number.isNaN(value);
   return (
-    <div className="min-w-0 rounded-[10px] border border-line bg-surface px-4 py-3.5">
+    <div className="min-w-0 border-t border-line-strong pt-3">
       <p className="text-xs font-medium text-ink-500">{label}</p>
       <p className="mt-0.5 text-xl font-semibold tabular-nums tracking-tight text-ink-900">
         {missing ? (
@@ -243,18 +243,14 @@ export function Kpi({
 export type ReadinessStatus = "on_track" | "needs_attention" | "at_risk";
 
 const STATUS_STYLES: Record<ReadinessStatus, { label: string; classes: string }> = {
-  on_track: { label: "On track", classes: "bg-ok-100 text-ok-700" },
-  needs_attention: { label: "Needs attention", classes: "bg-warn-100 text-warn-700" },
-  at_risk: { label: "At risk", classes: "bg-risk-100 text-risk-600" },
+  on_track: { label: "On track", classes: "text-ok-700" },
+  needs_attention: { label: "Needs attention", classes: "text-warn-700" },
+  at_risk: { label: "At risk", classes: "text-risk-600" },
 };
 
 export function StatusBadge({ status }: { status: ReadinessStatus }) {
   const { label, classes } = STATUS_STYLES[status];
-  return (
-    <span className={`inline-block rounded-md px-2 py-0.5 text-xs font-medium ${classes}`}>
-      {label}
-    </span>
-  );
+  return <span className={`text-sm font-medium ${classes}`}>{label}</span>;
 }
 
 /**
@@ -287,13 +283,18 @@ export function EmptyState({
   title,
   hint,
   action,
+  art = <LooseFeather className="h-12" />,
 }: {
   title: string;
   hint?: string;
   action?: ReactNode;
+  /** The drawing above the words. Missing readiness passes the dotted feather
+      that means it everywhere else; something that failed to load passes null. */
+  art?: ReactNode;
 }) {
   return (
     <div className="py-6 text-center">
+      {art && <div className="mb-3 flex justify-center">{art}</div>}
       <p className="text-sm font-medium text-ink-700">{title}</p>
       {hint && <p className="mx-auto mt-1 max-w-sm text-sm text-ink-500">{hint}</p>}
       {action && <div className="mt-3 text-sm">{action}</div>}
@@ -530,7 +531,7 @@ export function Modal({
         className="relative w-full max-w-md rounded-xl border border-line bg-surface p-6 shadow-lg outline-none"
       >
         <Freeze frozen={closing}>
-          <h2 id={titleId} className="text-base font-semibold text-ink-900">
+          <h2 id={titleId} className="text-xl text-ink-900">
             {title}
           </h2>
           <div className="mt-4">{children}</div>

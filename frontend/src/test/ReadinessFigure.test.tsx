@@ -54,3 +54,11 @@ test("a real score of zero is shown as 0%, because it is a measurement", () => {
   const { container } = show({ score: 0, grade: "1", status: "at_risk" });
   expect(container.textContent).toContain("0%");
 });
+
+test("the feather is drawn for a score or for no work, never for a grade alone", () => {
+  const feather = (props: Parameters<typeof show>[0]) =>
+    show(props).container.querySelector("[data-feather]")?.getAttribute("data-feather");
+  expect(Number(feather({ score: 64, grade: "6", status: null }))).toBeGreaterThan(1);
+  expect(feather({ score: null, grade: null, status: null })).toBe("none");
+  expect(feather({ score: null, grade: "6", status: null })).toBeUndefined();
+});

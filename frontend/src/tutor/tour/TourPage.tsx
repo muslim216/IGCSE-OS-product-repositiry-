@@ -126,7 +126,7 @@ function HowItFits() {
             >
               <span
                 className={`grid h-7 w-7 shrink-0 place-items-center rounded-full text-sm font-semibold transition-colors duration-200 ${
-                  reached ? "bg-brand-600 text-white" : "bg-surface-muted text-ink-700"
+                  reached ? "bg-brand-600 text-white" : "border border-line-strong text-ink-700"
                 }`}
               >
                 {i + 1}
