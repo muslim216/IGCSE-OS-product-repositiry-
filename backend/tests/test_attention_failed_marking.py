@@ -13,6 +13,7 @@ from app.models import (
     Mock,
     Organization,
     PastPaper,
+    PastPaperQuestion,
     Submission,
     SubmissionStatus,
     User,
@@ -469,10 +470,47 @@ async def test_an_unreadable_paper_is_one_row_not_one_per_student(client, tutor,
 
     everything = sorted([waiting, readable, *failed])
     assert _ids(await _attention(client, await _colleague_headers())) == everything
+
+
+async def test_removing_an_unread_paper_leaves_no_row_nobody_can_clear(
+    client, tutor, student, home
+):
+    """With no questions the attempt cannot be marked, retried or returned. A
+    removed paper that was read still can, so its failed attempt stays."""
+    unread = await _failed_work(home, student, WorkKind.past_paper, extraction_error="Unreadable")
+    read = await _failed_work(home, student, WorkKind.past_paper)
+    mock = await _failed_work(home, student, WorkKind.mock)
     async with async_session() as session:
-        (await session.get(PastPaper, paper_id)).hidden_at = utcnow()
+        papers = {
+            sid: (
+                await session.scalars(
+                    select(PastPaper)
+                    .join(Submission, Submission.work_id == PastPaper.work_id)
+                    .where(Submission.id == sid)
+                )
+            ).one()
+            for sid in (unread, read)
+        }
+        session.add(
+            PastPaperQuestion(
+                past_paper_id=papers[read].id,
+                position=1,
+                number="1",
+                text_summary="Name the bond",
+                max_marks=2,
+                has_mark_scheme=False,
+            )
+        )
         await session.commit()
-    assert _ids(await _attention(client, tutor["headers"])) == everything
+        ids = [paper.id for paper in papers.values()]
+    colleague = await _colleague_headers()
+    assert _ids(await _attention(client, colleague)) == sorted([unread, read])
+
+    for paper_id in ids:
+        gone = await client.delete(f"{API}/past-papers/{paper_id}", headers=tutor["headers"])
+        assert gone.status_code == 204, gone.text
+    assert _ids(await _attention(client, tutor["headers"])) == sorted([read, mock])
+    assert _ids(await _attention(client, colleague)) == [read]
 
 
 async def test_the_list_costs_the_same_however_long_it_is(client, tutor, student, home):

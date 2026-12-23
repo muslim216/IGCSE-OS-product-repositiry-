@@ -270,6 +270,15 @@ test("the total states how many questions are still unmarked", async () => {
   expect(screen.queryByText("Nothing here is waiting for you")).not.toBeInTheDocument();
 });
 
+test("marked work that has not gone back says so, as the list that led here does", async () => {
+  stubSubmission([mark({ question_id: 1, final_marks: 8 })], [], "ai_marked");
+  renderPage();
+  // The badge under the name, and the line above the questions.
+  expect(await screen.findAllByText("Marked, not returned yet")).toHaveLength(2);
+  expect(screen.queryByText("Nothing here is waiting for you")).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Return marks" })).toBeEnabled();
+});
+
 test("a fully marked submission shows no unmarked note", async () => {
   stubSubmission([
     mark({ question_id: 1, final_marks: 8 }),

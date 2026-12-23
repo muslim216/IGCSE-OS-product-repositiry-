@@ -17,7 +17,7 @@ function SectionTitle({ title, count }: { title: string; count: number }) {
   );
 }
 
-function KindTag({ item }: { item: Parameters<typeof workKind>[0] }) {
+function KindTag({ item }: Readonly<{ item: Parameters<typeof workKind>[0] }>) {
   const kind = workKind(item);
   if (!kind) return null;
   return (

@@ -2,7 +2,7 @@ from datetime import datetime
 from typing import Annotated
 
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile, status
-from sqlalchemy import and_, func, or_, select
+from sqlalchemy import and_, exists, func, or_, select
 from sqlalchemy.orm import selectinload
 
 from app.api.deps import (
@@ -23,6 +23,7 @@ from app.models import (
     Lesson,
     Mock,
     PastPaper,
+    PastPaperQuestion,
     QuestionTopic,
     Submission,
     SubmissionStatus,
@@ -447,7 +448,9 @@ async def _papers_and_mocks_waiting(db, user: User) -> list[AssignmentAttention]
     and an admin sees both in their own organization. The organization is
     checked on the parent row and again on the paper or mock that supplies the
     title, so permission and title cannot come from two different tenants'
-    rows. Work with neither behind it is left out.
+    rows. Work with neither behind it is left out, and so is a failed attempt on
+    a paper that was removed with no questions read: it can be neither marked,
+    retried nor returned, so its row could never be cleared.
     """
     org_id = user.organization_id
     paper = and_(
@@ -462,6 +465,7 @@ async def _papers_and_mocks_waiting(db, user: User) -> list[AssignmentAttention]
     )
     if user.role != UserRole.admin:
         mock = and_(mock, Mock.tutor_id == user.id)
+    has_questions = exists().where(PastPaperQuestion.past_paper_id == PastPaper.id)
     rows = await db.execute(
         select(Submission.id, Submission.status, User.name, PastPaper, Mock.id, Mock.title)
         .join(AssessableWork, AssessableWork.id == Submission.work_id)
@@ -470,8 +474,14 @@ async def _papers_and_mocks_waiting(db, user: User) -> list[AssignmentAttention]
         .join(User, User.id == Submission.student_id)
         .where(
             AssessableWork.organization_id == org_id,
+            AssessableWork.kind.in_((WorkKind.past_paper, WorkKind.mock)),
             or_(PastPaper.id.is_not(None), Mock.id.is_not(None)),
             Submission.status.in_(_WAITING_ON_TUTOR),
+            or_(
+                Submission.status != SubmissionStatus.ai_failed,
+                PastPaper.hidden_at.is_(None),  # also every mock, which has no paper
+                has_questions,
+            ),
             *_NOT_ERASING,
         )
         .order_by(Submission.id)

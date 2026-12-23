@@ -110,9 +110,21 @@ test("a colleague who may only open the work is not offered a retry the server w
   renderPage();
 
   const failed = await screen.findByText("The AI couldn't mark this work.");
-  expect(failed.closest("p")).toHaveTextContent("Mark each question yourself below.");
   expect(failed.closest("p")).not.toHaveTextContent("try again");
   expect(screen.queryByRole("button", { name: "Try marking again" })).not.toBeInTheDocument();
+});
+
+test("work whose questions were never read does not ask for them to be marked", async () => {
+  stub({ status: 200, body: body("submitted", null) });
+  renderPage();
+
+  const failed = await screen.findByText("The AI couldn't mark this work.");
+  expect(failed.closest("p")).toHaveTextContent("so check the paper first.");
+  expect(screen.queryByText(/yourself below/)).not.toBeInTheDocument();
+  expect(screen.getByText("There are no questions to mark yet")).toBeInTheDocument();
+  // The server refuses it: the student would be told the work is marked.
+  expect(screen.getByRole("button", { name: "Return marks" })).toBeDisabled();
+  expect(screen.queryByText("Nothing here is waiting for you")).not.toBeInTheDocument();
 });
 
 test("a refusal is shown in the server's words and nothing pretends it worked", async () => {
