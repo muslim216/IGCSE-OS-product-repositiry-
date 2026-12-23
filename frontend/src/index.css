@@ -80,15 +80,29 @@
      low-vision user cannot find. */
   --color-line-control: #8a8c94;
 
-  /* Typography. One self-hosted family, Inter, for everything including
-     headings (imported in main.tsx and bundled by Vite as a same-origin asset,
-     so the CSP's font-src 'self' is satisfied). --font-display stays as a
-     token so every existing `font-display` heading switches without being
-     edited. System fallback stack in case the font asset fails to load. */
+  /* Typography. Inter for everything except page and section headings (imported
+     in main.tsx and bundled by Vite as a same-origin asset, so the CSP's font-src
+     'self' is satisfied). --font-display stays as a token so every existing
+     `font-display` figure keeps the text face. System fallback stack in case the
+     font asset fails to load. */
   --font-sans:
     "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", roboto, helvetica, arial,
     sans-serif;
   --font-display: var(--font-sans);
+  /* The heading face, self-hosted the same way (T-100). h1 and h2 take it below;
+     everything a tutor works with, numbers and dates included, stays Inter. */
+  --font-serif: "EB Garamond Variable", garamond, georgia, serif;
+
+  /* Corners are nearly square everywhere. Every rounded-* step resolves to the
+     same 2px, so no page needs editing; rounded-full stays round. */
+  --radius: 2px;
+  --radius-xs: 2px;
+  --radius-sm: 2px;
+  --radius-md: 2px;
+  --radius-lg: 2px;
+  --radius-xl: 2px;
+  --radius-2xl: 2px;
+  --radius-3xl: 2px;
 
   /* What every `transition-colors` / `transition` utility in the app runs at.
      Set here so the ~40 existing uses pick up the Crisp colour timing without
@@ -119,7 +133,7 @@
      overshoot, a softer arrival. Reduced-motion users are unaffected. */
   --lift: -1px;
   --card-lift: -2px;
-  --btn-shadow-hover: 0 5px 12px -4px rgba(24, 24, 27, 0.18);
+  --btn-shadow-hover: 0 4px 10px -5px rgba(24, 24, 27, 0.2);
   --card-shadow-hover: 0 10px 20px -12px rgba(24, 24, 27, 0.14);
   --nudge: 3px;
 
@@ -466,28 +480,88 @@ textarea::placeholder {
   color: var(--color-warn-700);
 }
 
-/* Cards: depth comes from the surface lift and a whisper of neutral shadow, not a
-   glow. The identity is intentionally flat and editorial (no heavy elevation). */
-.rounded-lg.border.bg-white {
-  box-shadow: 0 1px 2px rgba(24, 24, 27, 0.05);
+/* Nothing at rest casts a shadow (T-100). Pages still write the old whisper of
+   one on the cards they build by hand; this drops it without editing each page.
+   Declared before the hover rules below, which still give a card one. */
+[class*="shadow-[0_1px_2px"] {
+  box-shadow: none;
 }
 
-/* Headings are Inter too (--font-display resolves to it): semibold, slightly
-   tightened at the top of the hierarchy. */
+/* State colours are words, not filled labels (T-100). A small label loses its
+   fill and side padding and keeps its colour, and an icon loses the circle
+   behind it. A message in one of the state colours (anything but a span, or a
+   span with `block`) keeps its room and gets one fine line in its own colour,
+   so a failure is still easy to find. */
+:is(
+    .bg-ok-100,
+    .bg-warn-100,
+    .bg-risk-100,
+    .bg-remark-100,
+    .bg-brand-50,
+    .bg-brand-100,
+    .bg-green-100,
+    .bg-amber-100,
+    .bg-red-100
+  ):is(span):not(.block) {
+  background-color: transparent;
+}
+:is(.bg-purple-100, .bg-orange-100):is(span) {
+  background-color: rgba(255, 255, 255, 0);
+}
+:is(.bg-ok-100, .bg-warn-100, .bg-risk-100, .bg-remark-100, .bg-brand-50, .bg-brand-100):is(
+    span
+  ):is(.px-1\.5, .px-2, .px-2\.5) {
+  padding-inline: 0;
+}
+:is(.bg-ok-100, .bg-warn-100, .bg-risk-100, .bg-remark-100):not(span:not(.block)) {
+  background-color: transparent;
+  border: 1px solid var(--color-line-strong);
+}
+.bg-ok-100:not(span:not(.block)) {
+  border-color: var(--color-ok-700);
+}
+.bg-warn-100:not(span:not(.block)) {
+  border-color: var(--color-warn-700);
+}
+.bg-risk-100:not(span:not(.block)) {
+  border-color: var(--color-risk-600);
+}
+
+/* Page and section headings are set in the book face. Garamond is drawn small on
+   its body, so `font-size-adjust` brings its lower-case letters up to a readable
+   height at whatever size a page asked for; a browser without it shows the same
+   heading a little smaller. */
 h1,
 h2 {
-  font-family: var(--font-display);
+  font-family: var(--font-serif);
+  font-size-adjust: 0.47;
   color: var(--color-ink-900);
+}
+/* A section title at level 3 is the same size as one at level 2. */
+.font-serif:is(h3) {
+  font-size-adjust: 0.47;
+}
+/* Too small for a book face: a heading a page set at 14px or under, and the menu's
+   own headings, stay in Inter. */
+:is(nav h2),
+:is(h1, h2):is(.text-xs, .text-sm) {
+  font-family: var(--font-sans);
+  font-size-adjust: none;
+}
+/* Small words set in Inter inside a heading, such as "lesson 1 of 43" beside a
+   chapter's name, would inherit the book face's adjustment and shrink. */
+:is(h1, h2, h3) .font-sans {
+  font-size-adjust: none;
 }
 /* The weight default is in a layer, unlike the rules around it: an unlayered
    rule beats every Tailwind utility whatever its specificity, so a heading
-   with font-bold or font-medium would be forced to 600. In `@layer base` the
+   with font-bold or font-medium would be forced to 500. In `@layer base` the
    utilities win. src/test/contrast.test.ts keeps it there. */
 @layer base {
   h1,
   h2 {
-    font-weight: 600;
-    letter-spacing: -0.02em;
+    font-weight: 500;
+    letter-spacing: -0.01em;
   }
 }
 h3 {
@@ -516,14 +590,19 @@ h3 {
   mix-blend-mode: multiply;
 }
 
-/* Editorial section label: "01 — TODAY". Small, tracked, quiet. */
+/* A quiet label above a value or a title. On a section's own h2 it is that
+   section's heading, so it takes the book face instead of shrinking. */
 .avora-label {
   font-family: var(--font-sans);
-  font-size: 0.6875rem;
-  font-weight: 600;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
+  font-size: 0.8125rem;
+  font-weight: 500;
   color: var(--color-ink-500);
+}
+.avora-label:is(h2) {
+  font-family: var(--font-serif);
+  font-size: 1.25rem;
+  line-height: 1.3;
+  color: var(--color-ink-900);
 }
 
 /* Dark ink interlude — a contrast-rhythm device, not a theme. Carries the
@@ -601,8 +680,8 @@ h3 {
   background-color: var(--color-surface-pressed);
 }
 
-/* Cards. `avora-card` is SectionCard; the other two signatures are the cards
-   pages still write out by hand, matched by their classes the same way the
+/* Cards. `avora-card` is one a page marks itself (a SectionCard is a section, not
+   a card); the other two signatures are the cards pages still write out by hand, matched by their classes the same way the
    retarget block matches `.rounded-lg.border.bg-white` — so every card moves
    alike without each page being edited. Dialogs and popovers share the
    signature and are excluded: they are positioned, and a card is not. So is a
@@ -647,12 +726,12 @@ h3 {
 /* In a list that is itself a rounded box, the first and last rows take its
    corners (less the 1px border), or their hover fill would square them off. */
 :is(ul, ol).rounded-xl.border > li:first-child {
-  border-top-left-radius: calc(0.75rem - 1px);
-  border-top-right-radius: calc(0.75rem - 1px);
+  border-top-left-radius: calc(var(--radius) - 1px);
+  border-top-right-radius: calc(var(--radius) - 1px);
 }
 :is(ul, ol).rounded-xl.border > li:last-child {
-  border-bottom-left-radius: calc(0.75rem - 1px);
-  border-bottom-right-radius: calc(0.75rem - 1px);
+  border-bottom-left-radius: calc(var(--radius) - 1px);
+  border-bottom-right-radius: calc(var(--radius) - 1px);
 }
 
 /* A row's chevron answers the row. lucide-react stamps `lucide-chevron-right`
@@ -687,6 +766,12 @@ h3 {
   box-shadow:
     0 0 0 1px var(--color-brand-600),
     0 0 0 4px var(--color-brand-100);
+}
+
+/* Every button but the main one is an ink outline (T-100). After .avora-control
+   and its states, so the quieter field edge does not win. */
+.avora-btn.avora-control:not(:disabled) {
+  border-color: var(--color-ink-900);
 }
 
 /* Loading placeholders shimmer rather than pulse: a pulse reads as the page
@@ -762,6 +847,11 @@ details > summary {
   from,
   to {
     clip-path: inset(0 -1rem);
+  }
+}
+@keyframes avora-fill {
+  from {
+    clip-path: inset(100% 0 0 0);
   }
 }
 @keyframes avora-shimmer {
@@ -862,6 +952,11 @@ details > summary {
     details[open]::details-content {
       height: auto;
     }
+  }
+
+  /* A feather fills once, from its root, when it arrives. */
+  .avora-fill {
+    animation: avora-fill 600ms var(--ease-std) backwards;
   }
 
   .avora-skeleton {
@@ -1000,8 +1095,6 @@ details > summary {
    One accent, indigo. Green, amber and red are data colours only. Not in a
    layer, like the retarget block (UX-1). */
 .lp {
-  /* The heading face of the public pages, self-hosted (main.tsx). */
-  --font-serif: "EB Garamond Variable", garamond, georgia, serif;
   --color-canvas: #ffffff;
   --color-surface: #ffffff;
   --color-surface-muted: #f6f6f7;
@@ -1024,11 +1117,8 @@ details > summary {
   background: var(--color-canvas);
   color: var(--color-ink-700);
 }
-/* The global `h1, h2` display-font rule is unlayered and beats utilities, so
-   the public pages' headings are set here: Inter, tight. */
-.lp h1,
-.lp h2,
-.lp h3 {
-  font-family: var(--font-sans);
-  letter-spacing: -0.03em;
+/* The landing page sets its own heading sizes for the book face, so the lift the
+   app's headings get would make them too big. */
+.lp.sl :is(h1, h2) {
+  font-size-adjust: none;
 }

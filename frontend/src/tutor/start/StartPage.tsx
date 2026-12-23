@@ -19,10 +19,11 @@ export const START_KEY = "setup_guide";
 const STEPS = ["Your class", "Students", "First homework"] as const;
 const LATER = ["Syllabus", "Teaching plan", "Past papers", "Grade boundaries", "Parent updates"];
 
-/** The step's number in its circle: green once done, filled while it is open. */
+/** The step's number: a green tick once done, a filled circle while it is open,
+ *  an outlined one before that. */
 function circleTone(done: boolean, now: boolean) {
   if (done) return "bg-ok-100 text-ok-700";
-  return now ? "bg-brand-600 text-white" : "bg-surface-muted text-ink-700";
+  return now ? "bg-brand-600 text-white" : "border border-line-strong text-ink-700";
 }
 
 function Rail({ step }: Readonly<{ step: number }>) {

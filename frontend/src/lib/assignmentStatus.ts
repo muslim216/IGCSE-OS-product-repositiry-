@@ -12,18 +12,18 @@ export interface AssignmentStatusLook {
 }
 
 const STATUS: Record<string, AssignmentStatusLook> = {
-  extracting: { label: "Reading the paper…", classes: "bg-surface-muted text-ink-700" },
+  extracting: { label: "Reading the paper…", classes: "text-ink-700" },
   extraction_failed: { label: "Couldn't read the paper", classes: "bg-risk-100 text-risk-600" },
   review: { label: "Check the questions", classes: "bg-warn-100 text-warn-700" },
   published: { label: "Published", classes: "bg-ok-100 text-ok-700" },
-  closed: { label: "Closed", classes: "bg-surface-muted text-ink-700" },
+  closed: { label: "Closed", classes: "text-ink-700" },
 };
 
 /** A status this map does not know yet — one added to the backend first —
  *  reads as work in progress, never as the raw enum. */
 const IN_PROGRESS: AssignmentStatusLook = {
   label: "In progress",
-  classes: "bg-surface-muted text-ink-700",
+  classes: "text-ink-700",
 };
 
 export function assignmentStatus(

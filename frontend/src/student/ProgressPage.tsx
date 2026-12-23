@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { myReadiness, type SubjectReadiness, type TopicReadiness } from "../api/readiness";
+import { Feather } from "../components/drawings";
 import { DirectionMark, EmptyState, SectionCard } from "../components/ui";
 import { ErrorState, PageHeader, PageSkeleton } from "../components/page";
 import { ReportsPanel } from "../components/ReportsPanel";
@@ -273,6 +274,7 @@ export default function ProgressPage() {
         <PageHeader title="Progress" description={PROGRESS_DESCRIPTION} />
         <SectionCard>
           <EmptyState
+            art={<Feather score={null} />}
             title="No progress to show yet."
             hint="It builds up as your homework, past papers and mocks are marked."
           />

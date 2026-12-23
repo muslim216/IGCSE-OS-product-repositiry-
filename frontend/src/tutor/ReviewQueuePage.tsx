@@ -79,12 +79,12 @@ export default function ReviewQueuePage() {
           queueItems.length > 0 && (
             <SectionCard>
               <SectionTitle title="Needs your review" count={queueItems.length} />
-              <ul className="-mx-5 mt-3 divide-y divide-line border-t border-line">
+              <ul className="mt-3 divide-y divide-line border-t border-line">
                 {queueItems.map((item) => (
                   <li key={item.submission_id}>
                     <Link
                       to={`/tutor/submissions/${item.submission_id}?queue=review`}
-                      className="flex items-center justify-between gap-3 px-5 py-3 text-sm transition-colors hover:bg-surface-muted"
+                      className="flex items-center justify-between gap-3 py-3 text-sm transition-colors hover:bg-surface-muted"
                     >
                       <span className="min-w-0">
                         <span className="flex flex-wrap items-center gap-2">
@@ -97,7 +97,7 @@ export default function ReviewQueuePage() {
                         </span>
                         <span className="text-ink-500">{item.student_name}</span>
                       </span>
-                      <span className="flex shrink-0 items-center gap-2 text-xs">
+                      <span className="flex shrink-0 items-center gap-3 text-xs">
                         {item.unsure_count > 0 && (
                           <span className="rounded-full bg-warn-100 px-2 py-0.5 font-medium text-warn-700">
                             {item.unsure_count} {item.unsure_count === 1 ? "mark" : "marks"} to
@@ -135,12 +135,12 @@ export default function ReviewQueuePage() {
         {attentionReady && attentionItems.length > 0 && (
           <SectionCard>
             <SectionTitle title="Needs your attention" count={attentionItems.length} />
-            <ul className="-mx-5 mt-3 divide-y divide-line border-t border-line">
+            <ul className="mt-3 divide-y divide-line border-t border-line">
               {attentionItems.map((a, i) => (
                 <li key={i}>
                   <Link
                     to={attentionHref(a)}
-                    className="flex items-center justify-between gap-3 px-5 py-3 text-sm transition-colors hover:bg-surface-muted"
+                    className="flex items-center justify-between gap-3 py-3 text-sm transition-colors hover:bg-surface-muted"
                   >
                     <span className="min-w-0">
                       <span className="flex flex-wrap items-center gap-2">

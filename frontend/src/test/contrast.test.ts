@@ -189,6 +189,10 @@ describe("filled controls", () => {
 
 describe("heading defaults", () => {
   test("the h1/h2 weight default is in @layer base, so utilities can override it", () => {
-    expect(css).toMatch(/@layer base\s*\{\s*h1,\s*h2\s*\{[^}]*font-weight:\s*600/);
+    expect(css).toMatch(/@layer base\s*\{\s*h1,\s*h2\s*\{[^}]*font-weight:\s*500/);
+  });
+
+  test("Inter inside a heading does not take on the book face's size adjustment", () => {
+    expect(css).toMatch(/:is\(h1, h2, h3\) \.font-sans\s*\{\s*font-size-adjust:\s*none/);
   });
 });

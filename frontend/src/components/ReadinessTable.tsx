@@ -4,6 +4,7 @@ import { ABSENT } from "../lib/labels";
 import { subjectSetupPath } from "../lib/subjectSetup";
 import { Skeleton } from "./page";
 import { EmptyState, InitialsAvatar } from "./ui";
+import { Feather } from "./drawings";
 import ReadinessFigure from "./ReadinessFigure";
 
 export type ReadinessFilter = "all" | "needs_attention" | "on_track";
@@ -141,7 +142,11 @@ export default function ReadinessTable({
       )}
 
       {error && rows.length === 0 ? (
-        <EmptyState title="Readiness evidence couldn't be loaded." hint={ABSENT.loadFailed} />
+        <EmptyState
+          art={null}
+          title="Readiness evidence couldn't be loaded."
+          hint={ABSENT.loadFailed}
+        />
       ) : loading && rows.length === 0 ? (
         <table className="mt-3 w-full">
           <caption className="sr-only">Loading learner readiness</caption>
@@ -151,6 +156,7 @@ export default function ReadinessTable({
         </table>
       ) : rows.length === 0 ? (
         <EmptyState
+          art={<Feather score={null} />}
           title="No readiness evidence yet."
           hint="Marked homework, assessments and past papers build each learner's picture."
           action={

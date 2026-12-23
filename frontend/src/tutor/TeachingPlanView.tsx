@@ -380,8 +380,8 @@ function SlotRow({
         </span>
         {times && (
           <span
-            className={`inline-flex h-6 items-center gap-1.5 rounded-full px-2.5 text-[13px] font-semibold tabular-nums ${
-              quiet ? "bg-surface-muted text-ink-500" : "bg-brand-100 text-brand-700"
+            className={`inline-flex h-6 items-center gap-1.5 text-[13px] font-semibold tabular-nums ${
+              quiet ? "text-ink-500" : "text-brand-700"
             }`}
           >
             <Clock aria-hidden className="h-3 w-3" />
