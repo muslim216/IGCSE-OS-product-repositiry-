@@ -171,6 +171,20 @@ test("work the lists already name is not counted again", () => {
   expect(screen.queryByText(/See all/)).not.toBeInTheDocument();
 });
 
+test("a re-mark request the count already holds is one row, not two", () => {
+  const remark = {
+    submission_id: 9,
+    assignment_title: "Homework 9",
+    student_name: "Student 9",
+    group_name: "Year 10",
+    reason: null,
+  };
+  renderList({ remarks: [remark], reviewCount: 1 });
+  expect(screen.getAllByRole("listitem")).toHaveLength(1);
+  expect(screen.getByRole("heading", { name: /Needs you/ })).toHaveTextContent("1");
+  expect(screen.queryByText(/See all/)).not.toBeInTheDocument();
+});
+
 test("beside named homework, the rest waits behind See all", () => {
   // Marking that failed is not in the review page's count, so it does not hide
   // a past paper that is.

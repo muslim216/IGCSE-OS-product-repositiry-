@@ -69,7 +69,7 @@ const EMPTY_OVERVIEW: TodayOverview = {
 function stubFetch(
   view: TodayView,
   narrative: string | null = null,
-  attention?: unknown[] | "fail",
+  attention?: unknown[] | "fail" | "pending",
   overview: TodayOverview | "fail" = EMPTY_OVERVIEW,
   { reminders = [], homeFails = false }: { reminders?: unknown[]; homeFails?: boolean } = {},
 ) {
@@ -101,6 +101,7 @@ function stubFetch(
       if (url.includes("/api/v1/today")) return json(view);
       if (url.includes("/assignments/attention")) {
         if (attention === "fail") return new Response("{}", { status: 500 });
+        if (attention === "pending") return new Promise<Response>(() => {});
         if (attention !== undefined) return json(attention);
         return json([
           {
@@ -701,6 +702,18 @@ test("a past paper waiting to be marked is in Needs you, though no homework is",
   );
   await bothReadsAnswered();
   expect(screen.queryByText("That's everything. Enjoy your day.")).not.toBeInTheDocument();
+});
+
+test("the count waits for the list, so work about to be named is not a nameless row first", async () => {
+  stubFetch(
+    { ...CLEAR_VIEW, review_count: 1, chapter_prompts: [WAVES_PROMPT] } as TodayView,
+    null,
+    "pending",
+  );
+  renderDashboard();
+  // The list has drawn, so a nameless row would be here by now.
+  expect(await screen.findByRole("heading", { name: /Needs you/ })).toHaveTextContent("1");
+  expect(screen.queryByRole("link", { name: /to check/ })).not.toBeInTheDocument();
 });
 
 test("when the list of work can't be loaded, the count of it still shows", async () => {
