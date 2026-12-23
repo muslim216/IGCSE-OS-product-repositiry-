@@ -261,9 +261,7 @@ export default function SetupChecklist({
       {data.is_owner !== false && data.account.state === "default" && !hidden(ACCOUNT_LINE) && (
         <ul className="mt-4 border-t border-line">
           <li className={ROW}>
-            <p className={ROW_TEXT}>
-              Time zone, AI language and weekly send day are on Avora&apos;s defaults.
-            </p>
+            <p className={ROW_TEXT}>Check your time zone, AI language and weekly send day.</p>
             <Link to="/tutor/settings" className={LINK} aria-label="Review account settings">
               Review
             </Link>
@@ -291,7 +289,7 @@ export default function SetupChecklist({
                 {name}
               </h3>
               <p className="text-sm text-ink-500">
-                {subject.reviewed_count} of {subject.review_total} settings reviewed
+                {subject.reviewed_count} of {subject.review_total} settings checked
               </p>
             </div>
             <ul className="mt-1 divide-y divide-line">
@@ -329,7 +327,7 @@ export default function SetupChecklist({
                   <li key={item.key} className={ROW}>
                     <span className={ROW_TEXT}>
                       {label}
-                      <span className="text-ink-500">: Avora&apos;s default, not reviewed yet</span>
+                      <span className="text-ink-500">: the standard choice, not checked yet</span>
                     </span>
                     <Link
                       to={subjectSetupPath(ITEM_SECTIONS[item.key] ?? "", subject.subject_id)}

@@ -30,15 +30,14 @@ import { useSubjectSetup } from "./SubjectSetupContext";
  */
 
 function sourceNote(data: GradeBoundaries): string {
-  if (data.source === "organization") return "Your organisation's boundaries.";
+  if (data.source === "organization") return "These are your boundaries.";
   // One source since task 2.4: until these are saved there is no predicted
   // grade for this subject anywhere, so say so rather than implying the
   // defaults below are already in force. Only two scales ship a published
   // split, so the unset case has to answer for both — claiming pre-filled
   // standards for a scale that has none contradicts the list right below it.
-  if (data.boundaries.length === 0)
-    return "Nothing set yet, so this subject has no predicted grades.";
-  return "Nothing set yet, so this subject has no predicted grades. These are the published standard boundaries — save them to use them.";
+  if (data.boundaries.length === 0) return "Not saved yet, so there are no predicted grades.";
+  return "Not saved yet, so there are no predicted grades. These are the published ones. Save them to use them.";
 }
 
 export default function GradeBoundariesPage() {
@@ -102,7 +101,7 @@ export default function GradeBoundariesPage() {
     <PageHeader
       title="Grade boundaries"
       meta={<SetupState item="boundaries" />}
-      description="The percentage that earns each grade. Every predicted grade in avora is read through these, so a change here shows everywhere the next time a page loads."
+      description="The mark you need for each grade. Every predicted grade uses these."
       back={{ to: "/tutor/subject-setup", label: "Subject setup" }}
     />
   );
@@ -132,7 +131,7 @@ export default function GradeBoundariesPage() {
         <SectionCard>
           <EmptyState
             title="No subjects yet."
-            hint="Grade boundaries are set per subject — add a syllabus first."
+            hint="Grade boundaries belong to a subject. Add a syllabus first."
           />
         </SectionCard>
       </div>
@@ -176,8 +175,8 @@ export default function GradeBoundariesPage() {
 
             {draft.length === 0 ? (
               <p className="text-sm text-ink-500">
-                There is no published default for the {boundaries.data.grade_scale} scale — add each
-                grade and its minimum below.
+                There are no published boundaries for the {boundaries.data.grade_scale} scale. Add
+                each grade and its minimum.
               </p>
             ) : (
               <div className="overflow-x-auto">

@@ -47,7 +47,7 @@ export default function StudentsPage() {
 
   return (
     <div>
-      <PageHeader title="Students" description="Everyone in your classes, in one list." />
+      <PageHeader title="Students" />
       {students.isLoading ? (
         <SectionSkeleton rows={5} label="Loading students" />
       ) : students.isError ? (

@@ -109,7 +109,7 @@ test("switching a factor off saves it off, and all six off cannot be saved", asy
   renderPage();
 
   const toggle = (await screen.findByRole("checkbox", {
-    name: /counts towards readiness: mistake analysis/i,
+    name: /counts towards readiness: repeated mistakes/i,
   })) as HTMLInputElement;
   expect(toggle.checked).toBe(true);
   fireEvent.click(toggle);
@@ -128,7 +128,7 @@ test("switching a factor off saves it off, and all six off cannot be saved", asy
       true,
     ),
   );
-  expect(screen.getByText(/at least one factor/i)).toBeTruthy();
+  expect(screen.getByText(/at least one switched on/i)).toBeTruthy();
 });
 
 test("saving a subject without an override creates one for that subject", async () => {
@@ -139,8 +139,8 @@ test("saving a subject without an override creates one for that subject", async 
   fireEvent.change(screen.getByRole("combobox", { name: /settings for/i }), {
     target: { value: "7" },
   });
-  expect(await screen.findByText(/using your account settings/i)).toBeTruthy();
-  expect(screen.queryByRole("button", { name: /remove override/i })).toBeNull();
+  expect(await screen.findByText(/using your settings for all subjects/i)).toBeTruthy();
+  expect(screen.queryByRole("button", { name: /use the settings for all subjects/i })).toBeNull();
 
   fireEvent.click(screen.getByRole("button", { name: /^save$/i }));
   await waitFor(() =>
@@ -156,7 +156,7 @@ test("a subject's override can be removed", async () => {
   fireEvent.change(screen.getByRole("combobox", { name: /settings for/i }), {
     target: { value: "7" },
   });
-  const remove = await screen.findByRole("button", { name: /remove override/i });
+  const remove = await screen.findByRole("button", { name: /use the settings for all subjects/i });
   const topicMastery = () =>
     (screen.getByRole("slider", { name: "Topic mastery" }) as HTMLInputElement).value;
   expect(topicMastery()).toBe("2.5");
@@ -170,7 +170,7 @@ test("a subject's override can be removed", async () => {
     ).toBe(true),
   );
   // Falls back to the account settings once the override is gone.
-  expect(await screen.findByText(/using your account settings/i)).toBeTruthy();
+  expect(await screen.findByText(/using your settings for all subjects/i)).toBeTruthy();
   // And the form shows the account's values, not the removed override's.
   await waitFor(() => expect(topicMastery()).toBe("1"));
 });
@@ -213,7 +213,7 @@ test("a failed save's message does not follow the tutor to another scope", async
   fireEvent.change(screen.getByRole("combobox", { name: /settings for/i }), {
     target: { value: "7" },
   });
-  await screen.findByText(/using your account settings/i);
+  await screen.findByText(/using your settings for all subjects/i);
   expect(screen.queryByRole("alert")).toBeNull();
 });
 
@@ -237,7 +237,7 @@ test("a subject inheriting the account can be customised, copying the account va
   const put = calls.find((c) => c.method === "PUT")!;
   expect(put.body!.weight_topic_mastery).toBe(2);
   expect(await screen.findByText(/this subject has its own settings/i)).toBeTruthy();
-  expect(screen.getByRole("button", { name: /remove override/i })).toBeTruthy();
+  expect(screen.getByRole("button", { name: /use the settings for all subjects/i })).toBeTruthy();
   expect(screen.queryByRole("button", { name: /customise for this subject/i })).toBeNull();
 });
 
@@ -281,7 +281,7 @@ test("an edited weak threshold is what Save sends, and an empty one cannot be sa
   const calls = stub("account");
   renderPage();
   const input = (await screen.findByRole("spinbutton", {
-    name: /weak topic threshold/i,
+    name: /counts as weak/i,
   })) as HTMLInputElement;
   expect(input.value).toBe("60");
 
@@ -299,17 +299,17 @@ test("an edited weak threshold is what Save sends, and an empty one cannot be sa
 test("a threshold-only save does not claim a recompute; a weight change does", async () => {
   stub("account");
   renderPage();
-  const input = await screen.findByRole("spinbutton", { name: /weak topic threshold/i });
+  const input = await screen.findByRole("spinbutton", { name: /counts as weak/i });
   fireEvent.change(input, { target: { value: "50" } });
   fireEvent.click(screen.getByRole("button", { name: /^save$/i }));
   expect(await screen.findByText("Saved.")).toBeTruthy();
-  expect(screen.queryByText(/recomputing/i)).toBeNull();
+  expect(screen.queryByText(/updating readiness/i)).toBeNull();
 
-  fireEvent.change(screen.getByRole("slider", { name: /half-life/i }), {
+  fireEvent.change(screen.getByRole("slider", { name: /older work fades/i }), {
     target: { value: "30" },
   });
   fireEvent.click(screen.getByRole("button", { name: /^save$/i }));
-  expect(await screen.findByText(/recomputing readiness/i)).toBeTruthy();
+  expect(await screen.findByText(/updating readiness/i)).toBeTruthy();
 });
 
 test("a failed removal is reported as a removal, not as a failed save", async () => {
@@ -319,10 +319,12 @@ test("a failed removal is reported as a removal, not as a failed save", async ()
   fireEvent.change(screen.getByRole("combobox", { name: /settings for/i }), {
     target: { value: "7" },
   });
-  fireEvent.click(await screen.findByRole("button", { name: /remove override/i }));
+  fireEvent.click(
+    await screen.findByRole("button", { name: /use the settings for all subjects/i }),
+  );
 
   const alert = await screen.findByRole("alert");
-  expect(alert.textContent).toMatch(/override wasn't removed/i);
+  expect(alert.textContent).toMatch(/didn't change back/i);
   expect(alert.textContent).not.toMatch(/didn't save/i);
 });
 
@@ -334,7 +336,7 @@ test("a saved weight is shown as the value a save would send, not rounded to a t
   expect(slider).toHaveAttribute("aria-valuetext", "Weight 1.25");
   expect(screen.getByText("Weight 1.25")).toBeInTheDocument();
   // Whole numbers keep the one decimal place the scale reads in.
-  expect(screen.getByRole("slider", { name: "Past paper performance" })).toHaveAttribute(
+  expect(screen.getByRole("slider", { name: "Past papers" })).toHaveAttribute(
     "aria-valuetext",
     "Weight 1.0",
   );

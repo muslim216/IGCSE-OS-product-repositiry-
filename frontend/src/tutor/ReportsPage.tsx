@@ -16,10 +16,7 @@ export default function ReportsPage() {
 
   return (
     <div>
-      <PageHeader
-        title="Reports"
-        description="Where each class stands against its teaching plan, what it has covered, the mistakes that keep coming up, and who is attending."
-      />
+      <PageHeader title="Reports" />
       {groups.isLoading ? (
         <PageSkeleton rows={3} label="Loading your classes" />
       ) : groups.isError ? (
@@ -52,7 +49,7 @@ export default function ReportsPage() {
                   <span className="block font-display text-lg text-ink-900">{g.name}</span>
                   <span className="block text-sm text-ink-500">
                     {g.subject.name} · {g.member_count}{" "}
-                    {g.member_count === 1 ? "learner" : "learners"}
+                    {g.member_count === 1 ? "student" : "students"}
                   </span>
                 </span>
                 <span className="flex shrink-0 items-center gap-2 text-sm text-brand-600">

@@ -44,7 +44,7 @@ export default function ClassReadinessPage() {
       // No score means nothing to show. A score with no status (no grade
       // boundaries, or too little to band) stays: the figure prints the score
       // alone and the table says why there is no status, rather than the
-      // learner vanishing into "No readiness evidence yet".
+      // learner vanishing into "No readiness scores yet".
       l.score === null || l.score === undefined
         ? []
         : [
@@ -64,10 +64,7 @@ export default function ClassReadinessPage() {
 
   return (
     <div>
-      <PageHeader
-        title="Class readiness"
-        description="How ready each learner in a class is for the exam, and who needs attention."
-      />
+      <PageHeader title="Class readiness" />
 
       {groups.isError ? (
         <ErrorState
@@ -79,7 +76,7 @@ export default function ClassReadinessPage() {
         <SectionCard>
           <EmptyState
             title="You haven't set up a class yet."
-            hint="Create a class and share its code — readiness appears once learners join and work is marked."
+            hint="Create a class and share its code. Readiness appears once students join and work is marked."
             action={
               <Link to="/tutor/classes" className={buttonClasses("primary", "md")}>
                 Go to your classes

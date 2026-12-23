@@ -2,7 +2,11 @@ import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 import { X } from "lucide-react";
 import { topicEvidence, type ReadinessSummary, type TopicEvidence } from "../../api/readiness";
 import { studentMistakes, type MistakeTally, type StudentMistakeRollup } from "../../api/students";
-import { SubjectReadinessCard } from "../../components/ReadinessView";
+import {
+  ESTIMATE_BADGE,
+  LOW_CONFIDENCE_BADGE,
+  SubjectReadinessCard,
+} from "../../components/ReadinessView";
 import CustomCriteriaPanel from "../../components/CustomCriteriaPanel";
 import AttendancePanel from "../../components/AttendancePanel";
 import { ABSENT, sourceLabel } from "../../lib/labels";
@@ -54,19 +58,19 @@ export default function ProgressTab({
             <h2 className="text-lg text-ink-900">
               {evidence.data ? (
                 <>
-                  Evidence for {evidence.data.topic_title}
+                  Behind the score: {evidence.data.topic_title}
                   <span className="ml-2 font-sans text-sm text-ink-500">
                     {evidence.data.topic_code}
                   </span>
                 </>
               ) : (
-                "Evidence"
+                "Behind the score"
               )}
             </h2>
             <Button
               variant="ghost"
               size="sm"
-              aria-label="Close evidence"
+              aria-label="Close the work behind this score"
               onClick={() => setSelectedTopic(null)}
             >
               <X aria-hidden className="h-4 w-4" />
@@ -101,7 +105,7 @@ function EvidenceBody({ evidence }: Readonly<{ evidence: UseQueryResult<TopicEvi
   if (evidence.isLoading) {
     return (
       <div className="mt-3">
-        <SectionSkeleton rows={3} label="Loading evidence" />
+        <SectionSkeleton rows={3} label="Loading the work behind this score" />
       </div>
     );
   }
@@ -128,18 +132,15 @@ function EvidenceBody({ evidence }: Readonly<{ evidence: UseQueryResult<TopicEvi
   return (
     <>
       <p className="mt-1 text-sm text-ink-500">
-        {d.score === null ? (
-          "Not enough data yet — "
-        ) : (
-          <>
-            Readiness {Math.round(d.score)}% ({d.confidence} confidence)
-            {d.tutor_estimate && (
-              <span className="ml-1 text-xs text-ink-500">includes tutor estimate</span>
-            )}{" "}
-            —{" "}
-          </>
-        )}
-        every score is explainable by the evidence below.
+        {d.score === null
+          ? "Not enough data yet"
+          : [
+              `Readiness ${Math.round(d.score)}%`,
+              d.confidence === "low" && LOW_CONFIDENCE_BADGE.toLowerCase(),
+              d.tutor_estimate && ESTIMATE_BADGE.toLowerCase(),
+            ]
+              .filter(Boolean)
+              .join(" · ")}
       </p>
       <ul className="mt-3 divide-y divide-line text-sm">
         {d.evidence.map((e) => (
@@ -157,7 +158,7 @@ function EvidenceBody({ evidence }: Readonly<{ evidence: UseQueryResult<TopicEvi
             </span>
           </li>
         ))}
-        {d.evidence.length === 0 && <li className="py-2 text-ink-500">No evidence yet.</li>}
+        {d.evidence.length === 0 && <li className="py-2 text-ink-500">Nothing marked yet.</li>}
       </ul>
     </>
   );
@@ -176,6 +177,7 @@ function EvidenceBody({ evidence }: Readonly<{ evidence: UseQueryResult<TopicEvi
    only subject figure. Category names are the tutor's own words — rendered,
    never branched on, because they can be renamed tomorrow. */
 const countMistakes = (n: number) => `${n} mistake${n === 1 ? "" : "s"}`;
+const countQuestions = (n: number) => `${n} question${n === 1 ? "" : "s"}`;
 
 function CategoryChips({ categories }: Readonly<{ categories: MistakeTally["categories"] }>) {
   return (
@@ -276,15 +278,14 @@ function MistakeRollupBody({
   if (d.analysed_questions === 0) {
     return (
       <p className="mt-1 max-w-prose text-sm text-ink-500">
-        Nobody has examined this student's work for mistakes — {ABSENT.noEvidence}. An empty record
-        here is not a clean one.
+        This student's work hasn't been checked for mistakes yet.
       </p>
     );
   }
   if (d.total.mistakes === 0) {
     return (
       <p className="mt-1 max-w-prose text-sm text-ink-500">
-        No mistakes recorded in the {d.analysed_questions} questions examined so far.
+        No mistakes in the {countQuestions(d.analysed_questions)} checked so far.
       </p>
     );
   }
@@ -292,14 +293,14 @@ function MistakeRollupBody({
     <>
       <p className="mt-1 flex flex-wrap items-baseline gap-2 text-sm text-ink-700">
         <span>
-          {countMistakes(d.total.mistakes)} across {d.analysed_questions} examined questions
+          {countMistakes(d.total.mistakes)} in {countQuestions(d.analysed_questions)} checked
         </span>
         <span className="text-xs text-ink-500">severity {d.total.severity_total}</span>
         <CategoryChips categories={d.total.categories} />
       </p>
       <TallyList
         title="By topic"
-        note={`Mistakes touching each topic. One mistake on a question that tests several topics is counted under each of them, so these do not add up to ${d.total.mistakes}.`}
+        note="A question can test several topics, so one mistake can count under more than one."
         rows={[
           ...d.topics.map((t) => ({
             key: `topic-${t.topic_id}`,
@@ -315,7 +316,7 @@ function MistakeRollupBody({
       />
       <TallyList
         title="By chapter"
-        note="Mistakes touching each chapter, on the same counting — a mistake spanning two chapters is in both."
+        note="A mistake that spans two chapters counts in both."
         rows={[
           ...d.chapters.map((c) => ({
             key: `chapter-${c.chapter_id}`,

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, expect, test, vi } from "vitest";
@@ -74,21 +74,20 @@ const NO_MISTAKES = {
   chapterless: NO_TALLY,
 };
 
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
+
 afterEach(() => vi.unstubAllGlobals());
 
-test("a topic's evidence that fails to load can be retried in place", async () => {
-  let evidenceFails = true;
+function openTopic(evidence: () => Response) {
   vi.stubGlobal(
     "fetch",
     vi.fn(async (input: RequestInfo | URL) => {
       const path = new URL(String(input), "http://localhost").pathname;
-      const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
       if (path.endsWith("/attendance"))
         return json({ lessons: 0, present: 0, absent: 0, not_taken: 0, rate: null, classes: [] });
       if (path === "/api/v1/readiness/students/2")
         return json({ student_id: 2, student_name: "Sara", subjects: [SUBJECT] });
-      if (path === "/api/v1/readiness/students/2/topics/10/evidence")
-        return evidenceFails ? json({ detail: "boom" }, 500) : json(EVIDENCE);
+      if (path === "/api/v1/readiness/students/2/topics/10/evidence") return evidence();
       if (path === "/api/v1/students/2/mistakes") return json(NO_MISTAKES);
       return json([]);
     }),
@@ -103,12 +102,34 @@ test("a topic's evidence that fails to load can be retried in place", async () =
       </MemoryRouter>
     </QueryClientProvider>,
   );
+}
+
+test("a topic's evidence that fails to load can be retried in place", async () => {
+  let evidenceFails = true;
+  openTopic(() => (evidenceFails ? json({ detail: "boom" }, 500) : json(EVIDENCE)));
 
   fireEvent.click(await screen.findByRole("button", { name: /Atomic structure/ }));
   const retry = await screen.findByRole("button", { name: "Try again" });
-  expect(screen.queryByText(/refresh the page/)).not.toBeInTheDocument();
+  expect(screen.queryByText(/refresh the page/i)).not.toBeInTheDocument();
 
   evidenceFails = false;
   fireEvent.click(retry);
   expect(await screen.findByText("HW3 — Atoms", { exact: false })).toBeInTheDocument();
+});
+
+// A tutor's own guess must never read as marked work (PROD-8).
+test.each([
+  [{ tutor_estimate: false }, "Readiness 40%"],
+  [
+    { tutor_estimate: true, confidence: "low" },
+    "Readiness 40% · not much marked work yet · includes your starting estimate",
+  ],
+  // Unmeasured is said in words, never as 0% (PROD-2).
+  [{ score: null, confidence: "low" }, "Not enough data yet"],
+])("the line above a topic's work says what the score rests on: %o", async (over, line) => {
+  openTopic(() => json({ ...EVIDENCE, ...over }));
+  fireEvent.click(await screen.findByRole("button", { name: /Atomic structure/ }));
+  const heading = await screen.findByText("Behind the score: Atomic structure");
+  const panel = heading.closest("section")!;
+  expect(await within(panel).findByText(line)).toBeInTheDocument();
 });

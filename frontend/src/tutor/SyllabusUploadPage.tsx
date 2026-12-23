@@ -100,10 +100,7 @@ function UploadForm({ onUploaded }: { onUploaded: (id: number) => void }) {
   return (
     <SectionCard>
       <form onSubmit={onSubmit} className="space-y-4">
-        <SectionHeader
-          title="Upload a syllabus"
-          description="The AI drafts the chapters and their topics from the exam board's PDF. You check and edit them, then apply it to use the subject with your classes and homework."
-        />
+        <SectionHeader title="Upload a syllabus" />
         <div className="grid items-start gap-4 sm:grid-cols-2">
           <Field label="Syllabus" hint="The exam board's PDF.">
             <FileInput
@@ -598,7 +595,7 @@ export default function SyllabusUploadPage() {
     <div>
       <PageHeader
         title="Syllabus"
-        description="Upload an exam board's syllabus and the AI drafts its chapters and topics. You check them before they shape teaching plans, readiness and homework."
+        description="Upload the exam board's syllabus. Avora drafts its chapters and topics for you to check."
         back={{ to: "/tutor/subject-setup", label: "Subject setup" }}
       />
 
@@ -613,10 +610,7 @@ export default function SyllabusUploadPage() {
             ) : uploads.isError ? (
               <ErrorState error={uploads.error} onRetry={() => uploads.refetch()} />
             ) : uploads.data?.length === 0 ? (
-              <EmptyState
-                title="No syllabuses uploaded yet."
-                hint="Upload one above to build its chapters and topics."
-              />
+              <EmptyState title="No syllabuses uploaded yet." hint="Upload one above." />
             ) : (
               <ul className="-mx-2 divide-y divide-line">
                 {uploads.data?.map((u) => (
