@@ -256,6 +256,16 @@ test("a blank question is excluded from the total rather than counted as zero", 
   expect(screen.queryByText("8/20")).not.toBeInTheDocument();
 });
 
+test.each([
+  ["high", "Avora is sure"],
+  ["medium", "Avora is fairly sure"],
+  ["low", "Not sure: check this one"],
+])("a %s-confidence mark says: %s", async (ai_confidence, label) => {
+  stubSubmission([mark({ question_id: 1, ai_marks: 8, ai_confidence })]);
+  renderPage();
+  expect(await screen.findByText(label)).toBeInTheDocument();
+});
+
 test("the total states how many questions are still unmarked", async () => {
   stubSubmission([
     mark({ question_id: 1, final_marks: 8 }),

@@ -463,7 +463,7 @@ test("a mark scheme is sent when chosen, the hint changes, and success is announ
   fireEvent.change(inputs[1], {
     target: { files: [new File(["y"], "scheme.pdf", { type: "application/pdf" })] },
   });
-  expect(screen.queryByText(/every one waits for you to check/)).not.toBeInTheDocument();
+  expect(screen.getByText(/Marked to your scheme\./)).toBeInTheDocument();
   const add = screen.getByRole("button", { name: "Add mock" });
   await waitFor(() => expect(add).toBeEnabled());
   fireEvent.click(add);
