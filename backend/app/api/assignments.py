@@ -2,7 +2,7 @@ from datetime import datetime
 from typing import Annotated
 
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile, status
-from sqlalchemy import func, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import selectinload
 
 from app.api.deps import (
@@ -14,12 +14,14 @@ from app.api.deps import (
     resolve_chapter,
 )
 from app.models import (
+    AssessableWork,
     Assignment,
     AssignmentQuestion,
     AssignmentStatus,
     Classified,
     Group,
     Lesson,
+    Mock,
     PastPaper,
     QuestionTopic,
     Submission,
@@ -316,13 +318,29 @@ async def list_group_assignments(
     return out
 
 
+#: Handed-in work that waits on the tutor, whatever kind of work it is.
+_WAITING_ON_TUTOR = (
+    SubmissionStatus.ai_failed,
+    SubmissionStatus.ai_marked,
+    # Auto-marking's review queue: only the uncertain work reaches the tutor now.
+    SubmissionStatus.needs_review,
+)
+
+#: A child whose data is being erased is named in no row (`is_erasing`, in SQL).
+_NOT_ERASING = (User.erasure_requested_at.is_(None), User.deleted_at.is_(None))
+
+#: The rows where something went wrong, listed before work that only waits.
+_FAILURES = ("ai_failed", "extraction_failed")
+
+
 @router.get("/attention", response_model=list[AssignmentAttention])
 async def assignments_needing_attention(
     db: DbSession, user: TutorUser
 ) -> list[AssignmentAttention]:
     """Surfaces work that needs a tutor's eyes: homework or a past paper whose
     questions could not be read, failed marking, or AI-marked submissions still
-    waiting to be finalized."""
+    waiting to be finalized, whether homework, a past paper or a mock. Failures
+    come first."""
     # An admin sees every class in their own organization, never another's
     # (`SEC-7`) — unfiltered, this listed every tenant's stuck homework.
     tutor_groups = select(Group.id).where(Group.organization_id == user.organization_id)
@@ -391,15 +409,8 @@ async def assignments_needing_attention(
             .join(User, User.id == Submission.student_id)
             .where(
                 Assignment.group_id.in_(tutor_groups),
-                Submission.status.in_(
-                    [
-                        SubmissionStatus.ai_failed,
-                        SubmissionStatus.ai_marked,
-                        # Auto-marking's review queue: only the uncertain work
-                        # reaches the tutor now.
-                        SubmissionStatus.needs_review,
-                    ]
-                ),
+                Submission.status.in_(_WAITING_ON_TUTOR),
+                *_NOT_ERASING,
             )
         )
     ).all()
@@ -414,7 +425,71 @@ async def assignments_needing_attention(
                 student_name=student.name,
             )
         )
+    unread_papers = {item.past_paper_id for item in out if item.past_paper_id is not None}
+    out += [
+        item
+        for item in await _papers_and_mocks_waiting(db, user)
+        # The paper's own row is the fix. One bad scan would otherwise add a row
+        # per student, each opening a page with nothing on it to mark.
+        if not (item.reason == "ai_failed" and item.past_paper_id in unread_papers)
+    ]
+    # Stable, so each part keeps its own order. The home shows the first few
+    # rows only, and waiting homework must not push a failure off it.
+    out.sort(key=lambda item: item.reason not in _FAILURES)
     return out
+
+
+async def _papers_and_mocks_waiting(db, user: User) -> list[AssignmentAttention]:
+    """Past papers and mocks handed in and waiting on this tutor, in one query.
+
+    Who sees a row is who may open it (`_tutor_owns` in `api/submissions.py`):
+    a past paper belongs to the organization, a mock to the tutor who set it,
+    and an admin sees both in their own organization. The organization is
+    checked on the parent row and again on the paper or mock that supplies the
+    title, so permission and title cannot come from two different tenants'
+    rows. Work with neither behind it is left out.
+    """
+    org_id = user.organization_id
+    paper = and_(
+        AssessableWork.kind == WorkKind.past_paper,
+        PastPaper.work_id == AssessableWork.id,
+        PastPaper.organization_id == org_id,
+    )
+    mock = and_(
+        AssessableWork.kind == WorkKind.mock,
+        Mock.work_id == AssessableWork.id,
+        Mock.organization_id == org_id,
+    )
+    if user.role != UserRole.admin:
+        mock = and_(mock, Mock.tutor_id == user.id)
+    rows = await db.execute(
+        select(Submission.id, Submission.status, User.name, PastPaper, Mock.id, Mock.title)
+        .join(AssessableWork, AssessableWork.id == Submission.work_id)
+        .outerjoin(PastPaper, paper)
+        .outerjoin(Mock, mock)
+        .join(User, User.id == Submission.student_id)
+        .where(
+            AssessableWork.organization_id == org_id,
+            or_(PastPaper.id.is_not(None), Mock.id.is_not(None)),
+            Submission.status.in_(_WAITING_ON_TUTOR),
+            *_NOT_ERASING,
+        )
+        .order_by(Submission.id)
+    )
+    return [
+        AssignmentAttention(
+            assignment_id=None,
+            past_paper_id=past_paper.id if past_paper else None,
+            mock_id=mock_id,
+            assignment_title=past_paper.display_title if past_paper else mock_title,
+            reason=status_.value,
+            # Neither screen that lists these shows it; the work's own page does.
+            detail=None,
+            submission_id=submission_id,
+            student_name=student_name,
+        )
+        for submission_id, status_, student_name, past_paper, mock_id, mock_title in rows
+    ]
 
 
 @router.get("/{assignment_id}", response_model=AssignmentDetail)

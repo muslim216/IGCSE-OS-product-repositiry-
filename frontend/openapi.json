@@ -1025,7 +1025,7 @@
           "assignments"
         ],
         "summary": "Assignments Needing Attention",
-        "description": "Surfaces work that needs a tutor's eyes: homework or a past paper whose\nquestions could not be read, failed marking, or AI-marked submissions still\nwaiting to be finalized.",
+        "description": "Surfaces work that needs a tutor's eyes: homework or a past paper whose\nquestions could not be read, failed marking, or AI-marked submissions still\nwaiting to be finalized, whether homework, a past paper or a mock. Failures\ncome first.",
         "operationId": "assignments_needing_attention_api_v1_assignments_attention_get",
         "responses": {
           "200": {
@@ -12077,6 +12077,17 @@
             ],
             "title": "Past Paper Id"
           },
+          "mock_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mock Id"
+          },
           "assignment_title": {
             "type": "string",
             "title": "Assignment Title"
@@ -12129,7 +12140,7 @@
           "student_name"
         ],
         "title": "AssignmentAttention",
-        "description": "One thing on the tutor's to-do list that the review queue does not hold.\n\nExactly one of the two ids is set: homework, or a past paper the AI could\nnot read (owner decision, 2026-10-02 \u2014 an unreadable paper is the tutor's to\ncheck and fix). The same shape `ReviewQueueItem` uses for the same choice."
+        "description": "One thing on the tutor's to-do list.\n\nExactly one of the three ids is set: homework, a past paper or a mock, the\nsame shape `ReviewQueueItem` uses. With a `submission_id` it is a student's\nwork on it; without one, the AI could not read the homework or the past\npaper itself (owner decision, 2026-10-02: an unreadable paper is the tutor's\nto check and fix). Work with reason `needs_review` is in the review queue\ntoo, under the same `submission_id`."
       },
       "AssignmentCreate": {
         "properties": {

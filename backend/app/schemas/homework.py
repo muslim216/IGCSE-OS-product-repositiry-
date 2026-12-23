@@ -143,15 +143,19 @@ class AssignmentDetail(BaseModel):
 
 
 class AssignmentAttention(BaseModel):
-    """One thing on the tutor's to-do list that the review queue does not hold.
+    """One thing on the tutor's to-do list.
 
-    Exactly one of the two ids is set: homework, or a past paper the AI could
-    not read (owner decision, 2026-10-02 — an unreadable paper is the tutor's to
-    check and fix). The same shape `ReviewQueueItem` uses for the same choice.
+    Exactly one of the three ids is set: homework, a past paper or a mock, the
+    same shape `ReviewQueueItem` uses. With a `submission_id` it is a student's
+    work on it; without one, the AI could not read the homework or the past
+    paper itself (owner decision, 2026-10-02: an unreadable paper is the tutor's
+    to check and fix). Work with reason `needs_review` is in the review queue
+    too, under the same `submission_id`.
     """
 
     assignment_id: int | None
     past_paper_id: int | None = None
+    mock_id: int | None = None
     assignment_title: str
     reason: str
     detail: str | None
