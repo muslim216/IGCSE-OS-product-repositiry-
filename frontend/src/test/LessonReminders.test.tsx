@@ -196,3 +196,13 @@ test("Not now hides that lesson's reminder under its slot, and the section with 
   rerender(tree());
   expect(screen.queryByText("Starting soon")).toBeNull();
 });
+
+test("a cancel refreshes the week on Today as well as the reminder (T-115)", async () => {
+  stub([REMINDER], { shifted: true, moved: 1, message: null, plan: {} });
+  const client = renderIt();
+  client.setQueryData(["today-overview"], { week_lessons: [] });
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Cancel the Year 11 Chemistry lesson" }),
+  );
+  await waitFor(() => expect(client.getQueryState(["today-overview"])?.isInvalidated).toBe(true));
+});

@@ -231,7 +231,7 @@ test("the tutor home has no violations", async () => {
       </AuthProvider>
     </QueryClientProvider>,
   );
-  await screen.findByText("Physics A");
+  await screen.findByRole("heading", { level: 1, name: "This week" });
   await screen.findByText("Forces worksheet");
   await settled(qc);
   expect(await axeViolations(baseElement)).toEqual([]);

@@ -44,7 +44,14 @@ function Reminder({
         Array.isArray(old) ? old.filter((x) => x.slot_id !== r.slot_id) : old,
       );
       // The plan shifted (or said it could not), so everything reading it is stale.
-      for (const key of [["lesson-reminders"], ["plan", r.group_id], ["next-lesson"], ["today"]]) {
+      // "today" does not prefix-match "today-overview", which holds the week grid.
+      for (const key of [
+        ["lesson-reminders"],
+        ["plan", r.group_id],
+        ["next-lesson"],
+        ["today"],
+        ["today-overview"],
+      ]) {
         queryClient.invalidateQueries({ queryKey: key });
       }
     },
