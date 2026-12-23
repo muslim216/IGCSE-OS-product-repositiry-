@@ -136,7 +136,7 @@ test("topics and chapters render with their counts and category breakdowns", asy
   await waitFor(() => expect(calls).toContain("/api/v1/students/2/mistakes?subject_id=3"));
 
   // `total` is the only subject figure: 5, not the 7 the two topic rows add to.
-  expect(await screen.findByText("5 mistakes across 8 examined questions")).toBeInTheDocument();
+  expect(await screen.findByText("5 mistakes in 8 questions checked")).toBeInTheDocument();
 
   const photosynthesis = screen.getByText("Photosynthesis").closest("li")!;
   expect(photosynthesis).toHaveTextContent("4 mistakes");
@@ -150,7 +150,7 @@ test("topics and chapters render with their counts and category breakdowns", asy
   expect(chapter).toHaveTextContent("Careless 3 · severity 5");
 
   // And the per-topic rows say so themselves, so nobody adds them up.
-  expect(screen.getByText(/do not add up to 5/)).toBeInTheDocument();
+  expect(screen.getByText(/one mistake can count under more than one/)).toBeInTheDocument();
 });
 
 test("no examined work reads as absent, not as a clean record", async () => {
@@ -165,10 +165,10 @@ test("no examined work reads as absent, not as a clean record", async () => {
   });
   renderPage();
 
-  expect(await screen.findByText(new RegExp(ABSENT.noEvidence))).toBeInTheDocument();
+  expect(await screen.findByText(/hasn't been checked for mistakes yet/)).toBeInTheDocument();
   // Nothing anywhere may present this student as having a record at all.
   expect(screen.queryByText(/0 mistakes/)).not.toBeInTheDocument();
-  expect(screen.queryByText(/No mistakes recorded/)).not.toBeInTheDocument();
+  expect(screen.queryByText(/No mistakes in/)).not.toBeInTheDocument();
   expect(screen.queryByText("By topic")).not.toBeInTheDocument();
 });
 
@@ -185,10 +185,10 @@ test("examined work with no mistakes reads as a clean record", async () => {
   renderPage();
 
   expect(
-    await screen.findByText("No mistakes recorded in the 12 questions examined so far."),
+    await screen.findByText("No mistakes in the 12 questions checked so far."),
   ).toBeInTheDocument();
   // Visibly a different answer from the case above, not the same sentence.
-  expect(screen.queryByText(new RegExp(ABSENT.noEvidence))).not.toBeInTheDocument();
+  expect(screen.queryByText(/hasn't been checked for mistakes yet/)).not.toBeInTheDocument();
 });
 
 test("the topicless and chapterless buckets are rendered and labelled", async () => {
@@ -212,7 +212,7 @@ test("a failed request reads as an error, not as an empty or clean record", asyn
   renderPage();
 
   expect(await screen.findByText(new RegExp(ABSENT.loadFailed))).toBeInTheDocument();
-  expect(screen.queryByText(/No mistakes recorded/)).not.toBeInTheDocument();
+  expect(screen.queryByText(/No mistakes in/)).not.toBeInTheDocument();
   expect(screen.queryByText(new RegExp(ABSENT.noEvidence))).not.toBeInTheDocument();
   expect(screen.queryByText("By topic")).not.toBeInTheDocument();
 });
@@ -224,13 +224,13 @@ test("a refetch that fails is reported, not papered over with the last good answ
   // presented as a measurement nobody has just taken.
   const { state } = stub(POPULATED);
   const client = renderPage();
-  await screen.findByText("5 mistakes across 8 examined questions");
+  await screen.findByText("5 mistakes in 8 questions checked");
 
   state.failWith = 500;
   await client.invalidateQueries({ queryKey: ["student-mistakes"] });
 
   await waitFor(() => expect(screen.getByText(new RegExp(ABSENT.loadFailed))).toBeInTheDocument());
-  expect(screen.queryByText("5 mistakes across 8 examined questions")).not.toBeInTheDocument();
+  expect(screen.queryByText("5 mistakes in 8 questions checked")).not.toBeInTheDocument();
   expect(screen.queryByText("By topic")).not.toBeInTheDocument();
 });
 
@@ -258,7 +258,7 @@ test("every subject the student takes gets its own named section", async () => {
 
   // And each section shows its own subject's answer, not the first one's.
   const physics = (await screen.findByText("Mistakes in Physics")).closest("section")!;
-  expect(within(physics).getByText(new RegExp(ABSENT.noEvidence))).toBeInTheDocument();
+  expect(within(physics).getByText(/hasn't been checked for mistakes yet/)).toBeInTheDocument();
   const chemistry = (await screen.findByText("Mistakes in Chemistry")).closest("section")!;
-  expect(within(chemistry).getByText("5 mistakes across 8 examined questions")).toBeInTheDocument();
+  expect(within(chemistry).getByText("5 mistakes in 8 questions checked")).toBeInTheDocument();
 });

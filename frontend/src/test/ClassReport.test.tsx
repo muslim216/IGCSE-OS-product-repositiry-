@@ -194,7 +194,7 @@ test("leads with the plan: countdown, position against it, lessons left and what
   )!;
   expect(within(plan).getByText(/61 days/)).toBeInTheDocument();
   expect(within(plan).getByText("Behind by 2 lessons")).toBeInTheDocument();
-  expect(within(plan).getByText(/8 of 10 lessons dated before today recorded/)).toBeInTheDocument();
+  expect(within(plan).getByText(/8 of 10 lessons so far recorded/)).toBeInTheDocument();
   expect(within(plan).getByText(/12 left in the plan/)).toBeInTheDocument();
   expect(within(plan).getByText(/C2 Bonding/)).toBeInTheDocument();
 
@@ -217,23 +217,23 @@ test("frames chapters against the plan and flags weak topics at the shared thres
   expect(screen.getByText(/3 of 4 planned lessons/)).toBeInTheDocument();
 });
 
-test("mistake patterns and attendance carry their basis; an unmarked learner has no rate", async () => {
+test("mistake patterns and attendance carry their basis; a student with no register has no rate", async () => {
   stub(FULL);
   renderAt("/tutor/reports/5");
-  expect(await screen.findByText(/5 mistakes across 12 analysed questions/)).toBeInTheDocument();
+  expect(await screen.findByText(/5 mistakes in 12 questions checked/)).toBeInTheDocument();
   expect(screen.getByText("60%")).toBeInTheDocument();
-  expect(screen.getByText(/\(3 of 4 marks\)/)).toBeInTheDocument();
+  expect(screen.getByText(/\(3 of 4\)/)).toBeInTheDocument();
   const omar = screen.getByText("Omar Ali").closest("tr")!;
-  expect(omar).toHaveTextContent("not marked yet");
+  expect(omar).toHaveTextContent("no register yet");
 });
 
 test("with no plan and no evidence, every section says what is missing instead of showing zeros", async () => {
   stub(NO_DATA);
   renderAt("/tutor/reports/5");
-  expect(await screen.findByText("No teaching plan accepted yet")).toBeInTheDocument();
+  expect(await screen.findByText("No teaching plan in use yet")).toBeInTheDocument();
   expect(screen.getAllByText(/not enough data yet/i).length).toBeGreaterThanOrEqual(2);
-  expect(screen.getByText(/no marked work has been analysed/)).toBeInTheDocument();
-  expect(screen.getByText("No learners are enrolled yet")).toBeInTheDocument();
+  expect(screen.getByText(/No work was checked for mistakes/)).toBeInTheDocument();
+  expect(screen.getByText("No students have joined yet")).toBeInTheDocument();
   expect(screen.queryByText("0%")).not.toBeInTheDocument();
 });
 

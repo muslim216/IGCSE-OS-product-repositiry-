@@ -83,8 +83,8 @@ function PlanSection({ plan, groupId }: { plan: PlanReport; groupId: number }) {
     return (
       <Section title="Plan & countdown">
         <EmptyState
-          title="No teaching plan accepted yet"
-          hint="This report is built around the plan. Accept one and it shows where the class stands, how many lessons are left and how long until the exam."
+          title="No teaching plan in use yet"
+          hint="Once the class has a plan, this shows whether it is on schedule, how many lessons are left and how long until the exam."
           action={
             <Link to={`/tutor/groups/${groupId}`} className={buttonClasses("secondary", "sm")}>
               Open the class
@@ -95,18 +95,15 @@ function PlanSection({ plan, groupId }: { plan: PlanReport; groupId: number }) {
     );
   }
   return (
-    <Section
-      title="Plan & countdown"
-      description="Counted from the class's accepted teaching plan and the lessons recorded against it."
-    >
+    <Section title="Plan & countdown">
       <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Fact label="Exam countdown">{countdown(plan)}</Fact>
         <Fact label="Against the plan">
           {positionLine(plan)}
           {plan.lessons_due != null && plan.behind_by != null && (
             <span className="block text-xs text-ink-500">
-              {plan.lessons_due - plan.behind_by} of {plural(plan.lessons_due, "lesson")} dated
-              before today recorded
+              {plan.lessons_due - plan.behind_by} of {plural(plan.lessons_due, "lesson")} so far
+              recorded
             </span>
           )}
         </Fact>
@@ -167,7 +164,7 @@ function ChapterCard({ chapter }: { chapter: ChapterReport }) {
             <tr>
               <th className="py-1 pr-2 font-medium">Topic</th>
               <th className="py-1 pr-2 font-medium">Taught</th>
-              <th className="py-1 font-medium">Class mastery</th>
+              <th className="py-1 font-medium">Class average</th>
             </tr>
           </thead>
           <tbody>
@@ -185,8 +182,8 @@ function ChapterCard({ chapter }: { chapter: ChapterReport }) {
                       <span className="tabular-nums">{Math.round(t.avg_score)}%</span>
                       <span className="text-ink-500">
                         {" "}
-                        · {plural(t.student_count ?? 0, "learner")}
-                        {t.includes_tutor_estimate && " · includes a tutor estimate"}
+                        · {plural(t.student_count ?? 0, "student")}
+                        {t.includes_tutor_estimate && " · includes a starting estimate"}
                       </span>
                       {t.weak && <span className="ml-2 font-medium text-risk-600">Weak</span>}
                     </>
@@ -206,7 +203,7 @@ function ChaptersSection({ report }: { report: ClassReport }) {
   return (
     <Section
       title="Chapters & topics"
-      description="What has been taught, from the lessons recorded; mastery is the class average of confident evidence."
+      description="Class averages leave out students with too little marked work on a topic."
     >
       <p className="text-sm text-ink-700">
         {report.weak_topics.length > 0 ? (
@@ -218,7 +215,7 @@ function ChaptersSection({ report }: { report: ClassReport }) {
               .join(", ")}
           </>
         ) : measured ? (
-          `No topic is at or below the weak threshold of ${Math.round(report.weak_threshold)}%.`
+          `No topic is at ${Math.round(report.weak_threshold)}% or below.`
         ) : (
           <>Weak topics: {absent()}</>
         )}
@@ -240,23 +237,20 @@ function MistakesSection({ mistakes }: { mistakes: MistakePatterns }) {
   return (
     <Section
       title="Mistake patterns"
-      description={`Tagged mistakes in marked work analysed since ${shortDay(mistakes.since)}, across this subject for these learners.`}
+      description={`From work checked for mistakes since ${shortDay(mistakes.since)}.`}
     >
       {mistakes.total_mistakes == null ? (
-        <p className="text-sm">
-          {absent()}
-          <span className="text-ink-500"> — no marked work has been analysed in this period.</span>
-        </p>
+        <p className="text-sm">{absent("No work was checked for mistakes in this time.")}</p>
       ) : mistakes.categories.length === 0 ? (
         <p className="text-sm text-ink-700">
-          No mistakes were tagged across {plural(mistakes.analysed_questions, "analysed question")}.
+          No mistakes in {plural(mistakes.analysed_questions, "question")} checked.
         </p>
       ) : (
         <>
           <p className="text-sm text-ink-500">
-            {plural(mistakes.total_mistakes, "mistake")} across{" "}
-            {plural(mistakes.analysed_questions, "analysed question")},{" "}
-            {plural(mistakes.students_affected ?? 0, "learner")} affected.
+            {plural(mistakes.total_mistakes, "mistake")} in{" "}
+            {plural(mistakes.analysed_questions, "question")} checked, by{" "}
+            {plural(mistakes.students_affected ?? 0, "student")}.
           </p>
           <table className="w-full text-left text-sm">
             <thead className="text-xs text-ink-500">
@@ -264,7 +258,7 @@ function MistakesSection({ mistakes }: { mistakes: MistakePatterns }) {
                 <th className="py-1 pr-2 font-medium">Category</th>
                 <th className="py-1 pr-2 font-medium">Mistakes</th>
                 <th className="py-1 pr-2 font-medium">Share</th>
-                <th className="py-1 font-medium">Learners</th>
+                <th className="py-1 font-medium">Students</th>
               </tr>
             </thead>
             <tbody>
@@ -289,10 +283,10 @@ function AttendanceSection({ attendance }: { attendance: AttendanceReport }) {
   return (
     <Section
       title="Attendance"
-      description="From the lesson register. A lesson nobody marked is not taken, never absent."
+      description="Lessons with no register taken don't count against anyone."
     >
       {attendance.learners.length === 0 ? (
-        <EmptyState title="No learners are enrolled yet" />
+        <EmptyState title="No students have joined yet" />
       ) : (
         <>
           <p className="text-sm text-ink-700">
@@ -304,7 +298,7 @@ function AttendanceSection({ attendance }: { attendance: AttendanceReport }) {
                 <span className="font-medium tabular-nums">{pct(attendance.rate)}</span> present
                 <span className="text-ink-500">
                   {" "}
-                  ({attendance.present} of {plural(marked, "mark")})
+                  ({attendance.present} of {marked})
                 </span>
               </>
             )}
@@ -315,7 +309,7 @@ function AttendanceSection({ attendance }: { attendance: AttendanceReport }) {
           <table className="w-full text-left text-sm">
             <thead className="text-xs text-ink-500">
               <tr>
-                <th className="py-1 pr-2 font-medium">Learner</th>
+                <th className="py-1 pr-2 font-medium">Student</th>
                 <th className="py-1 pr-2 font-medium">Present</th>
                 <th className="py-1 pr-2 font-medium">Absent</th>
                 <th className="py-1 pr-2 font-medium">Not taken</th>
@@ -330,7 +324,7 @@ function AttendanceSection({ attendance }: { attendance: AttendanceReport }) {
                   <td className="py-1.5 pr-2 tabular-nums text-ink-700">{l.absent}</td>
                   <td className="py-1.5 pr-2 tabular-nums text-ink-700">{l.not_taken}</td>
                   <td className="py-1.5 tabular-nums text-ink-700">
-                    {l.rate == null ? absent("not marked yet") : pct(l.rate)}
+                    {l.rate == null ? absent("no register yet") : pct(l.rate)}
                   </td>
                 </tr>
               ))}
@@ -403,8 +397,8 @@ export default function ClassReportPage() {
               boundariesMissing={r.boundaries_missing}
             />
             <p className="mt-1 text-xs text-ink-500">
-              Based on {r.students_with_evidence} of {plural(r.member_count, "learner")} with
-              evidence.
+              Readiness scores for {r.students_with_evidence} of {plural(r.member_count, "student")}
+              .
             </p>
           </div>
         </Section>

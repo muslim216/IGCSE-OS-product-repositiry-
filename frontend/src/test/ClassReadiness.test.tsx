@@ -84,7 +84,7 @@ test("colours learners by the backend's band, not a percentage threshold", async
 
   const ayaRow = (await screen.findByText("Aya Hassan")).closest("tr")!;
   expect(within(ayaRow).getByText("At risk")).toBeInTheDocument();
-  expect(within(ayaRow).getByRole("link", { name: /Review evidence/ })).toHaveAttribute(
+  expect(within(ayaRow).getByRole("link", { name: /See their work/ })).toHaveAttribute(
     "href",
     "/tutor/students/9",
   );

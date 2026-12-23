@@ -12,12 +12,13 @@ import { NOT_CALCULATED, VerdictLine } from "./VerdictLine";
    cut-off. */
 
 /** The two markers a topic row can carry, each explained once in words below
-    the list — a tooltip alone is invisible on a phone or tablet. */
-const ESTIMATE_BADGE = "Includes tutor's estimate";
-const LOW_CONFIDENCE_BADGE = "Low confidence";
+    the list: a tooltip alone is invisible on a phone or tablet. The first keeps
+    a tutor's own estimate apart from marked work wherever it shows (PROD-8). */
+export const ESTIMATE_BADGE = "Includes your starting estimate";
+export const LOW_CONFIDENCE_BADGE = "Not much marked work yet";
 
 const CONFIDENCE_NOTE: Record<string, string> = {
-  low: "Early estimate — more work needed to be sure",
+  low: LOW_CONFIDENCE_BADGE,
   medium: "Fairly confident",
   high: "Confident",
   none: "Not enough data yet",
@@ -50,7 +51,7 @@ export function SubjectReadinessCard({
             {subject.is_updating && (
               <span
                 className="text-xs font-medium text-ink-500"
-                title="New evidence has come in — this score is being recalculated."
+                title="New work was marked, so this score is being updated."
               >
                 {ABSENT.updating}
               </span>
@@ -91,7 +92,7 @@ export function SubjectReadinessCard({
       <div aria-live="polite">
         {subject.is_updating && subject.score !== null && (
           <p className="mt-2 text-xs text-brand-700">
-            Showing the last calculated score while a new one is worked out.
+            This is the last score. A new one is on its way.
           </p>
         )}
         {/* The newest run failed and nothing is retrying it: the score above
@@ -125,7 +126,7 @@ export function SubjectReadinessCard({
         <div className="mt-4 max-w-3xl text-sm">
           <p className="flex items-center gap-1.5 text-xs font-medium text-ink-500">
             <Sparkles aria-hidden className="h-3.5 w-3.5 text-ink-500" />
-            AI summary of the evidence — check it against the topics below
+            AI summary. Check it against the topics below.
           </p>
           {subject.rationale && <p className="mt-2 text-ink-700">{subject.rationale}</p>}
           {subject.recommended_revision && (
@@ -165,7 +166,7 @@ export function SubjectReadinessCard({
 
       {subject.topics.length > 0 && (
         <div className="mt-4">
-          <p className="text-sm font-medium text-ink-900">Topic breakdown</p>
+          <p className="text-sm font-medium text-ink-900">All topics</p>
           <ul className="mt-2 space-y-0.5">
             {subject.topics.map((t) => (
               <li key={t.topic_id}>
@@ -196,19 +197,17 @@ export function SubjectReadinessCard({
         <dl className="mt-4 space-y-1 border-t border-line pt-3 text-xs leading-relaxed text-ink-500">
           {anyEstimate && (
             <div>
-              <dt className="inline font-medium text-ink-700">Tutor&apos;s estimate: </dt>
+              <dt className="inline font-medium text-ink-700">{ESTIMATE_BADGE}: </dt>
               <dd className="inline">
-                part of the score is a starting level a tutor entered, not marked work. It counts
-                for less as marked work comes in.
+                the level you gave before work was marked. It counts less as marked work comes in.
               </dd>
             </div>
           )}
           {anyLowConfidence && (
             <div>
-              <dt className="inline font-medium text-ink-700">Low confidence: </dt>
-              {/* "Evidence", not "marked work": a topic resting on the tutor's
-                  estimate alone is low confidence with no marked work at all. */}
-              <dd className="inline">only a little evidence is behind this topic so far.</dd>
+              {/* True of a topic resting on the starting estimate alone, too. */}
+              <dt className="inline font-medium text-ink-700">{LOW_CONFIDENCE_BADGE}: </dt>
+              <dd className="inline">the score can still change a lot.</dd>
             </div>
           )}
         </dl>

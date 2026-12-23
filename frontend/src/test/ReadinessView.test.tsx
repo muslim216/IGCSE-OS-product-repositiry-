@@ -36,10 +36,10 @@ test("shows the score with no updating badge when nothing is queued", () => {
   expect(screen.queryByText("Updating…")).not.toBeInTheDocument();
 });
 
-test("says the score is being recalculated rather than passing it off as current", () => {
+test("says a new score is coming rather than passing it off as current", () => {
   render(<SubjectReadinessCard subject={{ ...base, is_updating: true }} />);
   expect(screen.getByText("Updating…")).toBeInTheDocument();
-  expect(screen.getByText(/last calculated score/)).toBeInTheDocument();
+  expect(screen.getByText(/This is the last score/)).toBeInTheDocument();
   // The last known score is still shown — the page doesn't go blank.
   expect(screen.getByText("72%")).toBeInTheDocument();
 });
@@ -69,7 +69,7 @@ test("labels a topic whose score includes the tutor's estimate", () => {
     tutor_estimate: true,
   };
   render(<SubjectReadinessCard subject={{ ...base, topics: [topic] }} />);
-  expect(screen.getByText("Includes tutor's estimate")).toBeInTheDocument();
+  expect(screen.getByText("Includes your starting estimate")).toBeInTheDocument();
 });
 
 test("says nothing extra when the score is marked work only", () => {
@@ -83,7 +83,7 @@ test("says nothing extra when the score is marked work only", () => {
     tutor_estimate: false,
   };
   render(<SubjectReadinessCard subject={{ ...base, topics: [topic] }} />);
-  expect(screen.queryByText("Includes tutor's estimate")).not.toBeInTheDocument();
+  expect(screen.queryByText("Includes your starting estimate")).not.toBeInTheDocument();
 });
 
 test("labels a focus-on chip whose weak topic rests on the tutor's estimate", () => {
@@ -95,7 +95,7 @@ test("labels a focus-on chip whose weak topic rests on the tutor's estimate", ()
     tutor_estimate: true,
   };
   render(<SubjectReadinessCard subject={{ ...base, weak_topics: [weak] }} />);
-  expect(screen.getByText("Includes tutor's estimate")).toBeInTheDocument();
+  expect(screen.getByText("Includes your starting estimate")).toBeInTheDocument();
 });
 
 test("says nothing extra on the chip when the weak topic is marked work only", () => {
@@ -107,7 +107,7 @@ test("says nothing extra on the chip when the weak topic is marked work only", (
     tutor_estimate: false,
   };
   render(<SubjectReadinessCard subject={{ ...base, weak_topics: [weak] }} />);
-  expect(screen.queryByText("Includes tutor's estimate")).not.toBeInTheDocument();
+  expect(screen.queryByText("Includes your starting estimate")).not.toBeInTheDocument();
 });
 
 test("says so plainly when there is not enough evidence", () => {
@@ -151,11 +151,11 @@ test("markers are explained in words, not left to a tooltip or a bare '?'", () =
   };
   render(<SubjectReadinessCard subject={{ ...base, topics: [topic] }} />);
   expect(screen.queryByText("?")).not.toBeInTheDocument();
-  expect(screen.getByText("Low confidence")).toBeInTheDocument();
-  // "Evidence", never "marked work": this topic is the tutor's estimate alone,
-  // which the backend scores at `low` with no marked work behind it at all.
-  expect(screen.getByText(/only a little evidence/)).not.toHaveTextContent(/marked work/);
-  expect(screen.getByText(/starting level a tutor entered/)).toBeInTheDocument();
+  // True too of a topic resting on the starting estimate alone, which the
+  // backend scores at `low` with no marked work behind it at all.
+  expect(screen.getByText("Not much marked work yet")).toBeInTheDocument();
+  expect(screen.getByText(/the score can still change a lot/)).toBeInTheDocument();
+  expect(screen.getByText(/the level you gave before work was marked/)).toBeInTheDocument();
 });
 
 test("no legend appears when no row carries a marker", () => {
@@ -169,11 +169,11 @@ test("no legend appears when no row carries a marker", () => {
     tutor_estimate: false,
   };
   render(<SubjectReadinessCard subject={{ ...base, topics: [topic] }} />);
-  expect(screen.queryByText(/starting level a tutor entered/)).not.toBeInTheDocument();
-  expect(screen.queryByText(/only a little evidence/)).not.toBeInTheDocument();
+  expect(screen.queryByText(/the level you gave/)).not.toBeInTheDocument();
+  expect(screen.queryByText(/can still change a lot/)).not.toBeInTheDocument();
 });
 
 test("the AI-written explanation is labelled as AI-written", () => {
   render(<SubjectReadinessCard subject={{ ...base, rationale: "Demo data: bonding is weak." }} />);
-  expect(screen.getByText(/AI summary of the evidence/)).toBeInTheDocument();
+  expect(screen.getByText(/AI summary/)).toBeInTheDocument();
 });
