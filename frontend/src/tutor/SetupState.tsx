@@ -63,10 +63,7 @@ export default function SetupState({
   return (
     <>
       {/* Always mounted, so a change after a save is announced. */}
-      <span
-        aria-live="polite"
-        className="rounded-full border border-line px-2 py-0.5 text-xs text-ink-700"
-      >
+      <span aria-live="polite" className="text-xs text-ink-700">
         {prefix ? `${prefix}: ` : ""}
         {stateLabel(found)}
       </span>

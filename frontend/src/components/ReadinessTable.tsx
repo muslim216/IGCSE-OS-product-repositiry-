@@ -125,14 +125,14 @@ export default function ReadinessTable({
               onClick={() => onFilter(tab.id)}
               className={`-mb-px border-b-2 pb-2 text-xs font-medium transition ${
                 filter === tab.id
-                  ? "border-brand-600 text-ink-900"
-                  : "border-transparent text-ink-500 hover:text-ink-900"
+                  ? "border-ink-900 text-ink-900"
+                  : "border-transparent text-ink-500 hover:text-ink-900 forced-colors:border-b-[Canvas]"
               }`}
             >
               {tab.label}
               {/* The count names its unit for a screen reader; sighted readers
                   take it from the tab label and the sentence above. */}
-              <span className="ml-1.5 tabular-nums opacity-70">
+              <span className="ml-1.5 tabular-nums">
                 {counts[tab.id]}
                 <span className="sr-only"> {counts[tab.id] === 1 ? "learner" : "learners"}</span>
               </span>

@@ -250,7 +250,7 @@ function MarkedQuestion({
           {mark.text_summary && <p className="mt-0.5 text-sm text-ink-500">{mark.text_summary}</p>}
         </div>
         {/* A question with no mark says so; it is never shown as 0 (PROD-2). */}
-        <span className="shrink-0 rounded-md bg-surface-muted px-2 py-1 text-sm font-medium tabular-nums text-ink-900">
+        <span className="shrink-0 text-sm font-medium tabular-nums text-ink-900">
           {mark.final_marks === null
             ? "Not marked"
             : `${mark.final_marks} / ${mark.max_marks} ${mark.max_marks === 1 ? "mark" : "marks"}`}

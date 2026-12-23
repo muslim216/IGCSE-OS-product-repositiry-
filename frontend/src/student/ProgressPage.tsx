@@ -42,9 +42,7 @@ const ESTIMATE_BADGE = "Includes tutor's estimate";
 
 function EstimateBadge() {
   return (
-    <span className="ml-2 inline-block rounded-md bg-surface-muted px-1.5 py-0.5 text-[11px] font-medium text-ink-500">
-      {ESTIMATE_BADGE}
-    </span>
+    <span className="ml-2 inline-block text-xs font-medium text-ink-700">{ESTIMATE_BADGE}</span>
   );
 }
 

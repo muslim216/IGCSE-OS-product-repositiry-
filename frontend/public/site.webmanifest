@@ -1,7 +1,7 @@
 {
   "name": "avora",
   "short_name": "avora",
-  "description": "Marking, readiness and reporting for IGCSE tutors.",
+  "description": "Teaching plans, lessons, homework, readiness and parent updates for IGCSE tutors.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#ffffff",

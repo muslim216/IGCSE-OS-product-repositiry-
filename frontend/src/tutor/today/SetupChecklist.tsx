@@ -245,15 +245,12 @@ export default function SetupChecklist({
     );
 
   return (
-    <section
-      aria-labelledby="setup-checklist-heading"
-      className="rounded-xl border border-line bg-surface p-5"
-    >
+    <section aria-labelledby="setup-checklist-heading" className="border-t border-line-strong pt-5">
       <h2
         id="setup-checklist-heading"
         ref={headingRef}
         tabIndex={-1}
-        className="text-lg text-ink-900 focus:outline-none"
+        className="text-xl text-ink-900 focus:outline-none"
       >
         Later, when you want
       </h2>
