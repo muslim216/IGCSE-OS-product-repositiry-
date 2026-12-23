@@ -73,6 +73,7 @@ from app.services.injection_scan import scan_typed_answer
 from app.services.marking import (
     MarkingRetryNotFound,
     MarkingRetryRefused,
+    can_retry_marking,
     queue_marking,
     record_marks_as_evidence,
     retry_marking,
@@ -822,6 +823,7 @@ async def submission_detail(
         # The same rule the redo endpoint raises from, over the mark rows just
         # read — so the button cannot offer what the endpoint would refuse.
         can_redo=await redo_refusal(db, submission, user, mark_rows, parent) is None,
+        can_retry=await can_retry_marking(db, submission, user),
     )
 
 

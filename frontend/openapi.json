@@ -22673,6 +22673,10 @@
           "can_redo": {
             "type": "boolean",
             "title": "Can Redo"
+          },
+          "can_retry": {
+            "type": "boolean",
+            "title": "Can Retry"
           }
         },
         "type": "object",
@@ -22690,7 +22694,8 @@
           "marks",
           "bare_question_count",
           "mistakes_analysed",
-          "can_redo"
+          "can_redo",
+          "can_retry"
         ],
         "title": "SubmissionDetail"
       },

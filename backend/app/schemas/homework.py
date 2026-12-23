@@ -354,6 +354,10 @@ class SubmissionDetail(BaseModel):
     #: predicate that stops a student replacing it, so the button can never
     #: offer what the endpoint would refuse.
     can_redo: bool
+    #: Whether this tutor may send the work back to the AI ("Try marking
+    #: again"). Decided by the rule the retry endpoint enforces, so the button
+    #: is not offered to a colleague who may only open the work.
+    can_retry: bool
 
 
 class MarkUpdate(BaseModel):

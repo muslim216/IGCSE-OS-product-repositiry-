@@ -7805,6 +7805,8 @@ export interface components {
             mistakes_analysed: boolean;
             /** Can Redo */
             can_redo: boolean;
+            /** Can Retry */
+            can_retry: boolean;
         };
         /** SubmissionFileOut */
         SubmissionFileOut: {
