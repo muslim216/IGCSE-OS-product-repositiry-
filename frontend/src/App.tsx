@@ -1,21 +1,18 @@
 import { Navigate, Route, Routes } from "react-router-dom";
 import {
   BookOpen,
-  ClipboardCheck,
   ClipboardList,
-  FileText,
   FolderOpen,
   Gauge,
-  GraduationCap,
   LayoutDashboard,
   Settings as SettingsIcon,
   SlidersHorizontal,
   Home as HomeIcon,
   UserRound,
-  Video,
 } from "lucide-react";
 import { useAuth } from "./auth/AuthContext";
 import type { NavItem } from "./components/AppShell";
+import type { TabItem } from "./components/ui";
 import LoginPage from "./auth/LoginPage";
 import TutorSignupPage from "./auth/TutorSignupPage";
 import JoinPage from "./auth/JoinPage";
@@ -74,6 +71,7 @@ import StudentPastPapersPage from "./student/PastPapersPage";
 import SitPastPaperPage from "./student/SitPastPaperPage";
 import StudentMocksPage from "./student/MocksPage";
 import SitMockPage from "./student/SitMockPage";
+import SectionTabs from "./student/SectionTabs";
 import ParentDashboard from "./parent/ParentDashboard";
 import AccountPage from "./components/AccountPage";
 
@@ -84,19 +82,38 @@ function Home() {
   return user ? <Navigate to={homePathFor(user)} replace /> : <LandingPage />;
 }
 
+// What a student does with their work, and what their tutor has shared. Each tab
+// is a page of its own; the menu item opens the first (T-042).
+const STUDENT_WORK: TabItem[] = [
+  { id: "homework", label: "Homework", to: "/student/homework" },
+  { id: "past-papers", label: "Past papers", to: "/student/past-papers" },
+  { id: "mocks", label: "Mocks", to: "/student/mocks" },
+  { id: "exams", label: "Exams", to: "/student/exams" },
+];
+const STUDENT_MATERIALS: TabItem[] = [
+  { id: "files", label: "Files", to: "/student/files" },
+  { id: "recordings", label: "Recordings", to: "/student/recordings" },
+];
+
 const STUDENT_NAV: NavItem[] = [
   { to: "/student", label: "Home", icon: HomeIcon },
+  {
+    to: "/student/homework",
+    label: "Work",
+    icon: ClipboardList,
+    also: ["/student/homework", "/student/past-papers", "/student/mocks", "/student/exams"],
+  },
   // "Progress", not "Readiness": the destination shows a student their predicted
   // grade beside the average of their marked work and explains the gap. Naming
   // it after the engine that computes one of those numbers described the
   // machinery rather than what the reader gets (UX-25).
   { to: "/student/progress", label: "Progress", icon: Gauge },
-  { to: "/student/homework", label: "Homework", icon: ClipboardList },
-  { to: "/student/past-papers", label: "Past papers", icon: FileText },
-  { to: "/student/mocks", label: "Mocks", icon: ClipboardCheck },
-  { to: "/student/exams", label: "Exams", icon: GraduationCap },
-  { to: "/student/files", label: "Files", icon: FolderOpen },
-  { to: "/student/recordings", label: "Recordings", icon: Video },
+  {
+    to: "/student/files",
+    label: "Materials",
+    icon: FolderOpen,
+    also: ["/student/recordings"],
+  },
 ];
 
 // The tutor's menu (T-092): Today, Students and Library, then the groups
@@ -257,17 +274,21 @@ export default function App() {
           />
           {/* The old Readiness page's URL still lands — no bookmark 404s. */}
           <Route path="/student/readiness" element={<Navigate to="/student/progress" replace />} />
-          <Route path="/student/files" element={<FilesPage />} />
-          <Route path="/student/recordings" element={<RecordingsPage />} />
-          <Route path="/student/homework" element={<HomeworkPage />} />
+          <Route element={<SectionTabs label="Materials" items={STUDENT_MATERIALS} />}>
+            <Route path="/student/files" element={<FilesPage />} />
+            <Route path="/student/recordings" element={<RecordingsPage />} />
+          </Route>
+          <Route element={<SectionTabs label="Work" items={STUDENT_WORK} />}>
+            <Route path="/student/homework" element={<HomeworkPage />} />
+            <Route path="/student/past-papers" element={<StudentPastPapersPage />} />
+            <Route path="/student/mocks" element={<StudentMocksPage />} />
+            <Route path="/student/exams" element={<ExamsPage />} />
+          </Route>
           <Route path="/student/homework/:assignmentId" element={<SubmitHomeworkPage />} />
           {/* Deleted in 0.3 (AV-57). The old URL lands on Home. */}
           <Route path="/student/tutor" element={<Navigate to="/student" replace />} />
-          <Route path="/student/past-papers" element={<StudentPastPapersPage />} />
           <Route path="/student/past-papers/:pastPaperId" element={<SitPastPaperPage />} />
-          <Route path="/student/mocks" element={<StudentMocksPage />} />
           <Route path="/student/mocks/:mockId" element={<SitMockPage />} />
-          <Route path="/student/exams" element={<ExamsPage />} />
           <Route path="/student/weekly/:sendId" element={<WeeklySendPage />} />
           <Route path="/student/account" element={<AccountPage />} />
         </Route>

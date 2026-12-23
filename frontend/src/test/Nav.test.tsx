@@ -56,28 +56,47 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-// The nav renders twice in the DOM (desktop sidebar + mobile top bar, toggled
-// purely via CSS media queries), so every label legitimately matches twice.
-async function expectNavLabel(label: string) {
-  expect((await screen.findAllByText(label)).length).toBeGreaterThan(0);
-}
-
-test("every student destination is reachable from the nav", async () => {
+test("a student's menu is four destinations, and all four fit the phone bar", async () => {
   mockAuthedFetch("student");
   renderApp("/student");
-  for (const label of [
-    "Home",
-    // "Progress", not "Readiness" — the destination is named for what the
-    // reader gets, not for the engine behind one of its numbers.
-    "Progress",
-    "Files",
-    "Recordings",
-    "Homework",
-    "Past papers",
-    "Exams",
-  ]) {
-    await expectNavLabel(label);
-  }
+  const bar = await screen.findByRole("navigation", { name: "Student tabs" });
+  // "Progress", not "Readiness": the destination is named for what the reader
+  // gets, not for the engine behind one of its numbers.
+  expect(
+    within(bar)
+      .getAllByRole("link")
+      .map((l) => l.textContent),
+  ).toEqual(["Home", "Work", "Progress", "Materials"]);
+  expect(within(bar).queryByRole("button", { name: /More/ })).not.toBeInTheDocument();
+});
+
+test.each([
+  ["Work", "/student/homework", ["Homework", "Past papers", "Mocks", "Exams"]],
+  ["Work", "/student/past-papers", ["Homework", "Past papers", "Mocks", "Exams"]],
+  ["Work", "/student/mocks", ["Homework", "Past papers", "Mocks", "Exams"]],
+  ["Work", "/student/exams", ["Homework", "Past papers", "Mocks", "Exams"]],
+  ["Materials", "/student/files", ["Files", "Recordings"]],
+  ["Materials", "/student/recordings", ["Files", "Recordings"]],
+])("%s stays lit on %s, with its tabs above the page", async (item, path, tabs) => {
+  mockAuthedFetch("student");
+  renderApp(path);
+  const section = await screen.findByRole("navigation", { name: item });
+  expect(
+    within(section)
+      .getAllByRole("link")
+      .map((l) => l.textContent),
+  ).toEqual(tabs);
+  expect(within(section).getByRole("link", { current: "page" })).toHaveAttribute("href", path);
+  const bar = screen.getByRole("navigation", { name: "Student tabs" });
+  expect(within(bar).getByRole("link", { current: "page" })).toHaveTextContent(item);
+});
+
+test("one piece of homework keeps Work lit and shows no tabs", async () => {
+  mockAuthedFetch("student");
+  renderApp("/student/homework/3");
+  const bar = await screen.findByRole("navigation", { name: "Student tabs" });
+  expect(within(bar).getByRole("link", { current: "page" })).toHaveTextContent("Work");
+  expect(screen.queryByRole("navigation", { name: "Work" })).not.toBeInTheDocument();
 });
 
 test("the old Readiness URL still lands, on Progress", async () => {
@@ -169,68 +188,10 @@ test("the Past papers page links to Booklets", async () => {
   expect(link).toHaveAttribute("href", "/tutor/booklets");
 });
 
-test("the mobile tab bar carries the main workflow and overflows the rest", async () => {
-  // The bar holds MAX_TABS destinations and folds the remainder into More, so
-  // the thumb reaches the daily loop without the bar becoming a scroll.
-  //
-  // This asserted the bottom-slot item stayed out of the bar until 0.3 deleted
-  // "AI Tutor", which was the only one. AppShell still honours `slot: "bottom"`
-  // — nothing uses it today.
-  mockAuthedFetch("student");
-  renderApp("/student");
-  const tabBar = await screen.findByRole("navigation", { name: "Student tabs" });
-  expect(within(tabBar).getByText("Home")).toBeInTheDocument();
-  // Overflow exists because the student has more destinations than the bar holds.
-  expect(within(tabBar).getByRole("button", { name: /More/ })).toBeInTheDocument();
-});
-
-test("every nav destination remains reachable on mobile via More", async () => {
-  mockAuthedFetch("student");
-  renderApp("/student");
-  const tabBar = await screen.findByRole("navigation", { name: "Student tabs" });
-  fireEvent.click(within(tabBar).getByRole("button", { name: /More/ }));
-  const menu = await screen.findByRole("menu");
-  // The destinations that don't fit the bar are all present in the overflow
-  // sheet — nothing becomes unreachable by being pushed out of it.
-  for (const label of ["Exams", "Files", "Recordings"]) {
-    expect(within(menu).getByText(label)).toBeInTheDocument();
-  }
-});
-
 test("the section index moves focus to the section it names", async () => {
   mockAuthedFetch("tutor");
   renderApp("/tutor/settings");
   const index = await screen.findByRole("navigation", { name: "Settings sections" });
   fireEvent.click(within(index).getByRole("link", { name: "Account and integrations" }));
   await waitFor(() => expect(document.activeElement?.id).toBe("account"));
-});
-
-test("the More button names the current page for a screen reader", async () => {
-  mockAuthedFetch("student");
-  renderApp("/student/exams");
-  const tabBar = await screen.findByRole("navigation", { name: "Student tabs" });
-  const more = within(tabBar).getByRole("button", { name: /^More\s*,\s*current page: Exams$/ });
-  expect(more.textContent).toContain("More");
-});
-
-test("More says nothing extra when the page is not inside it", async () => {
-  mockAuthedFetch("student");
-  renderApp("/student");
-  const tabBar = await screen.findByRole("navigation", { name: "Student tabs" });
-  expect(within(tabBar).getByRole("button", { name: "More" })).toBeInTheDocument();
-});
-
-test("choosing an item closes the More sheet, and Escape returns focus to its button", async () => {
-  mockAuthedFetch("student");
-  renderApp("/student");
-  const tabBar = await screen.findByRole("navigation", { name: "Student tabs" });
-  const more = within(tabBar).getByRole("button", { name: "More" });
-  fireEvent.click(more);
-  await screen.findByRole("menu");
-  fireEvent.keyDown(document, { key: "Escape" });
-  await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
-  expect(more).toHaveFocus();
-  fireEvent.click(more);
-  fireEvent.click(within(await screen.findByRole("menu")).getByRole("menuitem", { name: "Files" }));
-  await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
 });
