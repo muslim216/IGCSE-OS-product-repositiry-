@@ -486,3 +486,31 @@ async def test_the_list_costs_the_same_however_long_it_is(client, tutor, student
     after, rows = await _queries_for(client, url, tutor["headers"])
     assert len(set(_ids(rows))) == len(rows) == 12
     assert after == before
+
+
+# --- Returning work nobody could read ----------------------------------------
+
+
+async def test_work_with_no_questions_cannot_be_returned(
+    client,
+    tutor,
+    student,
+    unreadable_paper,  # noqa: F811
+):
+    """There is no mark to return, and returning it would tell the student it is
+    marked and stop them handing it in again."""
+    assert (await _log_attempt(client, student, unreadable_paper["id"])).status_code == 201
+    assert await process_one_job() is True
+    async with async_session() as session:
+        sid = (await session.scalars(select(Submission.id))).one()
+
+    resp = await client.post(f"{API}/submissions/{sid}/finalize", headers=tutor["headers"])
+
+    assert resp.status_code == 422
+    assert resp.json()["detail"] == (
+        "This work has no questions to mark yet, so there is nothing to return"
+    )
+    async with async_session() as session:
+        submission = await session.get(Submission, sid)
+        assert submission.status is FAILED
+        assert submission.finalized_at is None

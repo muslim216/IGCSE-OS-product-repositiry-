@@ -1040,6 +1040,14 @@ async def finalize_submission(
     if submission.status == SubmissionStatus.finalized:
         raise HTTPException(status.HTTP_409_CONFLICT, "This submission is already finalized")
     marks = await _mark_rows(db, submission, await parent_of(db, submission))
+    if not marks:
+        # A paper the AI could not read has no questions, so nothing below would
+        # be missing: the student would be told it is marked, and could no
+        # longer hand it in again.
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_ENTITY,
+            "This work has no questions to mark yet, so there is nothing to return",
+        )
     missing = [m.number for m in marks if m.final_marks is None]
     if missing:
         raise HTTPException(
