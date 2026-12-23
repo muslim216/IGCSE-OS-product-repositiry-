@@ -30,7 +30,7 @@ function TopicRow({ node, scores }: Readonly<{ node: TopicNode; scores: Map<stri
     <li>
       <div className="flex items-center justify-between gap-3 py-2">
         <span className="min-w-0">
-          <span className="mr-2 font-mono text-xs text-ink-500">{node.code}</span>
+          <span className="mr-2 font-mono text-[13px] text-ink-500">{node.code}</span>
           <span className="text-sm text-ink-700">{node.title}</span>
         </span>
         {/* Every score here is one of the class's weak topics — analytics only
@@ -38,7 +38,7 @@ function TopicRow({ node, scores }: Readonly<{ node: TopicNode; scores: Map<stri
             colour says "weak" truthfully. Banding them by a literal 70/50 cut
             would be a threshold this subject never set (UX-28). */}
         {score !== undefined && (
-          <span className="shrink-0 rounded-full bg-warn-100 px-2 py-0.5 text-xs font-medium tabular-nums text-warn-700">
+          <span className="shrink-0 text-[13px] font-medium tabular-nums text-warn-700">
             {Math.round(score)}% class average
           </span>
         )}
@@ -102,8 +102,8 @@ export function SyllabusCoverage() {
   }
 
   return (
-    <div>
-      <h2 className="text-lg text-ink-900">
+    <SectionCard>
+      <h2 className="text-xl text-ink-900">
         {group.subject.exam_board} {group.subject.code} syllabus
       </h2>
       <p className="mt-0.5 text-sm text-ink-500">
@@ -123,13 +123,13 @@ export function SyllabusCoverage() {
           </Button>
         </div>
       )}
-      <div className="mt-4 rounded-xl border border-line bg-surface px-5 py-2">
+      <div className="mt-3 border-t border-line pt-1">
         <ul>
           {tree.map((node) => (
             <TopicRow key={node.id} node={node} scores={scores} />
           ))}
         </ul>
       </div>
-    </div>
+    </SectionCard>
   );
 }
