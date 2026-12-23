@@ -72,16 +72,16 @@ export default function MarkingRulesPage() {
       setDraft(saved.rules);
       queryClient.invalidateQueries({ queryKey: ["marking-rules", selected] });
       queryClient.invalidateQueries({ queryKey: ["onboarding"] });
-      showToast(saved.configured ? "Marking rules saved." : "Marking rules cleared.");
+      showToast(saved.configured ? "How you mark is saved." : "How you mark is cleared.");
     },
-    onError: (err) => setError(friendlyError(err, "Your rules didn't save. Try again.")),
+    onError: (err) => setError(friendlyError(err, "That didn't save. Try again.")),
   });
 
   const header = (
     <PageHeader
-      title="Marking rules"
+      title="How you mark"
       meta={<SetupState item="marking_rules" />}
-      description="How you want work in a subject marked, in your own words — method marks, units, working, the things you would tell a new tutor. Written once, it applies to every chapter and piece of work in the subject, alongside the exam board's own conventions rather than instead of them."
+      description="Anything you would tell a new teacher before they marked for you."
       back={{ to: "/tutor/subject-setup", label: "Subject setup" }}
     />
   );
@@ -114,7 +114,7 @@ export default function MarkingRulesPage() {
         <SectionCard>
           <EmptyState
             title="No subjects yet."
-            hint="Marking rules are written per subject — add a syllabus first."
+            hint="How you mark belongs to a subject. Add a syllabus first."
           />
         </SectionCard>
       </div>
@@ -129,12 +129,6 @@ export default function MarkingRulesPage() {
       {header}
 
       <div className="space-y-6">
-        <p className="rounded-lg bg-surface-muted p-4 text-sm leading-relaxed text-ink-700">
-          These rules describe <strong>how</strong> work is marked, never <strong>when</strong> a
-          mark counts — that stays as it is, and nothing you write here changes it. Marking reads
-          them on every piece of work in this subject, in the shortened form below.
-        </p>
-
         {!setup && (
           <Field label="Subject" className="max-w-sm">
             <Select
@@ -164,17 +158,17 @@ export default function MarkingRulesPage() {
             under the new subject's id. */}
         {rules.isLoading || (rules.data && rules.data.subject_id !== selected) ? (
           <SectionCard>
-            <SectionSkeleton rows={6} label="Loading the marking rules" />
+            <SectionSkeleton rows={6} label="Loading how you mark" />
           </SectionCard>
         ) : rules.isError || !rules.data ? (
           <ErrorState error={rules.error} onRetry={() => rules.refetch()} />
         ) : (
           <SectionCard className="space-y-4">
             <Field
-              label={`Marking rules for ${rules.data.subject_name}`}
+              label={`How you mark ${rules.data.subject_name}`}
               error={
                 tooLong
-                  ? `That is longer than ${MAX_MARKING_RULES.toLocaleString()} characters — trim it to the rules that change how work is marked.`
+                  ? `That's longer than ${MAX_MARKING_RULES.toLocaleString()} characters. Keep the points that change how work is marked.`
                   : null
               }
             >
@@ -183,7 +177,7 @@ export default function MarkingRulesPage() {
                 disabled={save.isPending}
                 value={draft}
                 onChange={(e) => setDraft(e.target.value)}
-                placeholder="e.g. Award method marks even when the final answer is wrong. A missing unit costs one mark, once per question."
+                placeholder="For example: give method marks even if the final answer is wrong. Take off one mark for a missing unit, once per question."
                 className="leading-relaxed"
               />
             </Field>
@@ -202,7 +196,7 @@ export default function MarkingRulesPage() {
                 // Skippable by design (AV-87) — say so, rather than leaving a
                 // blank box that reads as unfinished setup.
                 <p className="text-xs text-ink-500">
-                  Nothing set for this subject. Leaving it empty is fine.
+                  Leave it empty and work is marked to the mark scheme only.
                 </p>
               )}
             </div>
@@ -218,7 +212,7 @@ export default function MarkingRulesPage() {
             {rules.data.configured && (
               <details className="rounded-lg border border-line bg-surface-muted p-3">
                 <summary className="cursor-pointer text-sm font-medium text-ink-700">
-                  What marking actually reads
+                  The short version used when marking
                 </summary>
                 {rules.data.summary ? (
                   <>
@@ -226,8 +220,8 @@ export default function MarkingRulesPage() {
                       {rules.data.summary}
                     </pre>
                     <p className="mt-2 max-w-prose text-xs text-ink-500">
-                      Your rules, shortened by AI so they fit in every marking request. Edit the box
-                      above if anything is missing — this is rebuilt each time you save.
+                      Your words, shortened by AI. If something is missing, change the box above and
+                      save again.
                     </p>
                   </>
                 ) : (
@@ -235,8 +229,7 @@ export default function MarkingRulesPage() {
                   // spinner to wait on. Marking uses the full text meanwhile
                   // (PROD-2: say what is true rather than showing nothing).
                   <p className="mt-2 max-w-prose text-sm text-ink-500">
-                    Not shortened yet — marking is using your full text above. This usually takes a
-                    moment after saving.
+                    Not ready yet. Until it is, marking uses your full text above.
                   </p>
                 )}
               </details>

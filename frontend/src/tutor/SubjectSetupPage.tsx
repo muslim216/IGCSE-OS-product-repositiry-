@@ -36,8 +36,8 @@ export const SUBJECT_SETUP_SECTIONS = [
   { id: "syllabus", label: "Syllabus" },
   { id: "boundaries", label: "Grade boundaries" },
   { id: "teaching-guidance", label: "Teaching guidance" },
-  { id: "marking-rules", label: "Marking rules" },
-  { id: "mistake-categories", label: "Mistake categories" },
+  { id: "marking-rules", label: "How you mark" },
+  { id: "mistake-categories", label: "Types of mistake" },
   { id: "preferences", label: "Preferences" },
 ] as const;
 
@@ -89,10 +89,7 @@ export default function SubjectSetupPage() {
 
   return (
     <div className="max-w-3xl">
-      <PageHeader
-        title="Subject setup"
-        description="The syllabus, grade boundaries, teaching guidance, marking rules, mistake categories and readiness preferences for each subject you teach."
-      />
+      <PageHeader title="Subject setup" />
 
       {subjects.isLoading ? (
         <div className="mb-6">
@@ -104,15 +101,12 @@ export default function SubjectSetupPage() {
         </div>
       ) : list && list.length === 0 ? (
         <SectionCard className="mb-6">
-          <EmptyState
-            title="No subjects yet."
-            hint="A subject is created by its syllabus. Add one in the Syllabus section below, then set up the rest here."
-          />
+          <EmptyState title="No subjects yet." hint="Add a syllabus below to start one." />
         </SectionCard>
       ) : (
         <Field
           label="Subject"
-          hint="Applies to every section except Syllabus. Preferences can also be set for all subjects."
+          hint="Everything below except the syllabus is for this subject."
           className="mb-6 max-w-sm"
         >
           <Select
@@ -150,10 +144,10 @@ export default function SubjectSetupPage() {
               <Section id="teaching-guidance" label="Teaching guidance">
                 <TeachingGuidancePage key={subjectId} />
               </Section>
-              <Section id="marking-rules" label="Marking rules">
+              <Section id="marking-rules" label="How you mark">
                 <MarkingRulesPage key={subjectId} />
               </Section>
-              <Section id="mistake-categories" label="Mistake categories">
+              <Section id="mistake-categories" label="Types of mistake">
                 <MistakeCategoriesPage key={subjectId} />
               </Section>
               <Section id="preferences" label="Preferences">
