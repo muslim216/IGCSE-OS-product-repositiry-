@@ -128,9 +128,7 @@ function CriterionRow({
           <span className="text-sm text-ink-700">
             {row.score === null ? "Not scored" : `${row.score} / 100`}
           </span>
-          <span className="rounded bg-surface-muted px-1.5 py-0.5 text-[11px] font-medium text-ink-500">
-            Tutor-entered
-          </span>
+          <span className="text-xs font-medium text-ink-700">Tutor-entered</span>
         </div>
       </div>
       {editable && (

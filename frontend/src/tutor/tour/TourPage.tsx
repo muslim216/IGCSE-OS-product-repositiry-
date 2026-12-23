@@ -53,20 +53,14 @@ function StopView({
         <p className="text-sm text-ink-500">
           {index + 1} of {STOPS.length}
         </p>
-        <h1
-          ref={heading}
-          tabIndex={-1}
-          className="mt-1 text-xl font-semibold text-ink-900 outline-none"
-        >
+        <h1 ref={heading} tabIndex={-1} className="mt-1 text-xl text-ink-900 outline-none">
           {stop.title}
         </h1>
         <p className="mt-3 text-[15px] leading-relaxed text-ink-700">{stop.text}</p>
         <p className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1.5 text-sm">
           {stop.flow.map((part, i) => (
             <span key={part} className="inline-flex items-center gap-2">
-              <span className="rounded-full bg-brand-50 px-2.5 py-1 font-medium text-brand-700">
-                {part}
-              </span>
+              <span className="py-1 font-medium text-ink-900">{part}</span>
               {i < stop.flow.length - 1 && (
                 <ArrowRight aria-label="then" className="h-3.5 w-3.5 text-ink-500" />
               )}
@@ -105,11 +99,7 @@ function HowItFits() {
 
   return (
     <div className="mx-auto max-w-2xl py-6">
-      <h1
-        ref={heading}
-        tabIndex={-1}
-        className="text-center text-2xl font-semibold text-ink-900 outline-none"
-      >
+      <h1 ref={heading} tabIndex={-1} className="text-center text-2xl text-ink-900 outline-none">
         How Avora fits together
       </h1>
       <ol className="mt-8 space-y-2">
@@ -126,7 +116,7 @@ function HowItFits() {
             >
               <span
                 className={`grid h-7 w-7 shrink-0 place-items-center rounded-full text-sm font-semibold transition-colors duration-200 ${
-                  reached ? "bg-brand-600 text-white" : "border border-line-strong text-ink-700"
+                  reached ? "bg-brand-600 text-white" : "border border-line-control! text-ink-700"
                 }`}
               >
                 {i + 1}

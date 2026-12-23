@@ -99,13 +99,13 @@ export default function ReviewQueuePage() {
                       </span>
                       <span className="flex shrink-0 items-center gap-3 text-xs">
                         {item.unsure_count > 0 && (
-                          <span className="rounded-full bg-warn-100 px-2 py-0.5 font-medium text-warn-700">
+                          <span className="font-medium text-warn-700">
                             {item.unsure_count} {item.unsure_count === 1 ? "mark" : "marks"} to
                             check
                           </span>
                         )}
                         {item.remark_request_count > 0 && (
-                          <span className="rounded-full bg-remark-100 px-2 py-0.5 font-medium text-remark-600">
+                          <span className="font-medium text-remark-600">
                             {item.remark_request_count} remark request
                             {item.remark_request_count > 1 ? "s" : ""}
                           </span>
@@ -154,7 +154,7 @@ export default function ReviewQueuePage() {
                       {a.student_name && <span className="text-ink-500">{a.student_name}</span>}
                     </span>
                     <span className="flex shrink-0 items-center gap-2 text-xs">
-                      <span className="rounded-full bg-warn-100 px-2 py-0.5 font-medium text-warn-700">
+                      <span className="font-medium text-warn-700">
                         {REASON_LABELS[a.reason] ?? "Needs a look"}
                       </span>
                       <ChevronRight aria-hidden className="h-4 w-4 text-ink-500" />

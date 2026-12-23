@@ -249,11 +249,7 @@ function CriterionItem({
       <div className="min-w-0">
         <p className="text-sm font-medium text-ink-900">
           {criterion.name}
-          {archived && (
-            <span className="ml-2 rounded bg-surface-muted px-1.5 py-0.5 text-xs font-normal text-ink-500">
-              Archived
-            </span>
-          )}
+          {archived && <span className="ml-2 text-xs font-normal text-ink-500">Archived</span>}
         </p>
         <p className="text-xs text-ink-500">
           {subject}
