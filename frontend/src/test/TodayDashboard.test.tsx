@@ -692,7 +692,7 @@ test("an open re-mark request keeps the sign-off back on its own", async () => {
 });
 
 test("a past paper waiting to be marked is in Needs you, though no homework is", async () => {
-  // The attention list and the re-marks name homework only; the count is every kind.
+  // The lists name nothing here, as for a colleague's work; the count is the whole organization's.
   stubFetch({ ...CLEAR_VIEW, review_count: 1 }, null, []);
   renderDashboard();
   expect(await screen.findByRole("link", { name: "1 piece of work to check" })).toHaveAttribute(
