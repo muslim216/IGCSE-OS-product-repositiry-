@@ -62,7 +62,7 @@ export default function TimezoneSetting() {
                 Currently <span className="font-medium text-ink-900">{current}</span>.
               </>
             ) : (
-              "Not set, so your days may be off by one."
+              "Not set, so your days may be off by one day."
             )}
           </p>
 

@@ -130,7 +130,7 @@ function outcomeNotes(outcome: DraftOutcome | null, jobFailed: boolean): Outcome
       tone: "warn",
       text: `${outcome.defaulted_chapters} chapter${
         outcome.defaulted_chapters === 1 ? " has" : "s have"
-      } a standard number of lessons, because Avora couldn't work out how long ${outcome.defaulted_chapters === 1 ? "it needs" : "they need"}.`,
+      } a standard share of the lessons, because Avora couldn't work out how long ${outcome.defaulted_chapters === 1 ? "it needs" : "they need"}.`,
     });
   }
   return notes;

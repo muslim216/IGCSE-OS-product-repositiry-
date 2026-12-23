@@ -97,7 +97,7 @@ function planPosition(plan: PlanFacts): string {
 
 function PlanRows({ plan }: { plan: PlanFacts | null | undefined }) {
   if (!plan) {
-    return <Row label="Teaching plan">No accepted plan for this class</Row>;
+    return <Row label="Teaching plan">No teaching plan in use for this class</Row>;
   }
   const next = chapterName(plan.next_chapter);
   return (

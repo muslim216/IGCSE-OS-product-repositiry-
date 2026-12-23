@@ -683,7 +683,7 @@ test("a live category is not labelled archived while the category list is loadin
   );
   renderPage();
 
-  const picker = await screen.findByLabelText("Mistake category");
+  const picker = await screen.findByLabelText("Type of mistake");
   expect(picker).toHaveDisplayValue("careless");
   expect(screen.queryByDisplayValue("careless (archived)")).not.toBeInTheDocument();
   expect(
@@ -737,7 +737,7 @@ test("retagging does not discard marks the tutor has typed but not saved", async
   const feedback = (await screen.findAllByPlaceholderText("Feedback for the student"))[1];
   fireEvent.change(feedback, { target: { value: "Show your working" } });
 
-  const picker = await screen.findByLabelText("Mistake category");
+  const picker = await screen.findByLabelText("Type of mistake");
   await pickCategory(picker, "2");
   await waitFor(() => expect(revisions).toHaveLength(1));
 
@@ -771,7 +771,7 @@ test("every tag on a question is shown, not just the last one", async () => {
   );
   renderPage();
 
-  const pickers = await screen.findAllByLabelText("Mistake category");
+  const pickers = await screen.findAllByLabelText("Type of mistake");
   expect(pickers).toHaveLength(2);
   expect(pickers[0]).toHaveDisplayValue("careless");
   expect(pickers[1]).toHaveDisplayValue("method");
@@ -833,7 +833,7 @@ test("an AI mark still waiting for the tutor's sign-off is not shown as counted"
   ]);
   renderPage();
 
-  await screen.findByText("Some marks to check");
+  await screen.findByText("Marks to check");
   expect(screen.queryByText("Counted")).toBeNull();
 });
 

@@ -409,7 +409,7 @@ export default function BookletsPage() {
             <p className="text-sm text-ink-500">
               {markScheme
                 ? "The mark schemes are checked against the papers, and you're told if they disagree."
-                : "No mark schemes? You'll check each mark yourself."}{" "}
+                : "No mark schemes? Check the page numbers carefully, because nothing else will catch a wrong one."}{" "}
               Students can open the booklet but never the mark schemes.
             </p>
 

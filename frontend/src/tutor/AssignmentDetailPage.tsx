@@ -402,7 +402,7 @@ export default function AssignmentDetailPage() {
                             Official
                           </span>
                         ) : (
-                          <span className="text-warn-700">None: you mark this one</span>
+                          <span className="text-warn-700">None: check this mark closely</span>
                         )}
                       </td>
                       <td className="py-2">
@@ -469,7 +469,8 @@ export default function AssignmentDetailPage() {
           )}
           {editable && (
             <p className="mt-3 text-xs text-ink-500">
-              Avora marks the questions that have a mark scheme. The rest wait for you.
+              Avora suggests a mark for every question. Where there's no mark scheme, check it
+              closely.
             </p>
           )}
         </SectionCard>

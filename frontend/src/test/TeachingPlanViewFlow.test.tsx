@@ -191,7 +191,9 @@ test("AI weights with defaulted chapters warn and mark the rows", async () => {
     ),
   }));
   renderView();
-  expect(await screen.findByText(/1 chapter has a standard number of lessons/)).toBeInTheDocument();
+  expect(
+    await screen.findByText(/1 chapter has a standard share of the lessons/),
+  ).toBeInTheDocument();
   expect(screen.getByText("default share")).toBeInTheDocument();
 });
 

@@ -42,8 +42,8 @@ const CONFIDENCE_STYLE: Record<string, string> = {
 
 const CONFIDENCE_LABEL: Record<string, string> = {
   high: "Avora is sure",
-  medium: "Avora is sure",
-  low: "Not sure: hard to read",
+  medium: "Avora is fairly sure",
+  low: "Not sure: check this one",
   unsure: "No mark scheme: your call",
   tutor_only: "No mark scheme: your call",
 };
@@ -54,7 +54,7 @@ const STATUS_BADGE: Record<string, { label: string; classes: string }> = {
   marking: { label: "Being marked", classes: "text-ink-700" },
   ai_marked: { label: "Marked, not returned yet", classes: "bg-warn-100 text-warn-700" },
   ai_failed: { label: "Avora couldn't mark this", classes: "bg-risk-100 text-risk-600" },
-  needs_review: { label: "Some marks to check", classes: "bg-warn-100 text-warn-700" },
+  needs_review: { label: "Marks to check", classes: "bg-warn-100 text-warn-700" },
   auto_finalized: { label: "Marked automatically", classes: "bg-ok-100 text-ok-700" },
   finalized: { label: "Returned", classes: "bg-ok-100 text-ok-700" },
 };
@@ -896,7 +896,7 @@ function MistakeTag({
             hairline, under the 3:1 a control's edge needs. */}
         <select
           className="avora-control rounded border bg-surface px-2 py-1 text-sm disabled:opacity-50"
-          aria-label="Mistake category"
+          aria-label="Type of mistake"
           value={mistake.category_id}
           disabled={revise.isPending || !canPickCategory}
           onChange={(e) =>

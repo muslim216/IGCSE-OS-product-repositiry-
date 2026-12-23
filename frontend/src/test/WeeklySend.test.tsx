@@ -215,7 +215,7 @@ test("a class with nothing measured says so in words, never as zeros", async () 
   stub(TUTOR);
   renderAt("/tutor/weekly/7");
   const card = (await screen.findByRole("heading", { name: "Phys Y11" })).closest("section")!;
-  expect(card).toHaveTextContent("No accepted plan for this class");
+  expect(card).toHaveTextContent("No teaching plan in use for this class");
   expect(card).toHaveTextContent("not enough data yet");
   expect(card).toHaveTextContent("No lessons this week");
   expect(card).toHaveTextContent("None set or due this week");
