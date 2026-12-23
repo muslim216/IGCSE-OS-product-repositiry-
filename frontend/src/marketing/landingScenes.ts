@@ -29,7 +29,7 @@ import {
   trace,
   vane,
   type Point,
-} from "./engraving";
+} from "../lib/engraving";
 import { PLAN, STUDENTS } from "./landingContent";
 
 type Ctx = CanvasRenderingContext2D;

@@ -172,12 +172,11 @@ test("with no classes the surface offers the one useful action", async () => {
   stubFetch(EMPTY_VIEW);
   renderDashboard();
   // Reached only when the onboarding read says the tutor is out of the flow yet
-  // there is no class (or the read failed): a plain statement and one link.
-  expect(await screen.findByText("No classes yet.")).toBeInTheDocument();
-  expect(screen.getByRole("link", { name: "Open Subject setup" })).toHaveAttribute(
-    "href",
-    "/tutor/subject-setup",
-  );
+  // there is no class (or the read failed): one thing to do, and one link.
+  expect(
+    await screen.findByRole("heading", { name: "Set up your first class" }),
+  ).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Start" })).toHaveAttribute("href", "/tutor/start");
 });
 
 test("the page is dated in the organization's day, the one its lessons were chosen in", async () => {
@@ -660,6 +659,55 @@ test("the sign-off never prints while a lesson or a chapter is still in Needs yo
   ).toBeInTheDocument();
   await bothReadsAnswered();
   expect(screen.queryByText("That's everything. Enjoy your day.")).not.toBeInTheDocument();
+});
+
+const CLEAR_VIEW = {
+  ...ONE_CLASS,
+  classes: [classRow({ status: "on_track", predicted_grade: "8", score: 82 })],
+  lessons: [],
+  review_count: 0,
+} as TodayView;
+
+test("an open re-mark request keeps the sign-off back on its own", async () => {
+  stubFetch(
+    CLEAR_VIEW,
+    null,
+    [],
+    overviewWith({
+      remarks: [
+        {
+          submission_id: 7,
+          assignment_title: "Forces worksheet",
+          student_name: "Aya Hassan",
+          group_name: "Physics A",
+          reason: null,
+        },
+      ],
+    }),
+  );
+  renderDashboard();
+  expect(await screen.findByRole("link", { name: "Forces worksheet" })).toBeInTheDocument();
+  await bothReadsAnswered();
+  expect(screen.queryByText("That's everything. Enjoy your day.")).not.toBeInTheDocument();
+});
+
+test("a past paper waiting to be marked is in Needs you, though no homework is", async () => {
+  // The attention list and the re-marks name homework only; the count is every kind.
+  stubFetch({ ...CLEAR_VIEW, review_count: 1 }, null, []);
+  renderDashboard();
+  expect(await screen.findByRole("link", { name: "1 piece of work to check" })).toHaveAttribute(
+    "href",
+    "/tutor/review",
+  );
+  await bothReadsAnswered();
+  expect(screen.queryByText("That's everything. Enjoy your day.")).not.toBeInTheDocument();
+});
+
+test("when the list of work can't be loaded, the count of it still shows", async () => {
+  stubFetch({ ...CLEAR_VIEW, review_count: 2 }, null, "fail");
+  renderDashboard();
+  expect(await screen.findByText("Couldn't check what needs you.")).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "2 pieces of work to check" })).toBeInTheDocument();
 });
 
 test("a lesson still on today keeps the sign-off back, counted from the agenda (T-083)", async () => {

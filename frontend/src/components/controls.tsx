@@ -24,10 +24,10 @@ export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
 export type ButtonSize = "sm" | "md" | "lg";
 
 const VARIANTS: Record<ButtonVariant, string> = {
-  primary: "bg-brand-600 text-canvas shadow-[0_1px_0_rgba(24,24,27,0.12)] hover:bg-brand-700",
+  primary: "bg-brand-600 text-canvas hover:bg-brand-700",
   // `avora-control` carries the edge colour — see index.css for why a
   // `border-line-control` utility cannot.
-  secondary: "avora-control border bg-surface text-ink-900 hover:bg-brand-50",
+  secondary: "avora-control border bg-surface text-ink-900 hover:bg-surface-muted",
   // `avora-btn-flat`: no hover shadow, and a pressed fill instead (index.css).
   ghost: "avora-btn-flat text-ink-700 hover:bg-surface-muted hover:text-ink-900",
   danger: "bg-risk-600 text-canvas hover:opacity-90",

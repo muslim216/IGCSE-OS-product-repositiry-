@@ -1,4 +1,4 @@
-import { Navigate, useLocation } from "react-router-dom";
+import { Link, Navigate, useLocation } from "react-router-dom";
 import TimezoneSetting from "./TimezoneSetting";
 import CustomCriteriaSetting from "./CustomCriteriaSetting";
 import IntegrationsSetting from "./IntegrationsSetting";
@@ -55,6 +55,12 @@ export default function SettingsPage() {
       <div className="mb-6 flex flex-wrap items-center gap-2 text-sm text-ink-500 empty:hidden">
         <SetupState account prefix="Weekly send day and AI language" />
       </div>
+      <p className="mb-6 text-sm">
+        <Link to="/tutor/tour" className="font-medium text-brand-600 hover:text-brand-700">
+          Take the tour again
+        </Link>{" "}
+        <span className="text-ink-500">A short look round, on a sample class.</span>
+      </p>
       <SectionIndex label="Settings sections" sections={SETTINGS_SECTIONS} />
       <div className="space-y-10">
         <PlainSection id="messages" label="Messages">

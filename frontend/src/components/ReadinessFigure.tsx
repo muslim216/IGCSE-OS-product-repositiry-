@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { ABSENT } from "../lib/labels";
 import { subjectSetupPath } from "../lib/subjectSetup";
+import { Feather } from "./drawings";
 import { StatusBadge, type ReadinessStatus } from "./ui";
 
 /**
@@ -41,6 +42,10 @@ export default function ReadinessFigure({
       ? "font-display text-2xl font-semibold text-ink-900"
       : "font-display text-[15px] text-ink-900";
 
+  // Only for a measured score, or for none at all: a grade typed in without a
+  // score has nothing to fill a feather with.
+  const feather = score !== null || !hasAnything;
+
   const parts: { key: string; node: JSX.Element }[] = [];
   if (grade !== null) {
     parts.push({
@@ -66,6 +71,7 @@ export default function ReadinessFigure({
 
   return (
     <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+      {feather && <Feather score={score} size={size === "lg" ? "md" : "sm"} />}
       {parts.map((p, i) => (
         <span key={p.key} className="inline-flex items-center gap-2">
           {i > 0 && (

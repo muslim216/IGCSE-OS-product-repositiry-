@@ -119,6 +119,7 @@ function lessonRow(b: BehindClass, today: string) {
 export default function NeedsYou({
   items,
   remarks,
+  reviewCount = 0,
   behind = [],
   prompts = [],
   dismissals,
@@ -126,6 +127,10 @@ export default function NeedsYou({
 }: Readonly<{
   items: AssignmentAttention[];
   remarks: RemarkItem[];
+  /** How many pieces the review page lists, of every kind. The two lists above
+      name homework only, so a past paper or a mock waiting to be marked is known
+      here by this number alone. */
+  reviewCount?: number;
   behind?: BehindClass[];
   prompts?: ChapterPrompt[];
   dismissals?: Dismissals;
@@ -142,7 +147,9 @@ export default function NeedsYou({
   // request: the queue row alone would only say "some marks need your decision".
   const remarked = new Set(remarks.map((r) => r.submission_id));
   const rest = items.filter((i) => !i.submission_id || !remarked.has(i.submission_id));
-  const marking = remarks.length + rest.length;
+  const listed = remarks.length + rest.filter((i) => i.reason === "needs_review").length;
+  const unlisted = Math.max(0, reviewCount - listed);
+  const marking = remarks.length + rest.length + unlisted;
   const waiting = behind.length + marking + shownPrompts.length;
   if (waiting === 0) return null;
   const shownRemarks = remarks.slice(0, SHOWN);
@@ -183,6 +190,19 @@ export default function NeedsYou({
             verb="Check"
           />
         ))}
+        {/* With named rows above it, "See all" carries the rest. */}
+        {unlisted > 0 && marking === unlisted && (
+          <Row
+            kind="check"
+            to="/tutor/review"
+            title={
+              unlisted === 1 ? "1 piece of work to check" : `${unlisted} pieces of work to check`
+            }
+            detail=""
+            when="Waiting for you"
+            verb="Check"
+          />
+        )}
         {shownPrompts.map((p) => (
           <Row
             key={`prompt-${p.group_id}-${p.chapter_id}`}
@@ -204,7 +224,7 @@ export default function NeedsYou({
           />
         ))}
       </ul>
-      {marking > shownRemarks.length + shownRest.length && (
+      {marking > unlisted && marking > shownRemarks.length + shownRest.length && (
         <Link
           to="/tutor/review"
           className="block border-t border-line px-2 py-3 text-sm font-medium text-brand-600 hover:bg-surface-muted"

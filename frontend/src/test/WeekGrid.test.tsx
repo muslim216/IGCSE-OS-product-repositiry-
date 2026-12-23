@@ -59,3 +59,12 @@ test("each How did it go? says which lesson it means", () => {
     list.getByRole("link", { name: "How did it go? Chemistry B, Tue 6 Oct" }),
   ).toBeInTheDocument();
 });
+
+test("a week with no lessons says so", () => {
+  render(
+    <MemoryRouter>
+      <WeekGrid weekStart="2026-10-05" today="2026-10-07" classes={[]} lessons={[]} />
+    </MemoryRouter>,
+  );
+  expect(screen.getByText("No lessons this week.")).toBeInTheDocument();
+});

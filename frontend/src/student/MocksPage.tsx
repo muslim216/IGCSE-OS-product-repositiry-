@@ -76,14 +76,14 @@ export default function MocksPage() {
                       sends their own status on the row, so the list does not
                       ask once per mock. */}
                         {m.my_submission_status ? (
-                          <div className="mt-3 inline-flex items-center gap-1.5 rounded-md bg-ok-100 px-2 py-0.5 text-xs font-medium text-ok-700">
+                          <span className="mt-3 inline-flex items-center gap-1.5 rounded-md bg-ok-100 px-2 py-0.5 text-xs font-medium text-ok-700">
                             <CheckCircle2 aria-hidden className="h-3.5 w-3.5" />
                             You have handed this in
-                          </div>
+                          </span>
                         ) : (
-                          <div className="mt-3 inline-block rounded-md bg-surface-muted px-2 py-0.5 text-xs font-medium text-ink-700">
+                          <span className="mt-3 inline-block py-0.5 text-xs font-medium text-ink-700">
                             Not handed in yet
-                          </div>
+                          </span>
                         )}
                       </Link>
                     </li>

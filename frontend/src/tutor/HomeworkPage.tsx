@@ -44,9 +44,7 @@ function HomeworkRow({ row, timeZone }: { row: TutorHomework; timeZone: string |
           {progress && <span className="block text-sm text-ink-700">{progress}</span>}
         </span>
         <span className="flex shrink-0 items-center gap-2">
-          <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${status.classes}`}>
-            {status.label}
-          </span>
+          <span className={`py-0.5 text-xs font-medium ${status.classes}`}>{status.label}</span>
           <ChevronRight aria-hidden className="h-4 w-4 text-ink-500" />
         </span>
       </Link>

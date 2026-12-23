@@ -6,6 +6,7 @@ import { SubjectReadinessCard } from "../../components/ReadinessView";
 import CustomCriteriaPanel from "../../components/CustomCriteriaPanel";
 import AttendancePanel from "../../components/AttendancePanel";
 import { ABSENT, sourceLabel } from "../../lib/labels";
+import { Feather } from "../../components/drawings";
 import { EmptyState, SectionCard } from "../../components/ui";
 import { Button } from "../../components/controls";
 import { SectionSkeleton } from "../../components/page";
@@ -38,6 +39,7 @@ export default function ProgressTab({
       {r.subjects.length === 0 && (
         <SectionCard>
           <EmptyState
+            art={<Feather score={null} />}
             title="No readiness yet"
             hint="Readiness appears once this student's work is marked."
           />
