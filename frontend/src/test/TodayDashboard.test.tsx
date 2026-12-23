@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
@@ -71,6 +71,7 @@ function stubFetch(
   narrative: string | null = null,
   attention?: unknown[] | "fail",
   overview: TodayOverview | "fail" = EMPTY_OVERVIEW,
+  { reminders = [], homeFails = false }: { reminders?: unknown[]; homeFails?: boolean } = {},
 ) {
   vi.stubGlobal(
     "fetch",
@@ -95,6 +96,8 @@ function stubFetch(
         if (overview === "fail") return new Response("{}", { status: 500 });
         return json(overview);
       }
+      if (url.includes("/api/v1/today/reminders")) return json(reminders);
+      if (url.includes("/api/v1/today") && homeFails) return new Response("{}", { status: 500 });
       if (url.includes("/api/v1/today")) return json(view);
       if (url.includes("/assignments/attention")) {
         if (attention === "fail") return new Response("{}", { status: 500 });
@@ -115,11 +118,12 @@ function stubFetch(
   );
 }
 
+let lastClient: QueryClient;
+
 function renderDashboard() {
+  lastClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
-    <QueryClientProvider
-      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
-    >
+    <QueryClientProvider client={lastClient}>
       <AuthProvider>
         <MemoryRouter initialEntries={["/tutor"]}>
           <App />
@@ -155,156 +159,13 @@ test("a clear day ends with a sentence and renders no empty panels", async () =>
   );
   renderDashboard();
 
-  expect(await screen.findByText("Your classes are running well.")).toBeInTheDocument();
+  // The board's heading: the date above it, and "This week", not a verdict.
+  expect(await screen.findByRole("heading", { level: 1, name: "This week" })).toBeInTheDocument();
   expect(await screen.findByText("That's everything. Enjoy your day.")).toBeInTheDocument();
   // NEEDS YOU is not rendered at all when nothing needs them (UX-29).
   expect(screen.queryByText("Needs you")).not.toBeInTheDocument();
   // No fabricated zero anywhere.
   expect(screen.queryByText("0%")).not.toBeInTheDocument();
-});
-
-test("every class gets its own card, in the strip's order", async () => {
-  const classes = Array.from({ length: 8 }, (_, i) =>
-    classRow({
-      group_id: i + 1,
-      name: `Class ${i + 1}`,
-      status: "on_track",
-      predicted_grade: "8",
-      awaiting_review_count: 0,
-    }),
-  );
-  stubFetch({
-    classes,
-    lessons: [],
-    review_count: 0,
-    class_count: 8,
-    joined_student_count: 80,
-    classes_with_evidence: 8,
-  });
-  renderDashboard();
-
-  // One card per class: nothing collapsed or hidden.
-  const links = await screen.findAllByRole("link", { name: /^Class \d$/ });
-  expect(links.map((l) => l.textContent)).toEqual(
-    Array.from({ length: 8 }, (_, i) => `Class ${i + 1}`),
-  );
-  expect(links[0]).toHaveAttribute("href", "/tutor/groups/1");
-});
-
-test("the verdict counts classes needing attention, in words", async () => {
-  stubFetch({
-    classes: [
-      classRow({ group_id: 1, name: "A", status: "at_risk" }),
-      classRow({ group_id: 2, name: "B", status: "at_risk" }),
-      classRow({ group_id: 3, name: "C", status: "on_track" }),
-    ],
-    lessons: [],
-    review_count: 0,
-    class_count: 3,
-    joined_student_count: 30,
-    classes_with_evidence: 3,
-  });
-  renderDashboard();
-  expect(await screen.findByText("Two classes need attention.")).toBeInTheDocument();
-});
-
-test("a zero-count clause is omitted rather than rendered as 0", async () => {
-  stubFetch(
-    {
-      classes: [classRow({ status: "on_track", awaiting_review_count: 0 })],
-      lessons: [
-        {
-          id: 1,
-          group_id: 5,
-          group_name: "Physics A",
-          subject_name: "Physics",
-          weekday: 2,
-          start_time: "16:00:00",
-          duration_min: 60,
-          title: null,
-        },
-      ],
-      review_count: 0,
-      class_count: 1,
-      joined_student_count: 11,
-      classes_with_evidence: 1,
-    },
-    null,
-    undefined,
-    overviewWith({ agenda: [agendaItem()] }),
-  );
-  renderDashboard();
-
-  // The lessons clause renders once the agenda has; the marking clause is
-  // absent, not "0 pieces".
-  expect(await screen.findByText("16:00")).toBeInTheDocument();
-  expect(screen.getByText("One lesson today")).toBeInTheDocument();
-  expect(screen.queryByText(/0 pieces/)).not.toBeInTheDocument();
-  expect(screen.queryByText(/zero/i)).not.toBeInTheDocument();
-});
-
-test("a class without evidence says so in words, never a zero or an empty bar", async () => {
-  stubFetch({
-    classes: [
-      classRow({ score: null, predicted_grade: null, status: null, students_with_evidence: 0 }),
-    ],
-    lessons: [],
-    review_count: 0,
-    class_count: 1,
-    joined_student_count: 11,
-    classes_with_evidence: 0,
-  });
-  renderDashboard();
-
-  expect(await screen.findByText("Nothing marked yet.")).toBeInTheDocument();
-  expect(await screen.findByText("Not enough data yet")).toBeInTheDocument();
-  expect(screen.queryByText("0%")).not.toBeInTheDocument();
-});
-
-test("a subject with no boundaries offers the action that fixes it", async () => {
-  stubFetch({
-    classes: [
-      classRow({ status: null, predicted_grade: null, boundaries_missing: true, score: 70 }),
-    ],
-    lessons: [],
-    review_count: 0,
-    class_count: 1,
-    joined_student_count: 11,
-    classes_with_evidence: 1,
-  });
-  renderDashboard();
-
-  expect(await screen.findByText("no grade boundaries set")).toBeInTheDocument();
-  expect(screen.getByText("Set them →")).toBeInTheDocument();
-});
-
-test("WHAT CHANGED reads the stored narrative, present on open", async () => {
-  stubFetch(
-    {
-      classes: [classRow()],
-      lessons: [],
-      review_count: 1,
-      class_count: 1,
-      joined_student_count: 11,
-      classes_with_evidence: 1,
-    },
-    "Bonding is the sticking point this week.",
-  );
-  renderDashboard();
-  expect(await screen.findByText("Bonding is the sticking point this week.")).toBeInTheDocument();
-});
-
-test("no narrative yet states the absence rather than rendering an empty panel", async () => {
-  stubFetch({
-    classes: [classRow()],
-    lessons: [],
-    review_count: 1,
-    class_count: 1,
-    joined_student_count: 11,
-    classes_with_evidence: 1,
-  });
-  renderDashboard();
-  expect(await screen.findByText("Nothing new since yesterday.")).toBeInTheDocument();
 });
 
 test("with no classes the surface offers the one useful action", async () => {
@@ -367,10 +228,11 @@ test("no student is named outside the review list", async () => {
   });
   renderDashboard();
 
-  // Wait for the strip itself (a class name only the aggregate supplies).
-  await screen.findByText("Chem B");
-  // The class strip carries class names, never a roster of learners.
-  expect(screen.queryByText("Aya Hassan")).not.toBeInTheDocument();
+  await screen.findByRole("heading", { level: 1, name: "This week" });
+  await screen.findByRole("heading", { name: /Needs you/ });
+  // Needs you names the work; the student is named only on its own row there.
+  const needsYou = screen.getByRole("heading", { name: /Needs you/ }).closest("section")!;
+  for (const el of screen.getAllByText(/Aya Hassan/)) expect(needsYou).toContainElement(el);
 });
 
 test("an unreadable past paper under NEEDS YOU links to the shelf that fixes it", async () => {
@@ -402,7 +264,7 @@ test("an unreadable past paper under NEEDS YOU links to the shelf that fixes it"
 
   const link = await screen.findByRole("link", { name: /0620_w26_qp_21\.pdf/ });
   expect(link).toHaveAttribute("href", "/tutor/past-papers#paper-9");
-  expect(link).toHaveTextContent("past paper");
+  expect(link.closest("li")).toHaveTextContent("past paper");
   expect(screen.getByText("Couldn't read the questions")).toBeInTheDocument();
   // Something needs the tutor, so the day is not called clear.
   expect(screen.queryByText("That's everything. Enjoy your day.")).not.toBeInTheDocument();
@@ -423,46 +285,6 @@ const ONE_CLASS: TodayView = {
 
 function overviewWith(over: Partial<TodayOverview>): TodayOverview {
   return { ...EMPTY_OVERVIEW, ...over };
-}
-
-function card(over: Partial<TodayOverview["classes"][number]> = {}) {
-  return {
-    group_id: 5,
-    plan_state: "on_track",
-    plan_chapter_code: "2",
-    plan_chapter_title: "Bonding",
-    plan_missed: 0,
-    readiness_direction: null,
-    readiness_compared_count: 0,
-    last_lesson: null,
-    homework_out: 0,
-    homework_missing: 0,
-    attention: null,
-    ...over,
-  };
-}
-
-function agendaItem(over: Partial<TodayOverview["agenda"][number]> = {}) {
-  return {
-    key: "slot-7",
-    group_id: 5,
-    group_name: "Physics A",
-    subject_name: "Physics",
-    slot_id: 7,
-    lesson_id: null,
-    source: "plan",
-    start_time: "16:00:00",
-    starts_at: new Date(Date.now() + 10 * 60_000).toISOString(),
-    ends_at: new Date(Date.now() + 70 * 60_000).toISOString(),
-    duration_min: 60,
-    chapter_id: 2,
-    chapter_code: "2",
-    chapter_title: "Bonding",
-    topics: [{ id: 13, code: "2.1", title: "Ionic bonding" }],
-    local_date: "2026-10-07",
-    recorded: false,
-    ...over,
-  };
 }
 
 test("the week strip says what each figure was counted from", async () => {
@@ -560,234 +382,16 @@ test("the marking estimate always says roughly, in minutes or hours", () => {
   expect(roughMarkingTime(188)).toBe("roughly 3 hours");
 });
 
-test("today's agenda: a lesson about to start shows its plan, Review and Cancel", async () => {
-  const calls: string[] = [];
-  stubFetch(ONE_CLASS, null, [], overviewWith({ agenda: [agendaItem()], classes: [card()] }));
-  const answer = globalThis.fetch;
-  vi.stubGlobal(
-    "fetch",
-    vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-      calls.push(`${init?.method ?? "GET"} ${new URL(String(input), "http://x").pathname}`);
-      return answer(input, init);
-    }),
-  );
-  renderDashboard();
-
-  expect(await screen.findByText("16:00")).toBeInTheDocument();
-  expect(screen.getByText(/in 10 min/)).toBeInTheDocument();
-  expect(screen.getByText("Plan: Chapter 2 · Bonding — Ionic bonding")).toBeInTheDocument();
-  expect(screen.getByRole("link", { name: "Review the Physics A lesson" })).toHaveAttribute(
-    "href",
-    "/tutor/groups/5/plan?slot=7&date=2026-10-07",
-  );
-  expect(screen.queryByRole("link", { name: /Record/ })).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "Cancel the Physics A lesson" }));
-  await waitFor(() => expect(calls).toContain("POST /api/v1/groups/5/plan/slots/7/cancel"));
-});
-
-test("a lesson that has ended and was not recorded offers Record, dated today", async () => {
-  stubFetch(
-    ONE_CLASS,
-    null,
-    [],
-    overviewWith({
-      agenda: [
-        agendaItem({
-          starts_at: new Date(Date.now() - 120 * 60_000).toISOString(),
-          ends_at: new Date(Date.now() - 60 * 60_000).toISOString(),
-        }),
-      ],
-    }),
-  );
-  renderDashboard();
-
-  const record = await screen.findByRole("link", {
-    name: "Record the Physics A lesson, dated today",
-  });
-  // Today's date AND that slot — not the plan's next (future) slot.
-  expect(record).toHaveAttribute("href", "/tutor/groups/5/plan?slot=7&date=2026-10-07");
-  expect(screen.queryByRole("button", { name: /Cancel/ })).not.toBeInTheDocument();
-  expect(screen.queryByRole("link", { name: /Review the/ })).not.toBeInTheDocument();
-});
-
-test("a recorded lesson says Recorded and offers attendance", async () => {
-  stubFetch(
-    ONE_CLASS,
-    null,
-    [],
-    overviewWith({
-      agenda: [
-        agendaItem({
-          key: "lesson-3",
-          lesson_id: 3,
-          recorded: true,
-          starts_at: new Date(Date.now() - 120 * 60_000).toISOString(),
-          ends_at: new Date(Date.now() - 60 * 60_000).toISOString(),
-        }),
-      ],
-    }),
-  );
-  renderDashboard();
-
-  expect(await screen.findByText("Recorded")).toBeInTheDocument();
-  expect(
-    screen.getByRole("link", { name: "Take attendance for the Physics A lesson" }),
-  ).toHaveAttribute("href", "/tutor/groups/5/plan");
-  expect(screen.queryByRole("link", { name: /Record the/ })).not.toBeInTheDocument();
-});
-
-test("a lesson under way reads as under way, and a day with none says so", async () => {
-  stubFetch(
-    ONE_CLASS,
-    null,
-    [],
-    overviewWith({
-      agenda: [agendaItem({ starts_at: new Date(Date.now() - 5 * 60_000).toISOString() })],
-    }),
-  );
-  renderDashboard();
-  expect(await screen.findByText(/under way/)).toBeInTheDocument();
-});
-
-test("a day with no lessons says so", async () => {
-  stubFetch(ONE_CLASS, null, []);
-  renderDashboard();
-  expect(await screen.findByText("No lessons scheduled today.")).toBeInTheDocument();
-});
-
 test("if the overview fails to load, the rest of the page stays and Retry is offered", async () => {
   stubFetch(ONE_CLASS, null, [], "fail");
   renderDashboard();
 
-  expect(
-    await screen.findByText(/Couldn't load this week and today's lessons/),
-  ).toBeInTheDocument();
+  expect(await screen.findByText(/Couldn't load this week's lessons/)).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
-  // The classes still render from the home aggregate.
-  expect(screen.getByRole("link", { name: "Physics A" })).toBeInTheDocument();
+  // The page itself still renders from the home aggregate.
+  expect(screen.getByRole("heading", { level: 1, name: "This week" })).toBeInTheDocument();
   // And a failure is not presented as an empty day.
-  expect(screen.queryByText("No lessons scheduled today.")).not.toBeInTheDocument();
-});
-
-test("a class card carries plan position, readiness, attendance, homework and the reason", async () => {
-  stubFetch(
-    ONE_CLASS,
-    null,
-    [],
-    overviewWith({
-      classes: [
-        card({
-          plan_state: "behind",
-          plan_missed: 2,
-          readiness_direction: "down",
-          readiness_compared_count: 4,
-          last_lesson: {
-            lesson_id: 3,
-            lesson_date: "2026-10-06",
-            present: 7,
-            absent: 1,
-            not_taken: 1,
-          },
-          homework_out: 2,
-          homework_missing: 6,
-          attention: {
-            kind: "weak_topic",
-            message: "Sara, Omar below 50% on 1.3 Ionic bonding",
-            topic_id: 4,
-            student_ids: [11, 12],
-            student_names: ["Sara", "Omar"],
-          },
-        }),
-      ],
-    }),
-  );
-  renderDashboard();
-
-  expect(await screen.findByRole("link", { name: "2 lessons behind →" })).toBeInTheDocument();
-  expect(screen.getByText("Readiness down since last week")).toBeInTheDocument();
-  expect(screen.getByText("82%")).toBeInTheDocument();
-  expect(screen.getByText("Last lesson: 7 of 9 present · 1 not taken")).toBeInTheDocument();
-  expect(screen.getByText("2 homework out · 6 hand-ins missing")).toBeInTheDocument();
-  // The reason names the students and the topic, and links to the fix.
-  expect(screen.getByText(/Sara, Omar below 50% on 1\.3 Ionic bonding/)).toBeInTheDocument();
-  expect(screen.getByRole("link", { name: "Open topic →" })).toHaveAttribute(
-    "href",
-    "/tutor/groups/5/results",
-  );
-  // Never a bare "needs a look".
-  expect(screen.queryByText(/needs a look/i)).not.toBeInTheDocument();
-  // The card itself opens the class.
-  expect(screen.getByRole("link", { name: "Physics A" })).toHaveAttribute(
-    "href",
-    "/tutor/groups/5",
-  );
-});
-
-test("a card with no data says so in words", async () => {
-  stubFetch(
-    { ...ONE_CLASS, classes: [classRow({ score: null, status: null, predicted_grade: null })] },
-    null,
-    [],
-    overviewWith({
-      classes: [card({ plan_state: "none", plan_chapter_code: null, plan_chapter_title: null })],
-    }),
-  );
-  renderDashboard();
-
-  expect(await screen.findByText("Not enough data yet")).toBeInTheDocument();
-  expect(screen.getByText("No teaching plan yet")).toBeInTheDocument();
-  expect(screen.getByText("No lessons held yet")).toBeInTheDocument();
-  expect(screen.getByText("No homework out")).toBeInTheDocument();
-  expect(screen.getByText("Nothing flagged")).toBeInTheDocument();
-});
-
-test("a last lesson nobody marked says attendance was not taken, not 0 present", async () => {
-  stubFetch(
-    ONE_CLASS,
-    null,
-    [],
-    overviewWith({
-      classes: [
-        card({
-          last_lesson: {
-            lesson_id: 3,
-            lesson_date: "2026-10-06",
-            present: 0,
-            absent: 0,
-            not_taken: 9,
-          },
-        }),
-      ],
-    }),
-  );
-  renderDashboard();
-  expect(await screen.findByText("Last lesson: attendance not taken")).toBeInTheDocument();
-  expect(screen.queryByText(/0 of 9/)).not.toBeInTheDocument();
-});
-
-test("a single dropped student links to their own page", async () => {
-  stubFetch(
-    ONE_CLASS,
-    null,
-    [],
-    overviewWith({
-      classes: [
-        card({
-          attention: {
-            kind: "readiness_drop",
-            message: "Sara dropped 5+ points in readiness since last week",
-            student_ids: [11],
-            student_names: ["Sara"],
-          },
-        }),
-      ],
-    }),
-  );
-  renderDashboard();
-  expect(await screen.findByRole("link", { name: "Open student →" })).toHaveAttribute(
-    "href",
-    "/tutor/students/11",
-  );
+  expect(screen.queryByText("No lessons this week.")).not.toBeInTheDocument();
 });
 
 test("Needs you says why: a re-mark request quotes the student, other work its reason", async () => {
@@ -841,10 +445,40 @@ test("Needs you says why: a re-mark request quotes the student, other work its r
   );
 });
 
+const SOON = {
+  slot_id: 7,
+  group_id: 5,
+  group_name: "Physics A",
+  scheduled_date: "2026-10-13",
+  start_time: "17:00:00",
+  starts_at: new Date(Date.now() + 10 * 60_000).toISOString(),
+  chapter: { id: 1, code: "4", title: "Waves" },
+  topics: [],
+};
+
+// The only place on Today to cancel a lesson that is about to start.
+test("a lesson about to start is on Today, with its way to review it", async () => {
+  stubFetch(ONE_CLASS, null, [], EMPTY_OVERVIEW, { reminders: [SOON] });
+  renderDashboard();
+  expect(
+    await screen.findByRole("link", { name: "Review the Physics A lesson" }),
+  ).toBeInTheDocument();
+  expect(screen.getByRole("heading", { level: 1, name: "This week" })).toBeInTheDocument();
+});
+
+test("a lesson about to start still shows when the rest of Today fails to load", async () => {
+  stubFetch(ONE_CLASS, null, [], EMPTY_OVERVIEW, { reminders: [SOON], homeFails: true });
+  renderDashboard();
+  expect(await screen.findByText("Overview couldn't be loaded")).toBeInTheDocument();
+  expect(
+    await screen.findByRole("link", { name: "Review the Physics A lesson" }),
+  ).toBeInTheDocument();
+});
+
 test("a failed overview never prints the sign-off", async () => {
   stubFetch({ ...ONE_CLASS }, null, [], "fail");
   renderDashboard();
-  await screen.findByText(/Couldn't load this week and today's lessons/);
+  await screen.findByText(/Couldn't load this week's lessons/);
   expect(screen.queryByText("That's everything. Enjoy your day.")).not.toBeInTheDocument();
 });
 
@@ -855,96 +489,6 @@ test("a failed attention list never prints the sign-off and offers its own retry
   expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
   expect(screen.queryByText("That's everything. Enjoy your day.")).not.toBeInTheDocument();
 });
-
-test("the behind-plan line links to the class schedule whichever item the card shows", async () => {
-  stubFetch(
-    ONE_CLASS,
-    null,
-    [],
-    overviewWith({
-      classes: [
-        card({
-          plan_state: "behind",
-          plan_missed: 2,
-          attention: {
-            kind: "weak_topic",
-            message: "Sara below 50% on 1.3 Ionic bonding",
-            topic_id: 4,
-            student_ids: [11],
-            student_names: ["Sara"],
-          },
-        }),
-      ],
-    }),
-  );
-  renderDashboard();
-  expect(await screen.findByRole("link", { name: "2 lessons behind →" })).toHaveAttribute(
-    "href",
-    "/tutor/groups/5/plan",
-  );
-});
-
-test("the lesson count agrees with the agenda when the plan moved today's lesson (T-083)", async () => {
-  // The timetable says a lesson today; the plan moved it, so the agenda has none.
-  stubFetch(
-    {
-      ...ONE_CLASS,
-      lessons: [
-        {
-          id: 1,
-          group_id: 5,
-          group_name: "Physics A",
-          subject_name: "Physics",
-          weekday: 2,
-          start_time: "16:00:00",
-          duration_min: 60,
-          title: null,
-        },
-      ],
-    },
-    null,
-    [],
-    overviewWith({ agenda: [], classes: [card()] }),
-  );
-  renderDashboard();
-
-  expect(await screen.findByText("No lessons scheduled today.")).toBeInTheDocument();
-  expect(screen.queryByText("One lesson today")).not.toBeInTheDocument();
-});
-
-test("a lesson the plan moved into today is counted though the timetable has none (T-083)", async () => {
-  stubFetch(ONE_CLASS, null, [], overviewWith({ agenda: [agendaItem()], classes: [card()] }));
-  renderDashboard();
-  expect(await screen.findByText("One lesson today")).toBeInTheDocument();
-});
-
-test("with the agenda unavailable the line claims no lesson count (T-083)", async () => {
-  stubFetch(
-    {
-      ...ONE_CLASS,
-      lessons: [
-        {
-          id: 1,
-          group_id: 5,
-          group_name: "Physics A",
-          subject_name: "Physics",
-          weekday: 2,
-          start_time: "16:00:00",
-          duration_min: 60,
-          title: null,
-        },
-      ],
-    },
-    null,
-    [],
-    "fail",
-  );
-  renderDashboard();
-  expect(await screen.findByText(/your classes|classes are running well/i)).toBeInTheDocument();
-  expect(screen.queryByText("One lesson today")).not.toBeInTheDocument();
-});
-
-/* T-090: what needs you first, then today, then the week by class. */
 
 test("the week grid puts each lesson under its day and asks about one nobody recorded", async () => {
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -969,6 +513,14 @@ test("the week grid puts each lesson under its day and asks about one nobody rec
           lesson({}),
           lesson({ lesson_date: "2026-10-06", slot_id: 2, recorded: false }),
           lesson({ lesson_date: "2026-10-09", slot_id: 3, recorded: false, start_time: null }),
+          // A class with only a timetable: no plan to fall behind, so never asked.
+          lesson({
+            group_id: 5,
+            lesson_date: "2026-10-05",
+            slot_id: null,
+            recorded: false,
+            start_time: "09:00:00",
+          }),
         ],
       }),
     );
@@ -977,8 +529,8 @@ test("the week grid puts each lesson under its day and asks about one nobody rec
     const cells = within(table).getAllByRole("cell").slice(-7);
     expect(cells[0]).toHaveTextContent("16:00Bondingrecorded");
     // Yesterday's, not recorded: the one thing on the grid to act on.
-    expect(within(table).getAllByRole("link", { name: "How did it go?" })).toHaveLength(1);
-    expect(within(cells[1]).getByRole("link", { name: "How did it go?" })).toHaveAttribute(
+    expect(within(table).getAllByRole("link", { name: /^How did it go\?/ })).toHaveLength(1);
+    expect(within(cells[1]).getByRole("link", { name: /^How did it go\?/ })).toHaveAttribute(
       "href",
       "/tutor/groups/5/plan?slot=2&date=2026-10-06",
     );
@@ -998,10 +550,10 @@ test("a server that does not send the week yet shows no week, never an empty one
   expect(screen.queryByRole("heading", { name: "The week" })).not.toBeInTheDocument();
 });
 
-test("what needs the tutor comes before today's lessons and the classes", async () => {
+test("what needs the tutor comes before the week, as on the board", async () => {
   stubFetch(ONE_CLASS);
   renderDashboard();
-  const order = ["Needs you", "Today", "The week", "Classes", "This week in numbers"];
+  const order = ["Needs you", "The week", "This week in numbers"];
   const headings = await waitFor(() => {
     const found = screen
       .getAllByRole("heading", { level: 2 })
@@ -1011,4 +563,269 @@ test("what needs the tutor comes before today's lessons and the classes", async 
     return found;
   });
   expect(headings).toEqual(order);
+});
+
+const WAVES_PROMPT = {
+  group_id: 5,
+  group_name: "Physics A",
+  subject_name: "Physics",
+  chapter_id: 9,
+  chapter_code: "4",
+  chapter_title: "Waves",
+  starts_on: "2026-10-01",
+  ends_on: "2026-10-20",
+  started: true,
+};
+/** One planned lesson on 7 October, 16:00 to 17:00, as today's list sends it... */
+const BONDING_TODAY = {
+  key: "slot-4",
+  group_id: 5,
+  group_name: "Physics A",
+  subject_name: "Physics",
+  slot_id: 4,
+  lesson_id: null,
+  source: "plan",
+  start_time: "16:00:00",
+  starts_at: "2026-10-07T16:00:00Z",
+  ends_at: "2026-10-07T17:00:00Z",
+  duration_min: 60,
+  chapter_id: 2,
+  chapter_code: "2",
+  chapter_title: "Bonding",
+  topics: [],
+  local_date: "2026-10-07",
+  recorded: false,
+};
+/** ...and as the week's grid does. */
+const BONDING_WEEK = {
+  group_id: 5,
+  lesson_date: "2026-10-07",
+  start_time: "16:00:00",
+  chapter_title: "Bonding",
+  slot_id: 4,
+  recorded: false,
+};
+
+/** The sign-off waits on both reads, so a check that it is absent means
+ *  nothing until both have answered. */
+async function bothReadsAnswered() {
+  await waitFor(() => {
+    expect(lastClient.getQueryState(["assignments-attention"])?.status).toBe("success");
+    expect(lastClient.getQueryState(["today-overview"])?.status).toBe("success");
+  });
+}
+
+test("the sign-off never prints while a lesson or a chapter is still in Needs you (T-115)", async () => {
+  const clearDay = {
+    ...ONE_CLASS,
+    classes: [classRow({ status: "on_track", predicted_grade: "8", score: 82 })],
+    review_count: 0,
+  };
+  stubFetch(
+    {
+      ...clearDay,
+      behind_classes: [
+        {
+          group_id: 5,
+          group_name: "Physics A",
+          missed: 2,
+          earliest_missed_date: "2026-10-01",
+          chapter_id: 2,
+        },
+      ],
+    } as TodayView,
+    null,
+    [],
+  );
+  const { unmount } = renderDashboard();
+  expect(
+    await screen.findByRole("link", { name: "2 lessons not recorded in the plan" }),
+  ).toBeInTheDocument();
+  await bothReadsAnswered();
+  expect(screen.queryByText("That's everything. Enjoy your day.")).not.toBeInTheDocument();
+  unmount();
+
+  stubFetch(
+    {
+      ...clearDay,
+      chapter_prompts: [WAVES_PROMPT],
+    } as TodayView,
+    null,
+    [],
+  );
+  renderDashboard();
+  expect(
+    await screen.findByRole("link", { name: "Upload the classified for Waves" }),
+  ).toBeInTheDocument();
+  await bothReadsAnswered();
+  expect(screen.queryByText("That's everything. Enjoy your day.")).not.toBeInTheDocument();
+});
+
+const CLEAR_VIEW = {
+  ...ONE_CLASS,
+  classes: [classRow({ status: "on_track", predicted_grade: "8", score: 82 })],
+  lessons: [],
+  review_count: 0,
+} as TodayView;
+
+test("an open re-mark request keeps the sign-off back on its own", async () => {
+  stubFetch(
+    CLEAR_VIEW,
+    null,
+    [],
+    overviewWith({
+      remarks: [
+        {
+          submission_id: 7,
+          assignment_title: "Forces worksheet",
+          student_name: "Aya Hassan",
+          group_name: "Physics A",
+          reason: null,
+        },
+      ],
+    }),
+  );
+  renderDashboard();
+  expect(await screen.findByRole("link", { name: "Forces worksheet" })).toBeInTheDocument();
+  await bothReadsAnswered();
+  expect(screen.queryByText("That's everything. Enjoy your day.")).not.toBeInTheDocument();
+});
+
+test("a past paper waiting to be marked is in Needs you, though no homework is", async () => {
+  // The attention list and the re-marks name homework only; the count is every kind.
+  stubFetch({ ...CLEAR_VIEW, review_count: 1 }, null, []);
+  renderDashboard();
+  expect(await screen.findByRole("link", { name: "1 piece of work to check" })).toHaveAttribute(
+    "href",
+    "/tutor/review",
+  );
+  await bothReadsAnswered();
+  expect(screen.queryByText("That's everything. Enjoy your day.")).not.toBeInTheDocument();
+});
+
+test("when the list of work can't be loaded, the count of it still shows", async () => {
+  stubFetch({ ...CLEAR_VIEW, review_count: 2 }, null, "fail");
+  renderDashboard();
+  expect(await screen.findByText("Couldn't check what needs you.")).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "2 pieces of work to check" })).toBeInTheDocument();
+});
+
+test("a lesson still on today keeps the sign-off back, counted from the agenda (T-083)", async () => {
+  stubFetch(
+    {
+      ...ONE_CLASS,
+      classes: [classRow({ status: "on_track", predicted_grade: "8", score: 82 })],
+      review_count: 0,
+      lessons: [],
+    },
+    null,
+    [],
+    overviewWith({
+      agenda: [
+        {
+          ...BONDING_TODAY,
+          starts_at: new Date(Date.now() + 3 * 3_600_000).toISOString(),
+          ends_at: new Date(Date.now() + 4 * 3_600_000).toISOString(),
+        },
+      ] as TodayOverview["agenda"],
+    }),
+  );
+  renderDashboard();
+  await screen.findByRole("heading", { level: 1, name: "This week" });
+  await screen.findByRole("heading", { name: "The week" });
+  await bothReadsAnswered();
+  expect(screen.queryByText("That's everything. Enjoy your day.")).not.toBeInTheDocument();
+});
+
+test("a lesson that ended earlier today and nobody recorded asks how it went (T-115)", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-10-07T18:00:00Z"));
+  try {
+    stubFetch(
+      ONE_CLASS,
+      null,
+      [],
+      overviewWith({
+        week: { ...EMPTY_OVERVIEW.week, week_start: "2026-10-05", week_end: "2026-10-11" },
+        week_lessons: [
+          BONDING_WEEK,
+          // Later today: not over yet, so not asked about.
+          { ...BONDING_WEEK, start_time: "19:00:00", slot_id: 5 },
+        ],
+        agenda: [
+          BONDING_TODAY,
+          {
+            ...BONDING_TODAY,
+            key: "slot-5",
+            slot_id: 5,
+            start_time: "19:00:00",
+            starts_at: "2026-10-07T19:00:00Z",
+            ends_at: "2026-10-07T20:00:00Z",
+          },
+        ] as TodayOverview["agenda"],
+      }),
+    );
+    renderDashboard();
+    const table = await screen.findByRole("table");
+    expect(within(table).getAllByRole("link", { name: /^How did it go\?/ })).toHaveLength(1);
+    // The phone's list of the same week asks too (both layouts are in the page).
+    expect(screen.getAllByRole("link", { name: /^How did it go\?/ })).toHaveLength(2);
+    expect(within(table).getByRole("link", { name: /^How did it go\?/ })).toHaveAttribute(
+      "href",
+      "/tutor/groups/5/plan?slot=4&date=2026-10-07",
+    );
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("a lesson that ends while Today is open asks how it went at the next poll (T-115)", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-10-07T16:30:00Z"));
+  try {
+    stubFetch(
+      ONE_CLASS,
+      null,
+      [],
+      overviewWith({
+        week: { ...EMPTY_OVERVIEW.week, week_start: "2026-10-05", week_end: "2026-10-11" },
+        week_lessons: [BONDING_WEEK],
+        agenda: [BONDING_TODAY] as TodayOverview["agenda"],
+      }),
+    );
+    renderDashboard();
+    const table = await screen.findByRole("table");
+    // Under way: not asked yet.
+    expect(within(table).queryByRole("link", { name: /^How did it go\?/ })).toBeNull();
+    // The lesson ends; the next poll brings the very same data.
+    vi.setSystemTime(new Date("2026-10-07T17:05:00Z"));
+    await lastClient.refetchQueries({ queryKey: ["today-overview"] });
+    expect(
+      await within(table).findByRole("link", { name: /^How did it go\?/ }),
+    ).toBeInTheDocument();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("a chapter put aside with Not now lets the day end with its sentence (T-115)", async () => {
+  stubFetch(
+    {
+      ...ONE_CLASS,
+      classes: [classRow({ status: "on_track", predicted_grade: "8", score: 82 })],
+      review_count: 0,
+      chapter_prompts: [WAVES_PROMPT],
+    } as TodayView,
+    null,
+    [],
+  );
+  const ok = vi.mocked(fetch).getMockImplementation()!;
+  vi.mocked(fetch).mockImplementation(async (input, init) =>
+    String(input).includes("/me/dismissals")
+      ? new Response(JSON.stringify({ keys: ["chapter_prompt:5:9"] }), { status: 200 })
+      : ok(input, init),
+  );
+  renderDashboard();
+  expect(await screen.findByText("That's everything. Enjoy your day.")).toBeInTheDocument();
+  expect(screen.queryByRole("link", { name: "Upload the classified for Waves" })).toBeNull();
 });

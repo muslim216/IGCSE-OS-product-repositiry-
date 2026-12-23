@@ -16,33 +16,29 @@ import { useOnboarding } from "../../lib/onboarding";
 import { useDismissals } from "../../lib/dismissals";
 import { DismissalStatus, HiddenFooter } from "../../components/NotNow";
 import { START_KEY, StartCard } from "../start/StartPage";
-import { isClearDay, verdictLine1, verdictLine2 } from "../../lib/verdict";
+import { isClearDay } from "../../lib/verdict";
 import LessonReminders from "./LessonReminders";
-import ChapterPrompts from "./ChapterPrompts";
-import ClassCards from "./ClassCards";
 import WeeklySendLink from "../../components/WeeklySendLink";
-import ClassNarrative from "./ClassNarrative";
 import CreateLessonModal from "./CreateLessonModal";
-import NeedsYou from "./NeedsYou";
+import NeedsYou, { promptKey } from "./NeedsYou";
 import SetupChecklist from "./SetupChecklist";
-import TodayAgenda from "./TodayAgenda";
 import WeekGlance from "./WeekGlance";
 import WeekGrid from "./WeekGrid";
 import { longToday } from "../../lib/dates";
 import { dayKeyIn } from "../../lib/timezones";
 
 /**
- * The tutor's Overview: verdict → week at a glance → today's agenda → class
- * cards → what changed → needs you.
+ * The tutor's Today, as on the once-built board: the date and "This week", what
+ * needs the tutor (lessons to record, work to check, chapters with nothing set),
+ * then the week. Class cards, "what changed" and today's agenda came off it
+ * (owner, 22 Dec 2026): a class's readiness, its narrative and the students to
+ * watch are on its Results tab, a lesson's actions and attendance on its Plan
+ * tab, and a lesson about to start still shows as a reminder here.
  *
  * The rule that shapes every branch below: a section with nothing to report is
- * NOT RENDERED (UX-29) unless saying so is the answer ("No lessons scheduled
- * today."). It never becomes an empty card, or a `0` standing in for a missing
+ * NOT RENDERED (UX-29) unless saying so is the answer ("No lessons this week.").
+ * It never becomes an empty card, or a `0` standing in for a missing
  * measurement (PROD-2, UX-19). A completely clear day ends with a sentence.
- *
- * Plan-check and classified prompts: the "N lessons behind" text and its fix
- * moved onto each class card (it was a separate "Plan check" list); the
- * "coming up" prompts about missing classifieds are not on a card and stay.
  */
 export default function TodayDashboard() {
   // Who is still to make a first class is the server's to say (SEC-10): a tutor
@@ -200,6 +196,21 @@ function renderBody(ctx: Readonly<BodyContext>) {
   return <DashboardMain ctx={ctx} view={today.data} />;
 }
 
+/** Today's plan lessons that are over and nobody has recorded: the week grid
+ *  asks how they went, as it does for earlier days. `now` is when the overview
+ *  last answered: reading it re-renders the page on every minute's poll, even
+ *  one with the same data, so a lesson that ends while Today is open asks. */
+function endedToday(agenda: TodayOverview["agenda"], now: number): Set<number> {
+  return new Set(
+    agenda
+      .filter(
+        (a) =>
+          !a.recorded && a.slot_id != null && a.ends_at != null && Date.parse(a.ends_at) <= now,
+      )
+      .map((a) => a.slot_id as number),
+  );
+}
+
 function QuietRetry({ children, onRetry }: Readonly<{ children: string; onRetry: () => void }>) {
   return (
     <p role="status" className="flex items-center gap-2 text-sm text-ink-500">
@@ -218,13 +229,11 @@ function DashboardMain({ ctx, view }: Readonly<{ ctx: BodyContext; view: TodayVi
   const [setupSaves, setSetupSaves] = useState(0);
   const { toast, showToast } = useToast();
 
-  const line1 = verdictLine1(view);
   // Count today's lessons from the agenda: it follows the teaching plan (a moved
   // or cancelled lesson), the timetable alone does not, and the line must agree
   // with the list under it (T-083). Unknown until it loads: no clause, never the
   // timetable's count standing in for it.
   const lessonsToday = overview.data?.agenda.length ?? null;
-  const line2 = verdictLine2(view, lessonsToday);
   const attentionItems = attention.data ?? [];
   const remarks = overview.data?.remarks ?? [];
   // The aggregate's review_count and the attention list are different measures
@@ -241,7 +250,12 @@ function DashboardMain({ ctx, view }: Readonly<{ ctx: BodyContext; view: TodayVi
     loaded && isClearDay(view, lessonsToday) && attentionItems.length === 0 && remarks.length === 0;
   // Classes with lessons not recorded against their plan keep the sign-off from
   // being printed, but do not change which sections open (task 6.6).
-  const showSignOff = clear && (view.behind_classes ?? []).length === 0;
+  // Nor while a chapter row is still in Needs you: "That's everything" under a
+  // list would contradict it.
+  const showSignOff =
+    clear &&
+    (view.behind_classes ?? []).length === 0 &&
+    (view.chapter_prompts ?? []).every((p) => dismissals.isHidden(promptKey(p)));
 
   return (
     <div className="space-y-8">
@@ -252,9 +266,8 @@ function DashboardMain({ ctx, view }: Readonly<{ ctx: BodyContext; view: TodayVi
       </p>
       <PageHeader
         eyebrow={dayZone ? longToday(dayZone) : undefined}
-        title={line1}
+        title="This week"
         documentTitle="Today"
-        description={line2 ?? undefined}
         actions={
           <Button variant="secondary" onClick={() => setCreateOpen(true)}>
             <CalendarPlus aria-hidden className="h-4 w-4" />
@@ -263,21 +276,29 @@ function DashboardMain({ ctx, view }: Readonly<{ ctx: BodyContext; view: TodayVi
         }
       />
 
-      {/* Gated on the rows it renders, not on review_count: the count comes from
-        the aggregate and the rows from separate queries, so while those load
-        (or resolve empty) a heading over an empty list is the empty panel
-        UX-29 forbids. */}
       {attention.isError && (
         <QuietRetry onRetry={() => attention.refetch()}>Couldn't check what needs you.</QuietRetry>
       )}
-      <NeedsYou items={attentionItems} remarks={remarks} />
+      {/* Fetches its own data: a lesson starting within 15 minutes, with Review
+          and Cancel. Renders nothing the rest of the time. */}
+      <LessonReminders dismissals={dismissals} />
+      <NeedsYou
+        today={dayZone ? dayKeyIn(new Date(), dayZone) : undefined}
+        items={attentionItems}
+        remarks={remarks}
+        // Held until the list has answered, or its homework would first show as
+        // an unnamed count. A failed list still leaves the count to go on.
+        reviewCount={attention.isPending ? 0 : view.review_count}
+        behind={view.behind_classes ?? []}
+        prompts={view.chapter_prompts ?? []}
+        dismissals={dismissals}
+      />
 
       {overview.isError && (
         <QuietRetry onRetry={() => overview.refetch()}>
-          Couldn't load this week and today's lessons.
+          Couldn't load this week's lessons or any re-mark requests.
         </QuietRetry>
       )}
-      {overview.data && <TodayAgenda items={overview.data.agenda} />}
       {/* Nothing at all from a server that does not send the week yet (the two are
           released apart): "no lessons this week" would be a claim (PROD-2). */}
       {overview.data?.week_lessons && dayZone && (
@@ -286,22 +307,13 @@ function DashboardMain({ ctx, view }: Readonly<{ ctx: BodyContext; view: TodayVi
           lessons={overview.data.week_lessons}
           classes={view.classes}
           today={dayKeyIn(new Date(), dayZone)}
+          ended={endedToday(overview.data.agenda, overview.dataUpdatedAt)}
         />
       )}
 
       <SetupChecklist onAcknowledged={() => setSetupSaves((n) => n + 1)} dismissals={dismissals} />
 
-      <ClassCards rows={view.classes} cards={overview.data?.classes} />
       {overview.data && <WeekGlance week={overview.data.week} />}
-
-      {/* Not suppressed on a clear day: it is about next week's preparation, not
-        today's backlog, and the lookahead is its whole point. */}
-      <ChapterPrompts prompts={view.chapter_prompts ?? []} dismissals={dismissals} />
-
-      {/* WHAT CHANGED reads the stored narrative — present on open, never a
-        surface waiting on a model call (spec §8). Suppressed on a clear day,
-        where the terminal sentence below is the whole message. */}
-      {!clear && <ClassNarrative classes={view.classes} />}
 
       {/* A link into the stored weekly send, not a copy of it (AV-51). */}
       <WeeklySendLink home="/tutor" />
