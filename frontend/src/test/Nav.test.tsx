@@ -65,8 +65,13 @@ test("a student's menu is four destinations, and all four fit the phone bar", as
   expect(
     within(bar)
       .getAllByRole("link")
-      .map((l) => l.textContent),
-  ).toEqual(["Home", "Work", "Progress", "Materials"]);
+      .map((l) => [l.textContent, l.getAttribute("href")]),
+  ).toEqual([
+    ["Home", "/student"],
+    ["Work", "/student/homework"],
+    ["Progress", "/student/progress"],
+    ["Materials", "/student/files"],
+  ]);
   expect(within(bar).queryByRole("button", { name: /More/ })).not.toBeInTheDocument();
 });
 
@@ -89,14 +94,32 @@ test.each([
   expect(within(section).getByRole("link", { current: "page" })).toHaveAttribute("href", path);
   const bar = screen.getByRole("navigation", { name: "Student tabs" });
   expect(within(bar).getByRole("link", { current: "page" })).toHaveTextContent(item);
+  // The page itself is the one the tab names.
+  const tab = within(section).getByRole("link", { current: "page" }).textContent!;
+  expect(await screen.findByRole("heading", { level: 1, name: tab })).toBeInTheDocument();
 });
 
-test("one piece of homework keeps Work lit and shows no tabs", async () => {
-  mockAuthedFetch("student");
-  renderApp("/student/homework/3");
-  const bar = await screen.findByRole("navigation", { name: "Student tabs" });
-  expect(within(bar).getByRole("link", { current: "page" })).toHaveTextContent("Work");
-  expect(screen.queryByRole("navigation", { name: "Work" })).not.toBeInTheDocument();
+// Doing one piece of work, there is nothing above it that leads away.
+test.each(["/student/homework/3", "/student/past-papers/5", "/student/mocks/7"])(
+  "%s keeps Work lit and shows no tabs",
+  async (path) => {
+    mockAuthedFetch("student");
+    renderApp(path);
+    const bar = await screen.findByRole("navigation", { name: "Student tabs" });
+    expect(within(bar).getByRole("link", { current: "page" })).toHaveTextContent("Work");
+    expect(screen.queryByRole("navigation", { name: "Work" })).not.toBeInTheDocument();
+  },
+);
+
+// The server is what refuses the data (SEC-10); this keeps each role in its own app.
+test.each([
+  ["student", "/tutor/students", "Student tabs"],
+  ["tutor", "/student/homework", "Tutor tabs"],
+] as const)("a %s who opens %s lands in their own app", async (role, path, ownBar) => {
+  mockAuthedFetch(role);
+  renderApp(path);
+  const bar = await screen.findByRole("navigation", { name: ownBar });
+  expect(within(bar).getByRole("link", { current: "page" })).toHaveAttribute("href", `/${role}`);
 });
 
 test("the old Readiness URL still lands, on Progress", async () => {
