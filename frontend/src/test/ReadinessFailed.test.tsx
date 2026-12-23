@@ -85,7 +85,7 @@ test("while the retry is queued, the updating note speaks instead", () => {
       }}
     />,
   );
-  expect(screen.getByText(/while a new one is worked out/)).toBeInTheDocument();
+  expect(screen.getByText(/A new one is on its way/)).toBeInTheDocument();
   expect(screen.queryByText(ABSENT.lastCalculated)).not.toBeInTheDocument();
 });
 

@@ -122,8 +122,8 @@ test("a list nobody has saved is not presented as the organisation's own", async
   stub({ source: "none" });
   renderPage();
 
-  expect(await screen.findByText(/not your organisation's own/i)).toBeTruthy();
-  expect(screen.queryByText(/^Your organisation's mistake categories\.$/)).toBeNull();
+  expect(await screen.findByText(/Not saved yet\. These are the standard ones/)).toBeTruthy();
+  expect(screen.queryByText("These are your labels.")).toBeNull();
 });
 
 test("a saved list says it belongs to the organisation", async () => {
@@ -133,8 +133,8 @@ test("a saved list says it belongs to the organisation", async () => {
   });
   renderPage();
 
-  expect(await screen.findByText(/Your organisation's mistake categories/i)).toBeTruthy();
-  expect(screen.queryByText(/not your organisation's own/i)).toBeNull();
+  expect(await screen.findByText("These are your labels.")).toBeTruthy();
+  expect(screen.queryByText(/Not saved yet/)).toBeNull();
 });
 
 test("saving is blocked while a name is empty, and allowed once it is filled", async () => {
@@ -196,7 +196,7 @@ test("a saved category keeps its id, so a second save edits rather than duplicat
   // on a slow runner left this waiting for a second save that was never sent.
   // Wait for the success toast (the reply has been applied) with a generous
   // timeout, since the 1s default is shorter than a loaded runner's save.
-  await screen.findByText(/categories saved/i, {}, { timeout: 5000 });
+  await screen.findByText(/types of mistake saved/i, {}, { timeout: 5000 });
   await waitFor(
     () =>
       expect(screen.getByRole<HTMLButtonElement>("button", { name: /save/i }).disabled).toBe(false),
@@ -313,7 +313,9 @@ test("removing a row moves focus somewhere deliberate", async () => {
   await screen.findByDisplayValue("Careless");
   fireEvent.click(screen.getByRole("button", { name: /Remove Careless/i }));
 
-  expect(document.activeElement).toBe(screen.getByRole("button", { name: /Add a category/i }));
+  expect(document.activeElement).toBe(
+    screen.getByRole("button", { name: /Add a type of mistake/i }),
+  );
 });
 
 test("a rejected save shows the server's reason, not generic advice", async () => {

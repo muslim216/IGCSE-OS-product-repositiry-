@@ -173,7 +173,7 @@ test("each kind of row shows with its link, and the counts are the server's", as
   );
 
   const chemistry = within(card).getByRole("group", { name: /Chemistry/ });
-  expect(within(chemistry).getByText("1 of 4 settings reviewed")).toBeInTheDocument();
+  expect(within(chemistry).getByText("1 of 4 settings checked")).toBeInTheDocument();
   expect(within(chemistry).getByText("No syllabus yet")).toBeInTheDocument();
   expect(within(chemistry).getByRole("link", { name: /Add a syllabus/ })).toHaveAttribute(
     "href",
@@ -188,12 +188,12 @@ test("each kind of row shows with its link, and the counts are the server's", as
     "href",
     "/tutor/subject-setup?subject=7#boundaries",
   );
-  expect(within(chemistry).getByRole("link", { name: /Review Marking rules/ })).toHaveAttribute(
+  expect(within(chemistry).getByRole("link", { name: /Review How you mark/ })).toHaveAttribute(
     "href",
     "/tutor/subject-setup?subject=7#marking-rules",
   );
   expect(
-    within(chemistry).getByRole("link", { name: /Review Weak-topic threshold/ }),
+    within(chemistry).getByRole("link", { name: /Review When a topic counts as weak/ }),
   ).toHaveAttribute("href", "/tutor/subject-setup?subject=7#preferences");
   expect(within(chemistry).getByText("Teaching guidance (optional)")).toBeInTheDocument();
   expect(within(chemistry).getByRole("link", { name: /Add teaching guidance/ })).toHaveAttribute(
@@ -201,7 +201,7 @@ test("each kind of row shows with its link, and the counts are the server's", as
     "/tutor/subject-setup?subject=7#teaching-guidance",
   );
   // Reviewed items are not listed again.
-  expect(within(chemistry).queryByText(/Mistake categories/)).not.toBeInTheDocument();
+  expect(within(chemistry).queryByText(/Types of mistake/)).not.toBeInTheDocument();
   // Boundaries not_set has no default to keep.
   expect(
     screen.queryByRole("button", { name: /Keep the default for Grade boundaries/ }),
@@ -225,7 +225,7 @@ test("keeping a default posts that item and the row goes using the response", as
   });
   renderCard();
   const keep = await screen.findByRole("button", {
-    name: "Keep the default for Marking rules, Chemistry",
+    name: "Keep the default for How you mark, Chemistry",
   });
   fireEvent.click(keep);
   await waitFor(() => expect(acks).toEqual([{ item: "marking_rules", subject_id: 7 }]));
@@ -258,11 +258,9 @@ test("a failed acknowledgement shows the error and keeps the row", async () => {
     ],
   });
   renderCard();
-  fireEvent.click(
-    await screen.findByRole("button", { name: /Keep the default for Marking rules/ }),
-  );
+  fireEvent.click(await screen.findByRole("button", { name: /Keep the default for How you mark/ }));
   expect(await screen.findByRole("alert")).toHaveTextContent(/went wrong/i);
-  expect(screen.getByRole("button", { name: /Keep the default for Marking rules/ })).toBeEnabled();
+  expect(screen.getByRole("button", { name: /Keep the default for How you mark/ })).toBeEnabled();
 });
 
 test("a class shows only its first undone step, linked to where it is done", async () => {
@@ -489,9 +487,7 @@ test("after an acknowledge that leaves the card standing, focus lands on its hea
   payload = withItems("default");
   ackResponse = withItems("reviewed");
   renderCard();
-  fireEvent.click(
-    await screen.findByRole("button", { name: /Keep the default for Marking rules/ }),
-  );
+  fireEvent.click(await screen.findByRole("button", { name: /Keep the default for How you mark/ }));
   await waitFor(() =>
     expect(screen.getByRole("heading", { name: "Later, when you want" })).toHaveFocus(),
   );
@@ -512,9 +508,7 @@ test("when the last thing is cleared, focus moves to a note where the card was",
     ],
   });
   renderCard();
-  fireEvent.click(
-    await screen.findByRole("button", { name: /Keep the default for Marking rules/ }),
-  );
+  fireEvent.click(await screen.findByRole("button", { name: /Keep the default for How you mark/ }));
   const note = await screen.findByText("Nothing is left in the setup checklist.");
   await waitFor(() => expect(note).toHaveFocus());
 });

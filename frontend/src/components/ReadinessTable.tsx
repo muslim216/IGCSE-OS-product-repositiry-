@@ -86,26 +86,25 @@ export default function ReadinessTable({
           {flagged > 0 ? (
             <>
               <span className="font-semibold text-warn-700">
-                {flagged} learner{flagged === 1 ? "" : "s"}
+                {flagged} student{flagged === 1 ? "" : "s"}
               </span>{" "}
-              need attention.
+              {flagged === 1 ? "needs" : "need"} attention.
             </>
           ) : onTrack === rows.length ? (
-            <>Everyone with readiness evidence is currently on track.</>
+            <>Everyone with a score is on track.</>
           ) : null}
         </p>
       )}
 
       {!boundariesMissing && rows.some((r) => r.status === null) && (
         <p className="mt-2 text-sm text-ink-500">
-          Some learners have a score but not enough data to give a status yet.
+          Some students have a score, but not enough marked work for a status yet.
         </p>
       )}
 
       {boundariesMissing && rows.length > 0 && (
         <p className="mt-2 text-sm text-ink-500">
-          This subject has no grade boundaries yet. Scores are shown, but no grade or status can be
-          worked out until they are set.{" "}
+          This subject has no grade boundaries yet, so there are scores but no grades.{" "}
           <Link
             to={subjectSetupPath("boundaries", subjectId)}
             className="font-medium text-brand-600 hover:text-brand-700"
@@ -134,7 +133,7 @@ export default function ReadinessTable({
                   take it from the tab label and the sentence above. */}
               <span className="ml-1.5 tabular-nums">
                 {counts[tab.id]}
-                <span className="sr-only"> {counts[tab.id] === 1 ? "learner" : "learners"}</span>
+                <span className="sr-only"> {counts[tab.id] === 1 ? "student" : "students"}</span>
               </span>
             </button>
           ))}
@@ -142,14 +141,10 @@ export default function ReadinessTable({
       )}
 
       {error && rows.length === 0 ? (
-        <EmptyState
-          art={null}
-          title="Readiness evidence couldn't be loaded."
-          hint={ABSENT.loadFailed}
-        />
+        <EmptyState art={null} title="Readiness couldn't be loaded." hint={ABSENT.loadFailed} />
       ) : loading && rows.length === 0 ? (
         <table className="mt-3 w-full">
-          <caption className="sr-only">Loading learner readiness</caption>
+          <caption className="sr-only">Loading student readiness</caption>
           <tbody>
             <SkeletonRows />
           </tbody>
@@ -157,8 +152,8 @@ export default function ReadinessTable({
       ) : rows.length === 0 ? (
         <EmptyState
           art={<Feather score={null} />}
-          title="No readiness evidence yet."
-          hint="Marked homework, assessments and past papers build each learner's picture."
+          title="No readiness scores yet."
+          hint="Marked homework, tests and past papers build up each student's picture."
           action={
             <Link to="/tutor/homework" className="font-medium text-brand-600 hover:text-brand-700">
               Go to homework →
@@ -168,11 +163,11 @@ export default function ReadinessTable({
       ) : (
         <div className="mt-3 overflow-x-auto">
           <table className="w-full text-left text-sm">
-            <caption className="sr-only">Learner readiness, lowest first</caption>
+            <caption className="sr-only">Student readiness, lowest first</caption>
             <thead>
               <tr className="text-xs text-ink-500">
                 <th scope="col" className="py-2 pr-3 font-medium">
-                  Learner
+                  Student
                 </th>
                 <th scope="col" className="py-2 pr-3 font-medium">
                   Subject
@@ -207,7 +202,7 @@ export default function ReadinessTable({
                       to={`/tutor/students/${row.student_id}`}
                       className="font-medium text-brand-600 hover:text-brand-700"
                     >
-                      Review evidence →
+                      See their work →
                     </Link>
                   </td>
                 </tr>
@@ -215,7 +210,7 @@ export default function ReadinessTable({
               {visible.length === 0 && (
                 <tr className="border-t border-line">
                   <td colSpan={4} className="py-6 text-center text-sm text-ink-500">
-                    No learners match this view.
+                    No students to show here.
                   </td>
                 </tr>
               )}
@@ -226,8 +221,8 @@ export default function ReadinessTable({
 
       {rows.length > 0 && (
         <p className="mt-3 text-xs text-ink-500">
-          {capped && "Showing the lowest-readiness learners per class. "}
-          Learners without marked evidence aren't scored yet.
+          {capped && "Showing the students with the lowest readiness in each class. "}
+          Students without a score yet aren't listed.
         </p>
       )}
     </div>

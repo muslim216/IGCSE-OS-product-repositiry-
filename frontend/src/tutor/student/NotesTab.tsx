@@ -83,7 +83,7 @@ export default function NotesTab({
       <SectionCard>
         <CardTitle
           title="Starting estimate"
-          description="Where you think this student stands, before their work has been marked. Recorded as self-declared, and it loses weight as real marked work arrives."
+          description="Where you think this student stands before any work is marked. It counts less as marked work comes in."
         />
         <form onSubmit={onSeed} className="mt-4">
           <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_10rem]">
@@ -117,7 +117,7 @@ export default function NotesTab({
             // The select is empty when the student has no subject yet — say so,
             // rather than leaving a control that cannot be completed (CodeRabbit).
             <p className="mt-2 text-sm text-ink-500">
-              No topics to estimate yet — they appear once this student has a subject.
+              No topics yet. They appear once this student has a subject.
             </p>
           )}
           <div className="mt-4 flex flex-wrap items-center gap-3">
@@ -137,7 +137,7 @@ export default function NotesTab({
       <SectionCard>
         <CardTitle
           title="Observations"
-          description="Notes from your own judgement. They stay on this profile and never change a readiness score."
+          description="Your own notes. They don't change the readiness score."
         />
         <form onSubmit={onObserve} className="mt-4 space-y-4">
           <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_10rem]">

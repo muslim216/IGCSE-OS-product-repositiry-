@@ -58,9 +58,9 @@ export function useAcknowledge() {
 
 export const ITEM_NAMES: Record<string, string> = {
   boundaries: "Grade boundaries",
-  marking_rules: "Marking rules",
-  mistake_categories: "Mistake categories",
-  weak_threshold: "Weak-topic threshold",
+  marking_rules: "How you mark",
+  mistake_categories: "Types of mistake",
+  weak_threshold: "When a topic counts as weak",
   teaching_guidance: "Teaching guidance",
 };
 
@@ -79,13 +79,13 @@ export const ITEM_SECTIONS: Record<string, string> = {
 export function stateLabel(item: Pick<OnboardingItem, "key" | "state">): string {
   switch (item.state) {
     case "default":
-      return "Avora's default, not reviewed yet";
+      return "The standard choice, not checked yet";
     case "reviewed":
-      return "Avora's default, kept by you";
+      return "The standard choice, kept by you";
     case "set_by_you":
       return "Set by you";
     case "not_set":
-      if (item.key === "boundaries") return "Not set: no predicted grades for this subject yet";
+      if (item.key === "boundaries") return "Not set, so no predicted grades yet";
       if (item.key === "teaching_guidance") return "Not set (optional)";
       return "Not set";
   }
