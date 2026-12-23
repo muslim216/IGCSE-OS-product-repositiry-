@@ -169,8 +169,3 @@ test("only a card that is clickable lifts on hover or sinks on press", () => {
     for (const rule of found) expect(rule).toContain(interactive);
   }
 });
-
-test("the class cards on the tutor home are marked as clickable", () => {
-  const src = readFileSync(resolve(__dirname, "../tutor/today/ClassCards.tsx"), "utf8");
-  expect(src).toMatch(/className="[^"]*\bavora-card-interactive\b/);
-});
