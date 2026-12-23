@@ -197,13 +197,13 @@ test("a failed extraction with no draft offers no Apply", async () => {
 
   expect(await screen.findByText("We couldn't read this syllabus.")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
-  expect(screen.queryByRole("button", { name: /Apply/ })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /Use it with my classes/ })).not.toBeInTheDocument();
 });
 
 test("a failed extraction that still has a draft can be applied", async () => {
   stub("extraction_failed");
   await openDraft();
-  expect(screen.getByRole("button", { name: /Apply/ })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: /Use it with my classes/ })).toBeInTheDocument();
 });
 
 async function openFailed(error: string | null) {
@@ -313,7 +313,7 @@ test("why applying was refused stays on screen while the tutor fixes it", async 
   // The stub answers 404 to the apply; any refusal will do.
   const puts = stub();
   await openDraft();
-  fireEvent.click(screen.getByRole("button", { name: /Apply/ }));
+  fireEvent.click(screen.getByRole("button", { name: /Use it with my classes/ }));
   expect(await screen.findByRole("alert")).toBeInTheDocument();
   fireEvent.change(screen.getByLabelText("Subject"), { target: { value: "Chem" } });
   await waitFor(() => expect(puts).toHaveLength(1));

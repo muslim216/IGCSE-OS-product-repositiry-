@@ -27,10 +27,10 @@ export const KINDS_FOR_ROLE: Record<string, NotificationKind[]> = {
 };
 
 const SUPPRESSED_LABEL: Record<string, string> = {
-  opted_out: "Opted out — they asked us to stop",
-  bounced: "Not delivering — the address bounced",
-  complaint: "Not delivering — marked as unwanted",
-  provider_rejected: "Not delivering — WhatsApp can't reach this number",
+  opted_out: "Stopped: they asked for no messages",
+  bounced: "Not arriving: the address doesn't work",
+  complaint: "Not arriving: marked as unwanted",
+  provider_rejected: "Not arriving: WhatsApp can't reach this number",
 };
 
 export type ContactState = "none" | "unconfirmed" | "suppressed" | "ready";

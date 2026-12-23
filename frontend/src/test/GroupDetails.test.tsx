@@ -114,7 +114,7 @@ test("a plan drafted and not accepted yet says so, not that there is none", asyn
   });
   renderIt();
   expect(
-    await screen.findByText("Exam on 4 May 2027. Plan drafted, not accepted yet"),
+    await screen.findByText("Exam on 4 May 2027. Plan drafted, not in use yet"),
   ).toBeInTheDocument();
 });
 

@@ -47,7 +47,7 @@ function statusLine(b: Booklet): string {
       return "Cutting the papers out now…";
     case "applied":
       return b.paper_count > 0
-        ? `Done — cut into ${b.paper_count} ${b.paper_count === 1 ? "paper" : "papers"}.`
+        ? `Done: cut into ${b.paper_count} ${b.paper_count === 1 ? "paper" : "papers"}.`
         : "Done.";
     default: {
       // A status added to the API before this screen knows it: readable, never
@@ -138,8 +138,8 @@ function DraftEditor({ booklet }: Readonly<{ booklet: BookletDetail }>) {
       <div>
         <h3 className="font-medium text-ink-900">Check the papers in {booklet.display_title}</h3>
         <p className="mt-1 text-sm text-ink-500">
-          This is what the AI read off the booklet. Change anything that is wrong, add a paper it
-          missed, drop one it invented — your list is the one that gets cut.
+          Avora read these papers off the booklet. Fix anything that's wrong: your list is the one
+          that gets cut.
         </p>
       </div>
 
@@ -150,16 +150,14 @@ function DraftEditor({ booklet }: Readonly<{ booklet: BookletDetail }>) {
           </strong>
           <span className="mt-1 block">{mismatch}</span>
           <span className="mt-1 block text-ink-700">
-            You decide which is right. Fix the list below if the mark scheme is correct, or approve
-            it as it stands if it isn&apos;t.
+            If the mark scheme is right, fix the list below. If it isn&apos;t, approve the list as
+            it is.
           </span>
         </div>
       )}
 
       {papers.length === 0 ? (
-        <p className="text-sm text-ink-500">
-          No papers in this list yet — add one below to say what is in the booklet.
-        </p>
+        <p className="text-sm text-ink-500">No papers in this list yet. Add one below.</p>
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
@@ -294,7 +292,7 @@ function DraftEditor({ booklet }: Readonly<{ booklet: BookletDetail }>) {
         </Button>
       </div>
       <p className="text-xs text-ink-500">
-        Save first if you have changed anything — approving cuts the list the server is holding.
+        Changed something? Save first. Only the saved list is cut.
       </p>
     </div>
   );
@@ -410,8 +408,8 @@ export default function BookletsPage() {
             </div>
             <p className="text-sm text-ink-500">
               {markScheme
-                ? "The schemes are read too, and checked against the paper list — you're told if the two disagree."
-                : "Without the mark schemes, no mark is finalized for you — every one comes to you to check before it counts, and nothing double-checks where one paper ends and the next begins."}{" "}
+                ? "The mark schemes are checked against the papers, and you're told if they disagree."
+                : "No mark schemes? You'll check each mark yourself."}{" "}
               Students can open the booklet but never the mark schemes.
             </p>
 
@@ -434,10 +432,7 @@ export default function BookletsPage() {
             ) : booklets.isError ? (
               <ErrorState error={booklets.error} onRetry={() => booklets.refetch()} />
             ) : rows.length === 0 ? (
-              <EmptyState
-                title="No booklets yet."
-                hint="Add one above and the AI starts reading it straight away."
-              />
+              <EmptyState title="No booklets yet." hint="Add one above." />
             ) : (
               <ul className="divide-y divide-line text-sm">
                 {rows.map((b) => (

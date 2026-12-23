@@ -162,8 +162,7 @@ function ReadQuestions({ m, untagged }: Readonly<{ m: MockDetail; untagged: numb
   return (
     <>
       <p className="text-ink-500">
-        The questions can&apos;t be edited here. If the AI misread the paper, upload it again as a
-        new mock.
+        If a question was misread, upload the paper again as a new mock.
       </p>
       {untagged > 0 && (
         <p className="text-warn-700">
@@ -285,7 +284,7 @@ export default function MockPage() {
         )}
 
         <SectionCard>
-          <SectionHeader title="What the AI read" level="h2" />
+          <SectionHeader title="Questions" level="h2" />
           <div className="mt-3 space-y-3 text-sm">
             <div className="flex flex-wrap gap-4">
               <AuthFileLink path={mockPaperPath(m.id)} label="Paper" />

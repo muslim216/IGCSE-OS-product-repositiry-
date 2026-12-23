@@ -43,7 +43,7 @@ function MyContacts() {
     <div className="rounded-lg border border-line bg-surface p-4">
       <h3 className="font-medium text-ink-900">Where Avora reaches you</h3>
       <p className="mt-1 text-sm text-ink-500">
-        Lesson reminders, your weekly summary and a nudge when work is waiting for review.
+        Lesson reminders, your weekly summary and a nudge when there is work to check.
       </p>
       {contacts.isLoading ? (
         <div className="mt-4">

@@ -95,12 +95,12 @@ test("work the AI couldn't mark can be sent back to it", async () => {
 
   fireEvent.click(await screen.findByRole("button", { name: "Try marking again" }));
 
-  await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Sent back to the AI"));
+  await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Trying again"));
   // The button that was pressed has gone, so focus lands on the confirmation.
   await waitFor(() => expect(screen.getByRole("status")).toHaveFocus());
   expect(posts).toEqual(["/api/v1/submissions/1/retry-marking"]);
   // The failure panel goes with the error: the work is queued again.
-  expect(screen.queryByText("The AI couldn't mark this work.")).not.toBeInTheDocument();
+  expect(screen.queryByText("Avora couldn't mark this work.")).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Try marking again" })).not.toBeInTheDocument();
 });
 
@@ -125,7 +125,7 @@ test("what one submission's retry said does not follow the tutor to the next", a
   stub({ status: 200, body: body("submitted", null) });
   renderPage();
   fireEvent.click(await screen.findByRole("button", { name: "Try marking again" }));
-  await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Sent back to the AI"));
+  await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Trying again"));
 
   fireEvent.click(screen.getByRole("button", { name: "next item" }));
 

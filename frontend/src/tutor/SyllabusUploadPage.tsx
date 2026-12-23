@@ -251,8 +251,8 @@ function ReadState({
         <Loader2 aria-hidden className="mt-0.5 h-4 w-4 shrink-0 animate-spin text-brand-600" />
         <span>
           {reading
-            ? "The AI is reading the syllabus and drafting its chapters. A long document can take up to 45 minutes. You can leave this page and come back; it updates by itself."
-            : "The first try didn't work. Avora is about to try again by itself, so there is nothing you need to do."}
+            ? "Avora is reading the syllabus. A long one can take up to 45 minutes. You can leave this page and come back."
+            : "The first try didn't work. Avora is about to try again by itself."}
         </span>
       </output>
     );
@@ -441,7 +441,7 @@ function UploadDetail({ id, onBack }: { id: number; onBack: () => void }) {
               disabled={saveDraft.isPending}
               loading={apply.isPending}
             >
-              Apply — use it with my classes
+              Use it with my classes
             </Button>
           )
         }
@@ -566,7 +566,7 @@ function UploadDetail({ id, onBack }: { id: number; onBack: () => void }) {
                 title={`${plural(draft.chapters.length, "chapter", "chapters")}, ${plural(topicCount, "topic", "topics")}`}
                 description={
                   editable
-                    ? "Correct any code or title the AI got wrong. Each change saves as you type."
+                    ? "Fix any code or title that's wrong. Changes save as you type."
                     : undefined
                 }
               />

@@ -440,7 +440,7 @@ export default function StudentsTab() {
         >
           <Field
             label="New password"
-            hint="At least 8 characters. Resetting signs the account out everywhere — share the new password with the student directly."
+            hint="At least 8 characters. The student is signed out everywhere, so give them the new password yourself."
           >
             <PasswordField value={newPassword} onChange={setNewPassword} autoFocus />
           </Field>

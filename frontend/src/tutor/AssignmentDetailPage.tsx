@@ -34,8 +34,8 @@ interface EditableQuestion extends QuestionIn {
 const SUBMISSION_STATUS: Record<string, { label: string; classes: string }> = {
   submitted: { label: "Waiting to be marked", classes: "text-ink-700" },
   marking: { label: "Being marked…", classes: "text-ink-700" },
-  ai_marked: { label: "AI draft ready", classes: "bg-warn-100 text-warn-700" },
-  ai_failed: { label: "AI couldn't mark — mark it yourself", classes: "bg-risk-100 text-risk-600" },
+  ai_marked: { label: "Ready for you to check", classes: "bg-warn-100 text-warn-700" },
+  ai_failed: { label: "Avora couldn't mark this", classes: "bg-risk-100 text-risk-600" },
   needs_review: { label: "Needs your review", classes: "bg-warn-100 text-warn-700" },
   auto_finalized: { label: "Marked automatically", classes: "bg-ok-100 text-ok-700" },
   finalized: { label: "Returned", classes: "bg-ok-100 text-ok-700" },
@@ -241,8 +241,8 @@ export default function AssignmentDetailPage() {
           <SectionCard className="flex items-start gap-3">
             <Loader2 aria-hidden className="mt-0.5 h-5 w-5 shrink-0 animate-spin text-brand-600" />
             <p className="text-sm text-ink-700">
-              Reading the paper and building the question list. This usually takes under a minute —
-              the page updates by itself.
+              Reading the questions. This usually takes under a minute, and the page updates by
+              itself.
             </p>
           </SectionCard>
         )}
@@ -402,7 +402,7 @@ export default function AssignmentDetailPage() {
                             Official
                           </span>
                         ) : (
-                          <span className="text-warn-700">None — you mark this one</span>
+                          <span className="text-warn-700">None: you mark this one</span>
                         )}
                       </td>
                       <td className="py-2">
@@ -469,7 +469,7 @@ export default function AssignmentDetailPage() {
           )}
           {editable && (
             <p className="mt-3 text-xs text-ink-500">
-              The AI only marks questions with an official mark scheme. The rest wait for you.
+              Avora marks the questions that have a mark scheme. The rest wait for you.
             </p>
           )}
         </SectionCard>

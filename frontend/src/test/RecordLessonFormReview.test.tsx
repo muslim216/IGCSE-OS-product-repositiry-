@@ -71,9 +71,7 @@ test("a slot that is no longer open says so and does not borrow another lesson's
   window.history.pushState({}, "", "/tutor/groups/5/plan?slot=9");
   stub(false);
   renderForm();
-  expect(
-    await screen.findByText(/no longer open — it was recorded or cancelled/),
-  ).toBeInTheDocument();
+  expect(await screen.findByText(/has already been recorded or cancelled/)).toBeInTheDocument();
   expect(screen.getByRole("checkbox", { name: /Atoms/ })).not.toBeChecked();
   expect(screen.getByRole("checkbox", { name: /Bonding/ })).not.toBeChecked();
   // The tutor may choose the plan's next lesson instead.

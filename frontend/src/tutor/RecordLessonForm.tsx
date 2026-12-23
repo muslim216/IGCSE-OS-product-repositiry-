@@ -282,7 +282,7 @@ export default function RecordLessonForm({
             role="status"
             className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-md bg-brand-50 px-3 py-2 text-sm text-brand-700"
           >
-            <span>That lesson is no longer open — it was recorded or cancelled.</span>
+            <span>That lesson has already been recorded or cancelled.</span>
             <Button type="button" size="sm" variant="ghost" onClick={() => setUseNextInstead(true)}>
               Use the next planned lesson
             </Button>

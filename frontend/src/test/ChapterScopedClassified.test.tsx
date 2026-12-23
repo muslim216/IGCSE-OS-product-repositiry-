@@ -148,16 +148,16 @@ test("a new paper is filed under a chapter, in teaching order, with its notes", 
   });
 });
 
-test("the screen does not claim marking already reads the notes", async () => {
+test("the screen says marking follows the notes, over the mark scheme", async () => {
   stub();
   renderPage();
   dropFile();
   await openDetails();
 
-  // PROD-1: nothing marks with these until 3.2's assembler, and the mark scheme
-  // is absolute whatever they say (AV-94) — so the copy says both.
-  const hint = await screen.findByText(/Marking does not read these yet/);
-  expect(hint.textContent).toMatch(/mark scheme always wins/i);
+  // PROD-1: the notes are the first layer of the marking context and outrank the
+  // official scheme (services/marking_context.py, and the marking prompt).
+  const hint = await screen.findByText(/Avora follows these when it marks this paper/);
+  expect(hint.textContent).toMatch(/even where the mark scheme says something else/);
 });
 
 test("reusing a classified shows its own chapter and notes", async () => {

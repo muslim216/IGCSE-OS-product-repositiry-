@@ -105,7 +105,7 @@ test("the draft button is disabled until the inputs are saved", async () => {
   renderView();
   const button = await screen.findByRole("button", { name: "Draft my plan" });
   expect(button).toBeDisabled();
-  expect(screen.getByText(/Open Plan settings and save the plan inputs/)).toBeInTheDocument();
+  expect(screen.getByText(/Open Plan settings and save them/)).toBeInTheDocument();
 });
 
 test("a saved draft can be requested and shows Drafting while the job runs", async () => {
@@ -142,9 +142,9 @@ test("a draft whose weights were not the AI's says so and why", async () => {
     }),
   });
   renderView();
-  expect(await screen.findByText(/did not come from the AI/)).toHaveTextContent(
-    "The AI key is not set.",
-  );
+  expect(
+    await screen.findByText(/couldn't work out how long each chapter needs/),
+  ).toHaveTextContent("The AI key is not set.");
 });
 
 test("a failed draft shows its failure message and cannot be accepted", async () => {
@@ -161,16 +161,16 @@ test("a failed draft shows its failure message and cannot be accepted", async ()
   });
   renderView();
   expect(await screen.findByText("Only 2 lessons fit before the exam.")).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Accept plan" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Use this plan" })).toBeDisabled();
 });
 
 test("accepting asks for confirmation, then calls the API", async () => {
   const calls = stub({ draft: plan({ slots: [slot(1, "2027-01-04")], outcome: OUTCOME }) });
   renderView();
-  fireEvent.click(await screen.findByRole("button", { name: "Accept plan" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Use this plan" }));
   expect(calls.some((c) => c.url.endsWith("/accept"))).toBe(false);
   const dialog = await screen.findByRole("dialog");
-  fireEvent.click(within(dialog).getByRole("button", { name: "Accept plan" }));
+  fireEvent.click(within(dialog).getByRole("button", { name: "Use this plan" }));
   await waitFor(() => expect(calls.some((c) => c.url.endsWith("/accept"))).toBe(true));
 });
 
@@ -187,8 +187,8 @@ test("slots are grouped by week, hand-edited ones are marked, reasons are on dem
     }),
   });
   renderView();
-  expect(await screen.findByText("Proposed changes")).toBeInTheDocument();
-  expect(screen.getByText("Live plan")).toBeInTheDocument();
+  expect(await screen.findByText("New draft")).toBeInTheDocument();
+  expect(screen.getByText("Your plan")).toBeInTheDocument();
   expect(screen.getByText("4 to 10 Jan")).toBeInTheDocument();
   expect(screen.getByText("11 to 17 Jan")).toBeInTheDocument();
   expect(screen.getAllByText("hand-edited")).toHaveLength(1);

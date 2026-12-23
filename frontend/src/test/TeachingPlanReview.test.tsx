@@ -80,12 +80,12 @@ test("the draft's note stays in the draft section and the cancel note shows with
     { cancelUnshifted: true },
   );
   renderView();
-  const note = await screen.findByText(/did not run/);
-  const draftHeading = screen.getByText("Proposed changes");
+  const note = await screen.findByText(/wasn't drafted/);
+  const draftHeading = screen.getByText("New draft");
   expect(draftHeading.parentElement).toContainElement(note);
   fireEvent.click(await screen.findByRole("button", { name: /^Cancel lesson, 14 Jan/ }));
   expect(await screen.findByText("That lesson could not be rescheduled.")).toBeInTheDocument();
-  expect(screen.getByText(/did not run/)).toBeInTheDocument();
+  expect(screen.getByText(/wasn't drafted/)).toBeInTheDocument();
 });
 
 test("Re-plan stays reachable while the draft has a note, and while a notice shows", async () => {

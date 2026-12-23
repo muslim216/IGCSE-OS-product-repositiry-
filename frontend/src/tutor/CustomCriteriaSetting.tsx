@@ -69,8 +69,8 @@ export default function CustomCriteriaSetting() {
     <SectionCard>
       <h2 className="text-lg text-ink-900">Custom criteria</h2>
       <p className="mt-1 max-w-prose text-sm text-ink-500">
-        Things you score each student on by hand, out of 100. Students and parents see them labelled
-        as tutor-entered. They never count towards readiness.
+        Things you score each student on yourself, out of 100, such as exam technique. Students and
+        parents see that the score came from you. It doesn't count towards readiness.
       </p>
 
       <form onSubmit={submit} className="mt-5 border-t border-line pt-4">

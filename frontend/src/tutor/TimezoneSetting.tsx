@@ -38,7 +38,7 @@ export default function TimezoneSetting() {
     <div className="rounded-lg border border-line bg-surface p-4">
       <h3 className="font-medium text-ink-900">Your organisation's time zone</h3>
       <p className="mt-1 text-sm text-ink-500">
-        Used for anything that names a day — today's lessons, and the weekly update parents get.
+        Sets which day it is for your lessons and for the weekly update to parents.
       </p>
 
       {org.isLoading ? (
@@ -62,7 +62,7 @@ export default function TimezoneSetting() {
                 Currently <span className="font-medium text-ink-900">{current}</span>.
               </>
             ) : (
-              "Not set — days are worked out in UTC, which may be a day off from yours."
+              "Not set, so your days may be off by one."
             )}
           </p>
 

@@ -7,7 +7,7 @@ describe("mistakeSourceLabel", () => {
   });
 
   it("keeps the two real sources as they were", () => {
-    expect(mistakeSourceLabel("ai")).toBe("Tagged by AI");
+    expect(mistakeSourceLabel("ai")).toBe("Sorted by Avora");
     expect(mistakeSourceLabel("tutor")).toBe("Your call");
   });
 });

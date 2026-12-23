@@ -293,7 +293,7 @@ test("in a queue the page says which item this is", async () => {
   stubSubmission([mark({ question_id: 1, final_marks: 8 })], [1, 2, 3]);
   renderPage("/tutor/submissions/1?queue=review");
   expect(await screen.findByText("Reviewing 1 of 3")).toBeInTheDocument();
-  expect(screen.getByRole("link", { name: "Review queue" })).toHaveAttribute(
+  expect(screen.getByRole("link", { name: "Work to check" })).toHaveAttribute(
     "href",
     "/tutor/review",
   );
@@ -651,7 +651,7 @@ test("a live category is not labelled archived while the category list is loadin
   expect(picker).toHaveDisplayValue("careless");
   expect(screen.queryByDisplayValue("careless (archived)")).not.toBeInTheDocument();
   expect(
-    screen.queryByText("Set up mistake categories for this subject to change the category."),
+    screen.queryByText("Set up your types of mistake for this subject to change this."),
   ).not.toBeInTheDocument();
 });
 
@@ -673,11 +673,11 @@ test("a category list that fails to load does not claim the tutor has none", asy
 
   expect(
     await screen.findByText(
-      "Your mistake categories didn't load, so the category can't be changed right now.",
+      "Your types of mistake didn't load, so this can't be changed right now.",
     ),
   ).toBeInTheDocument();
   expect(
-    screen.queryByText("Set up mistake categories for this subject to change the category."),
+    screen.queryByText("Set up your types of mistake for this subject to change this."),
   ).not.toBeInTheDocument();
 });
 
@@ -797,7 +797,7 @@ test("an AI mark still waiting for the tutor's sign-off is not shown as counted"
   ]);
   renderPage();
 
-  await screen.findByText("Needs your review");
+  await screen.findByText("Some marks to check");
   expect(screen.queryByText("Counted")).toBeNull();
 });
 
@@ -807,7 +807,7 @@ test("a question worth up to ten is marked with one tap, and the total follows",
   stubSubmission([mark({ question_id: 1, max_marks: 3, ai_marks: 2, final_marks: 2 })]);
   renderPage();
   expect(await screen.findByText("2/3")).toBeInTheDocument();
-  expect(screen.getByText(/the AI gave 2/)).toBeInTheDocument();
+  expect(screen.getByText(/Avora gave 2/)).toBeInTheDocument();
   const two = screen.getByRole("button", { name: "Question 1: 2 of 3" });
   expect(two).toHaveAttribute("aria-pressed", "true");
 
@@ -831,7 +831,7 @@ test("a longer question keeps the number box, and the AI's mark is one press awa
   renderPage();
   const box = await screen.findByRole("spinbutton", { name: "Marks" });
   expect(box).toHaveValue(4);
-  fireEvent.click(screen.getByRole("button", { name: "Use the AI's mark (18/25)" }));
+  fireEvent.click(screen.getByRole("button", { name: "Use Avora's mark (18/25)" }));
   expect(box).toHaveValue(18);
 });
 

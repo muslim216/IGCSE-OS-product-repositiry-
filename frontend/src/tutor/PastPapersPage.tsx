@@ -55,7 +55,7 @@ export const nameOf = (p: PaperRow) =>
  */
 export function statusLine(p: PaperRow): string {
   if (p.extraction_error)
-    return "Couldn't read this paper. Try again, or upload a clearer copy — a clean PDF works best.";
+    return "Couldn't read this paper. Try again, or upload a clearer copy. A clean PDF works best.";
   if (p.question_count > 0) {
     const marks = p.total_marks ? ` · ${p.total_marks} marks` : "";
     return `${plural(p.question_count, "question", "questions")}${marks}`;
@@ -363,8 +363,8 @@ export default function PastPapersPage() {
             </div>
             <p className="text-sm text-ink-500">
               {markScheme
-                ? "The AI marks against your scheme, and you check every mark before it counts."
-                : "The AI marks better with the official mark scheme. You check every mark before it counts."}{" "}
+                ? "Marked to your scheme. You check every mark before it counts."
+                : "Marking is better with the official mark scheme. You check every mark before it counts."}{" "}
               Students can open the question paper but never the mark scheme.
             </p>
 
@@ -431,8 +431,8 @@ export default function PastPapersPage() {
                                 {p.extraction_error && (
                                   <>
                                     <p className="text-ink-500">
-                                      Students still see this one. Anything they send for it is
-                                      marked once it's read.
+                                      Students can still sit it. Their work is marked once the paper
+                                      is read.
                                     </p>
                                     <details className="mt-1 text-xs text-ink-500">
                                       <summary className="cursor-pointer">What went wrong</summary>
@@ -542,15 +542,14 @@ export default function PastPapersPage() {
               // students send for it waits until someone fixes it — and once it
               // is off this list, nobody will.
               <p>
-                <span className="font-medium text-ink-900">{nameOf(hiding)}</span> will no longer
-                appear here, but students keep it, and nothing they send for it can be marked until
-                it's read. Trying again or uploading a clearer copy fixes it for them.
+                <span className="font-medium text-ink-900">{nameOf(hiding)}</span> will leave this
+                list, but students keep it, and their work on it can't be marked until the paper is
+                read. Try again or upload a clearer copy to fix that.
               </p>
             ) : (
               <p>
-                <span className="font-medium text-ink-900">{hiding?.display_title}</span> will no
-                longer appear here. Students keep it — anyone who has sat it, or is sitting it now,
-                is unaffected.
+                <span className="font-medium text-ink-900">{hiding?.display_title}</span> will leave
+                this list. Students keep it, and nothing changes for anyone who has sat it.
               </p>
             )}
             {hide.isError && (
@@ -579,8 +578,8 @@ export default function PastPapersPage() {
           <p className="text-sm text-ink-500">
             It replaces{" "}
             <span className="font-medium text-ink-900">{replacing && nameOf(replacing)}</span> and
-            is read straight away. Use a copy of the same paper: students keep it, and any answers
-            they've sent are marked against it.
+            is read straight away. Use a copy of the same paper: work students have already handed
+            in is marked against it.
           </p>
           <Field label="Question paper" className="mt-4">
             <FileInput

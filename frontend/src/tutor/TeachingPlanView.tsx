@@ -100,28 +100,28 @@ function outcomeNotes(outcome: DraftOutcome | null, jobFailed: boolean): Outcome
   if (jobFailed) {
     notes.push({
       tone: "risk",
-      text: "The last attempt to draft the plan did not run. Try again.",
+      text: "The plan wasn't drafted. Try again.",
     });
   }
   if (outcome?.status === "failed") {
     notes.push({
       tone: "risk",
-      text: outcome.failure_message ?? "The plan could not be drafted.",
+      text: outcome.failure_message ?? "The plan couldn't be drafted.",
     });
   } else if (outcome?.status === "stale") {
     notes.push({
       tone: "warn",
-      text: "Inputs changed since this draft — draft again before accepting.",
+      text: "You changed the plan settings after this draft. Draft it again before you use it.",
     });
   } else if (outcome?.status === "skipped") {
     notes.push({
       tone: "warn",
-      text: "This draft was not generated, so there is nothing to accept. Draft the plan again.",
+      text: "There is no draft to use. Draft the plan again.",
     });
   } else if (outcome?.status === "drafted" && outcome.weight_source !== "ai") {
     notes.push({
       tone: "warn",
-      text: `These lesson counts did not come from the AI's advice. ${
+      text: `Avora couldn't work out how long each chapter needs. ${
         outcome.degraded_reason ?? "No reason was recorded."
       }`,
     });
@@ -129,8 +129,8 @@ function outcomeNotes(outcome: DraftOutcome | null, jobFailed: boolean): Outcome
     notes.push({
       tone: "warn",
       text: `${outcome.defaulted_chapters} chapter${
-        outcome.defaulted_chapters === 1 ? " got a default share" : "s got a default share"
-      } — the AI gave no advice for ${outcome.defaulted_chapters === 1 ? "it" : "them"}.`,
+        outcome.defaulted_chapters === 1 ? " has" : "s have"
+      } a standard number of lessons, because Avora couldn't work out how long ${outcome.defaulted_chapters === 1 ? "it needs" : "they need"}.`,
     });
   }
   return notes;
@@ -1083,7 +1083,7 @@ export default function TeachingPlanView({
     return (
       <div className="xl:grid xl:grid-cols-[210px_minmax(0,1fr)]">
         <h2 className="sr-only xl:col-span-full">Lesson plan</h2>
-        <h3 className="sr-only xl:col-span-full">Live plan</h3>
+        <h3 className="sr-only xl:col-span-full">Your plan</h3>
         <YearOutline
           weeks={weeks}
           plan={live}
@@ -1168,7 +1168,7 @@ export default function TeachingPlanView({
     (proposedSlots.length > 0 || proposed.outcome || proposed.draft_job_failed) && (
       <div className={accepted ? "" : "mt-6 border-t border-line pt-4"}>
         <h3 className="text-sm font-medium text-ink-900">
-          {accepted ? "Proposed changes" : "Draft plan"}
+          {accepted ? "New draft" : "Draft plan"}
         </h3>
         {outcomeList.length > 0 && <OutcomeBanner notes={outcomeList} />}
         <ReflowNote reflow={proposed.outcome?.reflow} />
@@ -1191,7 +1191,8 @@ export default function TeachingPlanView({
         )}
         <div className="mt-4 flex justify-end">
           <Button disabled={!canAccept} onClick={() => setConfirming(true)}>
-            Accept plan
+            {" "}
+            Use this plan{" "}
           </Button>
         </div>
       </div>
@@ -1201,13 +1202,13 @@ export default function TeachingPlanView({
     <>
       <ConfirmDialog
         open={confirming}
-        title="Accept this plan?"
+        title="Use this plan?"
         body={
           accepted
-            ? "It replaces the live plan. You can still edit any lesson afterwards."
-            : "It becomes the live plan. You can still edit any lesson afterwards."
+            ? "It replaces your plan. You can still change any lesson."
+            : "It becomes your plan. You can still change any lesson."
         }
-        confirmLabel="Accept plan"
+        confirmLabel="Use this plan"
         busy={accept.isPending}
         onConfirm={() => accept.mutate()}
         onCancel={() => setConfirming(false)}
@@ -1215,7 +1216,7 @@ export default function TeachingPlanView({
       <ConfirmDialog
         open={confirmingReplan}
         title="Re-plan from today?"
-        body="This replaces the draft you have with a fresh one. Your live plan stays as it is until you accept the new draft."
+        body="This makes a new draft. Your plan stays as it is until you use the new one."
         confirmLabel="Re-plan"
         busy={replan.isPending}
         onConfirm={() => replan.mutate()}
@@ -1242,14 +1243,14 @@ export default function TeachingPlanView({
         <div>
           <h2 className="font-medium text-ink-900">Lesson plan</h2>
           <p className="mt-1 text-sm text-ink-500">
-            Chapters laid across the calendar up to the exam. Nothing counts until you accept it.
+            Your chapters, laid out up to the exam. Nothing changes until you use it.
           </p>
         </div>
         {draftButton}
       </div>
       {!proposed && (
         <p className="mt-3 text-sm text-ink-500">
-          Open Plan settings and save the plan inputs to draft a plan.
+          Open Plan settings and save them to draft a plan.
         </p>
       )}
       {messages}

@@ -28,7 +28,7 @@ function calendarText({ accepted, draft }: PlanOverview): string {
   // Saving the plan's inputs makes a draft with no lessons: only one with
   // lessons is a plan waiting to be accepted.
   return `${calendarLine(draft)}. ${
-    draft.slots.length ? "Plan drafted, not accepted yet" : "No teaching plan yet"
+    draft.slots.length ? "Plan drafted, not in use yet" : "No teaching plan yet"
   }`;
 }
 
