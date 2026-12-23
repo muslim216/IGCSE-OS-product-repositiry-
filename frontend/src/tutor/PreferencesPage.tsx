@@ -405,7 +405,7 @@ export default function PreferencesPage() {
             </div>
 
             <p className="text-xs leading-relaxed text-ink-500">
-              Anything with no marked work yet is left out, not counted as zero.
+              Anything with nothing to go on yet is left out, not counted as zero.
             </p>
 
             <div className="flex flex-wrap items-center gap-3 border-t border-line pt-4">

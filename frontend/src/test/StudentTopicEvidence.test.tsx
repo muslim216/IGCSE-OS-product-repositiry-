@@ -110,7 +110,7 @@ test("a topic's evidence that fails to load can be retried in place", async () =
 
   fireEvent.click(await screen.findByRole("button", { name: /Atomic structure/ }));
   const retry = await screen.findByRole("button", { name: "Try again" });
-  expect(screen.queryByText(/refresh the page/)).not.toBeInTheDocument();
+  expect(screen.queryByText(/refresh the page/i)).not.toBeInTheDocument();
 
   evidenceFails = false;
   fireEvent.click(retry);
