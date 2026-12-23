@@ -100,7 +100,8 @@ test("the page asks for what a new teacher would need, with an example answer", 
   renderPage();
 
   const box = await screen.findByLabelText("How you mark Chemistry");
-  expect(screen.getByText(/would tell a new teacher before they marked/)).toBeTruthy();
+  // And that it beats the mark scheme, which is what marking does with it.
+  expect(screen.getByText(/would tell a new teacher.*even where the mark scheme/)).toBeTruthy();
   expect(box.getAttribute("placeholder")).toMatch(/^For example: give method marks/);
   // It says nothing about when a mark counts: that is not decided here (AV-25).
   expect(document.body.textContent).not.toMatch(/mark counts|auto/i);

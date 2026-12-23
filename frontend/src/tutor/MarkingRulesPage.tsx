@@ -81,7 +81,7 @@ export default function MarkingRulesPage() {
     <PageHeader
       title="How you mark"
       meta={<SetupState item="marking_rules" />}
-      description="Anything you would tell a new teacher before they marked for you."
+      description="Anything you would tell a new teacher before they marked for you. Avora follows it, even where the mark scheme says something else."
       back={{ to: "/tutor/subject-setup", label: "Subject setup" }}
     />
   );

@@ -37,7 +37,7 @@ function classStep(group: OnboardingClass): { label: string; to: string } | null
     case "plan_inputs":
       return { label: "Enter the plan details", to: `${base}/plan?settings=1` };
     case "plan_accepted":
-      return { label: "Accept the teaching plan", to: `${base}/plan` };
+      return { label: "Start using the teaching plan", to: `${base}/plan` };
     default:
       return { label: "Finish setting up this class", to: base };
   }
