@@ -1,6 +1,10 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  MutationObserver as SaveObserver,
+  QueryClient,
+  QueryClientProvider,
+} from "@tanstack/react-query";
 import { afterEach, expect, test, vi } from "vitest";
 import MistakeCategoriesPage from "../tutor/MistakeCategoriesPage";
 
@@ -182,7 +186,9 @@ test("a saved category keeps its id, so a second save edits rather than duplicat
   fireEvent.click(screen.getByRole("button", { name: /save/i }));
 
   await waitFor(() => expect(saved).toHaveLength(1), { timeout: 5000 });
-  // First save: the offered defaults carry no id, so they are new.
+  // First save: the offered defaults carry no id, so they are new. Counted first,
+  // because "every" is also true of an empty list.
+  expect((saved[0] as { categories: unknown[] }).categories).toHaveLength(2);
   expect((saved[0] as { categories: { id?: number }[] }).categories.every((c) => !c.id)).toBe(true);
 
   // The request body is recorded before the reply lands. Clicking again in that
@@ -199,9 +205,38 @@ test("a saved category keeps its id, so a second save edits rather than duplicat
   fireEvent.click(screen.getByRole("button", { name: /save/i }));
   await waitFor(() => expect(saved).toHaveLength(2), { timeout: 5000 });
   // Second save: every row now carries the id the first reply gave it.
+  expect((saved[1] as { categories: unknown[] }).categories).toHaveLength(2);
   expect((saved[1] as { categories: { id?: number }[] }).categories.every((c) => !!c.id)).toBe(
     true,
   );
+}, 20_000);
+
+test("Save sends the list on screen, not the one an earlier render held", async () => {
+  // TanStack Query takes up a render's save function in an effect, after the rows
+  // are drawn. On a slow machine a click landed before that effect and sent the
+  // list from before loading: an empty one, which failed the test above by
+  // chance. Never taking up a later function makes that gap permanent, so this
+  // does not depend on timing. A page that reads its state in the function has no
+  // subject either, so its save goes nowhere and nothing is recorded here.
+  const { saved } = stub({ source: "none" });
+  const takeUp = SaveObserver.prototype.setOptions;
+  const frozen = vi.spyOn(SaveObserver.prototype, "setOptions").mockImplementation(function (
+    this: SaveObserver,
+    options,
+  ) {
+    if (!this.options) takeUp.call(this, options);
+  });
+  try {
+    renderPage();
+    await screen.findByDisplayValue("Careless", {}, { timeout: 5000 });
+    fireEvent.click(screen.getByRole("button", { name: /save/i }));
+
+    await waitFor(() => expect(saved).toHaveLength(1), { timeout: 5000 });
+    const sent = saved[0] as { categories: { name: string }[] };
+    expect(sent.categories.map((c) => c.name)).toEqual(["Careless", "Content gap"]);
+  } finally {
+    frozen.mockRestore();
+  }
 }, 20_000);
 
 test("new server data arriving mid-edit does not overwrite what the tutor has typed", async () => {

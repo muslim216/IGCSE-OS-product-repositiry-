@@ -111,10 +111,14 @@ export default function MistakeCategoriesPage() {
   };
 
   const save = useMutation({
-    mutationFn: () =>
+    // The subject and the rows are handed in by the click, not read from this
+    // closure. TanStack Query takes up a new closure in an effect, just after the
+    // screen is drawn, so a click in that gap could send the draft from the render
+    // before: an empty list, which the API refuses (T-123).
+    mutationFn: ({ subject, rows }: { subject: number; rows: DraftCategory[] }) =>
       saveMistakeCategories(
-        selected!,
-        draft.map((c) => ({
+        subject,
+        rows.map((c) => ({
           id: c.id ?? undefined,
           name: c.name,
           // Trimmed, so the 400-character check below measures what is
@@ -125,10 +129,10 @@ export default function MistakeCategoriesPage() {
           description: c.description.trim() || undefined,
         })),
       ),
-    onSuccess: (data) => {
+    onSuccess: (data, { subject }) => {
       // The PUT reply carries the same shape as the GET, ids included — write
       // it straight into the cache rather than refetching.
-      queryClient.setQueryData(["mistake-categories", selected], data);
+      queryClient.setQueryData(["mistake-categories", subject], data);
       // And adopt it here too. The per-subject hydration guard deliberately
       // ignores query updates, so without this the rows just created would keep
       // `id: null` and the next save would present them as new again. A save is
@@ -369,7 +373,11 @@ export default function MistakeCategoriesPage() {
                 Add a category
               </button>
               <span className="flex-1" />
-              <Button onClick={() => save.mutate()} disabled={invalid} loading={save.isPending}>
+              <Button
+                onClick={() => save.mutate({ subject: selected!, rows: draft })}
+                disabled={invalid}
+                loading={save.isPending}
+              >
                 Save categories
               </Button>
             </div>
