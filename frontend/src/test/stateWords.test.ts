@@ -25,10 +25,13 @@ const TAGS: Record<string, number> = {
 
 /** Every string of classes that fills with the quiet grey, sets a text colour and
     is label-sized: a tone on its own, or small padding on both sides. Fills that
-    are only for hover, or half-strength, are something else. */
+    are only for hover, or half-strength, are something else. Cut at every quote
+    and at `${ }`, not matched in pairs: a tone inside a template, or after an
+    apostrophe in the text, would be read as part of something longer. */
 function greyLabels(code: string): string[] {
-  return [...code.matchAll(/(["'`])((?:(?!\1)[^\n])*)\1/g)]
-    .map(([, , classes]) => classes.trim().split(/\s+/))
+  return code
+    .split(/["'`]|\$\{|\}/)
+    .map((classes) => classes.trim().split(/\s+/))
     .filter(
       (c) =>
         c.includes("bg-surface-muted") &&
@@ -54,6 +57,8 @@ test("the check sees a grey label however it is written", () => {
     `<span className="ml-2 rounded-md bg-surface-muted px-2 py-0.5 text-xs text-ink-500">`,
     "className={`text-ink-500 px-1.5 bg-surface-muted ${size}`}",
     `const tone = 'text-ink-700 bg-surface-muted'`,
+    'className={`text-xs ${done ? "bg-surface-muted text-ink-700" : ""}`}',
+    `<p>Didn't</p><span className="px-2 bg-surface-muted text-ink-700">Can't</span>`,
   ])
     expect(greyLabels(code), code).toHaveLength(1);
   expect(greyLabels(`<a className="px-2 text-ink-500 hover:bg-surface-muted">`)).toEqual([]);
