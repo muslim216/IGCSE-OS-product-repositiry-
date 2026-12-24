@@ -2271,11 +2271,13 @@ async def test_one_organization_failing_does_not_stop_the_next_and_a_pass_is_bou
 
     monkeypatch.setattr(erasure, "_drop_class_paragraphs", real)
     again, _ = await _class_paragraph(foreign_class, days_ago=21)
+    # An organization with nothing old left must not take the one place in a pass.
+    newer, _ = await _class_paragraph(group["id"], "Written since", days_ago=5)
     monkeypatch.setattr(erasure, "MAX_PER_PASS", 1)
     assert await _clear_old() == 1
-    assert await _paragraph_ids() == {again}
+    assert await _paragraph_ids() == {again, newer}
     assert await _clear_old() == 1
-    assert await _paragraph_ids() == set()
+    assert await _paragraph_ids() == {newer}
 
 
 async def test_the_daily_sweep_clears_old_paragraphs(
