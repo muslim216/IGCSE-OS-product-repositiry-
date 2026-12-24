@@ -24146,13 +24146,26 @@
             },
             "type": "array",
             "title": "Classes"
+          },
+          "erasure_scheduled_for": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Erasure Scheduled For"
           }
         },
         "type": "object",
         "required": [
           "id",
           "name",
-          "classes"
+          "classes",
+          "erasure_scheduled_for"
         ],
         "title": "TutorStudentRow"
       },
