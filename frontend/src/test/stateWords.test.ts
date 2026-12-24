@@ -13,12 +13,12 @@ const sources = import.meta.glob<string>(["../**/*.{ts,tsx}", "!../test/**"], {
 });
 
 /** Where the grey is not a state, and how many each file has: a topic's name,
-    "Past paper", a topic's weight, and the heading row of the privacy table. */
+    "Past paper" or "Mock", a topic's weight, and the heading row of the privacy table. */
 const TAGS: Record<string, number> = {
   "../legal/PrivacyPolicyPage.tsx": 1,
   "../student/HomeworkPage.tsx": 1,
   "../tutor/AssignmentDetailPage.tsx": 1,
-  "../tutor/ReviewQueuePage.tsx": 2,
+  "../tutor/ReviewQueuePage.tsx": 1,
   "../tutor/SyllabusOutline.tsx": 1,
   "../tutor/student/ProgressTab.tsx": 1,
 };

@@ -2,7 +2,7 @@ import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { CheckCircle2, ChevronRight } from "lucide-react";
 import { assignmentsNeedingAttention, reviewQueue } from "../api/homework";
-import { attentionHref } from "../lib/attention";
+import { attentionHref, workKind } from "../lib/attention";
 import { REASON_LABELS } from "../lib/labels";
 import { SectionCard } from "../components/ui";
 import { Button } from "../components/controls";
@@ -14,6 +14,14 @@ function SectionTitle({ title, count }: { title: string; count: number }) {
       <h2 className="text-lg text-ink-900">{title}</h2>
       <span className="text-sm text-ink-500">{count} waiting</span>
     </div>
+  );
+}
+
+function KindTag({ item }: Readonly<{ item: Parameters<typeof workKind>[0] }>) {
+  const kind = workKind(item);
+  if (!kind) return null;
+  return (
+    <span className="rounded bg-surface-muted px-1.5 py-0.5 text-xs text-ink-500">{kind}</span>
   );
 }
 
@@ -89,11 +97,7 @@ export default function ReviewQueuePage() {
                       <span className="min-w-0">
                         <span className="flex flex-wrap items-center gap-2">
                           <span className="font-medium text-ink-900">{item.assignment_title}</span>
-                          {item.past_paper_id && (
-                            <span className="rounded bg-surface-muted px-1.5 py-0.5 text-xs text-ink-500">
-                              Past paper
-                            </span>
-                          )}
+                          <KindTag item={item} />
                         </span>
                         <span className="text-ink-500">{item.student_name}</span>
                       </span>
@@ -145,11 +149,7 @@ export default function ReviewQueuePage() {
                     <span className="min-w-0">
                       <span className="flex flex-wrap items-center gap-2">
                         <span className="font-medium text-ink-900">{a.assignment_title}</span>
-                        {a.past_paper_id && (
-                          <span className="rounded bg-surface-muted px-1.5 py-0.5 text-xs text-ink-500">
-                            Past paper
-                          </span>
-                        )}
+                        <KindTag item={a} />
                       </span>
                       {a.student_name && <span className="text-ink-500">{a.student_name}</span>}
                     </span>
