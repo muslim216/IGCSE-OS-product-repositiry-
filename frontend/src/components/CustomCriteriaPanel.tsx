@@ -40,8 +40,8 @@ export default function CustomCriteriaPanel({
   return (
     <SectionCard>
       <SectionHeader
-        title="Tutor-entered criteria"
-        description="Scored by the tutor, not measured by Avora. Not part of the readiness score."
+        title="Scored by the tutor"
+        description="The tutor's own scores, out of 100. They don't count towards readiness."
       />
       {criteria.isError ? (
         <p className="mt-3 text-sm text-ink-500">{ABSENT.loadFailed}</p>

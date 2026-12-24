@@ -64,13 +64,11 @@ export function ReportsPanel({
     },
   });
 
-  // Who writes the reports, in the reader's own terms. A student and a parent
-  // cannot generate one, so they are told where new ones come from instead.
+  // A student and a parent cannot make one: with none yet, the empty list below
+  // tells them where they come from.
   const description = canGenerate
     ? "Written summaries of progress for the student, their parent or you."
-    : audiences[0] === "parent"
-      ? "The tutor writes these. New ones appear here."
-      : "Your tutor writes these. New ones appear here.";
+    : undefined;
 
   return (
     <SectionCard>
@@ -130,7 +128,7 @@ export function ReportsPanel({
             hint={
               canGenerate
                 ? "Generate one to summarise this student's progress."
-                : "When one is written, it will appear here."
+                : `They show here when ${audiences[0] === "parent" ? "the" : "your"} tutor makes one.`
             }
           />
         ) : (

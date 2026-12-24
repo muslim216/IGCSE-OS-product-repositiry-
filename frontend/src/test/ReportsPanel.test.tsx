@@ -111,7 +111,7 @@ test("a reader who cannot generate is told where reports come from", async () =>
   stub([]);
   renderPanel({ audiences: ["student"], canGenerate: false });
   expect(await screen.findByText("No reports yet")).toBeInTheDocument();
-  expect(screen.getByText(/Your tutor writes these/)).toBeInTheDocument();
+  expect(screen.getByText("They show here when your tutor makes one.")).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: /generate/i })).not.toBeInTheDocument();
 });
 

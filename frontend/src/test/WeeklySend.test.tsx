@@ -163,7 +163,7 @@ test("the week label reads the stored dates as written", () => {
 test("a home page links into the latest send, inside its own shell", async () => {
   stub(PARENT);
   renderAt("/parent");
-  expect(await screen.findByText(/This week's send is out/)).toHaveTextContent("4–11 Oct");
+  expect(await screen.findByText(/Your weekly summary is ready/)).toHaveTextContent("4–11 Oct");
   expect(screen.getByRole("link", { name: /Read it/ })).toHaveAttribute("href", "/parent/weekly/7");
 });
 
@@ -267,15 +267,15 @@ test("earlier weeks are listed and open in the same shell", async () => {
 test("loading, a send that is not the reader's, and a failed load each say so", async () => {
   stub("pending");
   const first = renderAt("/tutor/weekly/7");
-  expect(screen.getByRole("status", { name: "Loading the weekly send" })).toBeInTheDocument();
+  expect(screen.getByRole("status", { name: "Loading the weekly summary" })).toBeInTheDocument();
   first.unmount();
 
   stub(404);
   const second = renderAt("/tutor/weekly/7");
-  expect(await screen.findByText("That weekly send isn't here")).toBeInTheDocument();
+  expect(await screen.findByText("That weekly summary isn't here")).toBeInTheDocument();
   second.unmount();
 
   stub(500);
   renderAt("/tutor/weekly/7");
-  expect(await screen.findByText("The weekly send didn't load")).toBeInTheDocument();
+  expect(await screen.findByText("The weekly summary didn't load")).toBeInTheDocument();
 });

@@ -25,7 +25,7 @@ export function rateSentence(present: number, absent: number, notTaken: number):
   const marked = present + absent;
   if (marked === 0) return NO_ATTENDANCE;
   const base = `Present at ${present} of ${marked} lessons`;
-  return notTaken > 0 ? `${base} · ${notTaken} not taken` : base;
+  return notTaken > 0 ? `${base} · no register for ${notTaken}` : base;
 }
 
 /** A 200 whose body is not the contract reads as a failed load, not a crash. */
@@ -63,7 +63,7 @@ export default function AttendancePanel({
     <SectionCard>
       <SectionHeader
         title="Attendance"
-        description="Recorded by the tutor. Not part of the readiness score."
+        description="From the tutor's register. It doesn't count towards readiness."
       />
       {attendance.isError || !wellFormed(attendance.data) ? (
         // A malformed 200 reads as a failed load rather than crashing the page.
@@ -98,7 +98,7 @@ function ClassRow({ cls }: { cls: ClassAttendance }) {
               {l.start_time ? ` ${l.start_time.slice(0, 5)}` : ""}
               {l.mode === "online" ? " · online" : ""}
               {" · "}
-              {l.state ? STATE_LABEL[l.state] : "Not taken"}
+              {l.state ? STATE_LABEL[l.state] : "No register"}
             </li>
           ))}
         </ul>

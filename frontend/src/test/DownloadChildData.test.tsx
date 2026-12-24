@@ -122,7 +122,7 @@ test("a file that has expired says so", async () => {
   fireEvent.click(prepare());
   fireEvent.click(await save());
   const alert = await screen.findByRole("alert");
-  expect(alert.textContent).toBe("That file has expired; request a new one.");
+  expect(alert.textContent).toBe("That file has expired. Ask for a new one.");
   expect(URL.revokeObjectURL).not.toHaveBeenCalled();
 });
 

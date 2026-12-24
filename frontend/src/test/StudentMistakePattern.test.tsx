@@ -3,7 +3,6 @@ import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, expect, test, vi } from "vitest";
 import HomeworkPage from "../student/HomeworkPage";
-import { ABSENT } from "../lib/labels";
 
 /* The student's own mistake pattern, on their homework page (4.5).
 
@@ -45,7 +44,7 @@ const BIOLOGY = {
 
 /** The section's failure title — the third wording, distinct from both the
  *  absent and the clean-record sentences. */
-const LOAD_FAILED = "Couldn't load your mistake pattern.";
+const LOAD_FAILED = "Couldn't load your mistakes.";
 
 /** Answers the page; `mistakes` is what `/me/mistakes` returns, or a status to
  *  fail it with. The assignment list answers empty so it stays out of the way. */
@@ -87,9 +86,7 @@ test("each subject's categories and counts are rendered", async () => {
   renderPage();
 
   const chemistry = (await screen.findByText("Chemistry")).closest("li")!;
-  expect(
-    within(chemistry).getByText("5 mistakes across 4 questions looked at"),
-  ).toBeInTheDocument();
+  expect(within(chemistry).getByText("5 mistakes in 4 questions checked")).toBeInTheDocument();
   expect(within(chemistry).getByText("Careless 3")).toBeInTheDocument();
   expect(within(chemistry).getByText("Content gap 2")).toBeInTheDocument();
 });
@@ -99,9 +96,9 @@ test("a subject nobody has checked reads as absent, never as a clean record", as
   renderPage();
 
   const biology = (await screen.findByText("Biology")).closest("li")!;
-  expect(within(biology).getByText(new RegExp(ABSENT.noEvidence))).toBeInTheDocument();
+  expect(within(biology).getByText(/hasn't been checked for mistakes yet/)).toBeInTheDocument();
   expect(screen.queryByText(/0 mistakes/)).not.toBeInTheDocument();
-  expect(screen.queryByText(/No mistakes noted/)).not.toBeInTheDocument();
+  expect(screen.queryByText(/No mistakes in/)).not.toBeInTheDocument();
 });
 
 test("checked with nothing found reads differently from nothing checked", async () => {
@@ -110,12 +107,14 @@ test("checked with nothing found reads differently from nothing checked", async 
 
   const physics = (await screen.findByText("Physics")).closest("li")!;
   expect(
-    within(physics).getByText("No mistakes noted in the 6 questions looked at so far."),
+    within(physics).getByText("No mistakes in the 6 questions checked so far."),
   ).toBeInTheDocument();
   // The same two zero-mistake subjects, and they must not say the same thing.
   const biology = screen.getByText("Biology").closest("li")!;
-  expect(within(biology).getByText(new RegExp(ABSENT.noEvidence))).toBeInTheDocument();
-  expect(within(physics).queryByText(new RegExp(ABSENT.noEvidence))).not.toBeInTheDocument();
+  expect(within(biology).getByText(/hasn't been checked for mistakes yet/)).toBeInTheDocument();
+  expect(
+    within(physics).queryByText(/hasn't been checked for mistakes yet/),
+  ).not.toBeInTheDocument();
 });
 
 // Pins that a first load which fails renders the error wording rather than a
@@ -127,8 +126,8 @@ test("a failed request reads as an error, not as an empty or clean record", asyn
   renderPage();
 
   expect(await screen.findByText(LOAD_FAILED)).toBeInTheDocument();
-  expect(screen.queryByText(/No mistakes noted/)).not.toBeInTheDocument();
-  expect(screen.queryByText(new RegExp(ABSENT.noEvidence))).not.toBeInTheDocument();
+  expect(screen.queryByText(/No mistakes in/)).not.toBeInTheDocument();
+  expect(screen.queryByText(/hasn't been checked for mistakes yet/)).not.toBeInTheDocument();
 });
 
 test("a failed request can be retried in place", async () => {
@@ -140,7 +139,7 @@ test("a failed request can be retried in place", async () => {
 
   state.failWith = undefined;
   fireEvent.click(screen.getByRole("button", { name: /try again/i }));
-  expect(await screen.findByText("5 mistakes across 4 questions looked at")).toBeInTheDocument();
+  expect(await screen.findByText("5 mistakes in 4 questions checked")).toBeInTheDocument();
   expect(screen.queryByText(LOAD_FAILED)).not.toBeInTheDocument();
 });
 
@@ -159,7 +158,7 @@ test("severity never reaches the screen, even when the server sends it", async (
   ]);
   renderPage();
 
-  await screen.findByText("5 mistakes across 4 questions looked at");
+  await screen.findByText("5 mistakes in 4 questions checked");
   expect(screen.queryByText(/severity/i)).not.toBeInTheDocument();
   expect(screen.queryByText(/11/)).not.toBeInTheDocument();
   // And the categories themselves render without it, rather than not rendering.
@@ -181,11 +180,11 @@ test("a refetch that fails is reported, not papered over with the last good answ
   // as a measurement nobody has just taken.
   const state = stub([CHEMISTRY]);
   const client = renderPage();
-  await screen.findByText("5 mistakes across 4 questions looked at");
+  await screen.findByText("5 mistakes in 4 questions checked");
 
   state.failWith = 500;
   await client.invalidateQueries({ queryKey: ["my-mistakes"] });
 
   await waitFor(() => expect(screen.getByText(LOAD_FAILED)).toBeInTheDocument());
-  expect(screen.queryByText("5 mistakes across 4 questions looked at")).not.toBeInTheDocument();
+  expect(screen.queryByText("5 mistakes in 4 questions checked")).not.toBeInTheDocument();
 });

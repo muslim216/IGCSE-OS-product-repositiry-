@@ -141,9 +141,7 @@ test("WHAT YOU CAN DO is present in every state", async () => {
 
   stubFetch([subject()]);
   renderParent();
-  expect(
-    await screen.findByText("Nothing is needed right now. We'll tell you if that changes."),
-  ).toBeInTheDocument();
+  expect(await screen.findByText("Nothing is needed right now.")).toBeInTheDocument();
 });
 
 test("no gendered pronoun appears in the rendered copy", async () => {
@@ -220,7 +218,7 @@ test("predicted and averaging are both shown and distinguished", async () => {
   await screen.findByText("Chemistry");
   // Each grade says which grade it is — "predicted 7 · averaging 6" left a
   // parent to guess what "averaging" meant.
-  expect(container.textContent).toContain("Predicted grade 7 · Averaging grade 6 in marked work");
+  expect(container.textContent).toContain("Predicted grade 7 · Marked work averages grade 6");
 });
 
 test("no per-homework detail reaches the parent screen", async () => {
@@ -267,6 +265,8 @@ test.each([
     "Sara needs attention in all three subjects.",
   ],
   [[unmeasured()], "There isn't enough marked work yet to say how Sara is doing."],
+  // Plenty may be marked with no grades set up to read it against.
+  [[unmeasured({ marked_piece_count: 6 })], "It's too early to say how Sara is doing."],
 ])("the verdict states the child's position", (subjects, expected) => {
   expect(parentVerdict("Sara", subjects)).toBe(expected);
 });
@@ -277,7 +277,9 @@ test("a child who needs attention is never told nothing is needed", async () => 
   expect(await screen.findByText("Sara needs attention in Chemistry.")).toBeInTheDocument();
   expect(screen.getByText("Ionic bonding, Moles")).toBeInTheDocument();
   expect(
-    screen.getByText("Chemistry: Weakest right now: Ionic bonding and Moles."),
+    screen.getByText(
+      "Chemistry: Weakest right now: Ionic bonding and Moles. Their tutor can see this too, and is the best person to talk to about it.",
+    ),
   ).toBeInTheDocument();
   expect(screen.queryByText(/nothing is needed/i)).not.toBeInTheDocument();
 });
@@ -285,16 +287,14 @@ test("a child who needs attention is never told nothing is needed", async () => 
 test("nothing is needed only when a measured subject exists and all measured are on track", () => {
   // Marked work exists but no subject has a verdict (e.g. no boundaries): no claim.
   expect(whatYouCanDo([unmeasured({ marked_piece_count: 3 })])).toBe(
-    "There isn't enough marked work yet to say whether anything is needed.",
+    "It's too early to say whether anything is needed.",
   );
   // Some on track, one not yet measured: say which.
   expect(whatYouCanDo([subject(), unmeasured({ subject_id: 2, subject_name: "Biology" })])).toBe(
     "Nothing is needed right now in Chemistry. Biology isn't measured yet.",
   );
   // All measured and on track.
-  expect(whatYouCanDo([subject(), biology()])).toBe(
-    "Nothing is needed right now. We'll tell you if that changes.",
-  );
+  expect(whatYouCanDo([subject(), biology()])).toBe("Nothing is needed right now.");
   // Flagged wins over unmeasured.
   expect(
     whatYouCanDo([
@@ -326,7 +326,7 @@ test("a failed calculation is said to the parent, not shown as no marked work", 
   renderParent();
   expect(await screen.findByText("couldn't be calculated right now")).toBeInTheDocument();
   expect(screen.queryByText("not enough data yet")).not.toBeInTheDocument();
-  expect(screen.queryByText("no grade boundaries set")).not.toBeInTheDocument();
+  expect(screen.queryByText("no grade yet")).not.toBeInTheDocument();
 });
 
 test("the parent's headline and next step say a failed calculation, not missing work", async () => {

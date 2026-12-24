@@ -57,7 +57,7 @@ test("predicted with no marked work states averaging as absent, not equal", asyn
 test("where the average came from travels with it", async () => {
   stubFetch([subject({ marked_piece_count: 5 })]);
   const { container } = renderProgress();
-  await screen.findByText("Averaging grade");
+  await screen.findByText("Average of your marked work");
   expect(container.textContent).toContain("from 5 marked pieces");
 });
 
@@ -122,7 +122,7 @@ test("a weak topic shows its score with the evidence count from its topic row", 
     }),
   ]);
   renderProgress();
-  const why = (await screen.findByRole("heading", { name: "Why" })).parentElement!;
+  const why = (await screen.findByRole("heading", { name: "Topics to work on" })).parentElement!;
   // The topic's name leads; its syllabus code is quiet secondary text. The
   // count is of marked questions — the unit the topic row records.
   expect(within(why).getByText("Rates")).toBeInTheDocument();
@@ -293,7 +293,7 @@ test("each grade is labelled as what it is", async () => {
   stubFetch([subject()]);
   renderProgress();
   expect(await screen.findByText("Predicted grade")).toBeInTheDocument();
-  expect(screen.getByText("Averaging grade")).toBeInTheDocument();
+  expect(screen.getByText("Average of your marked work")).toBeInTheDocument();
   expect(screen.getByText("72% ready")).toBeInTheDocument();
 });
 
@@ -304,7 +304,7 @@ test("a failed calculation is said in the predicted tile, not as missing data", 
   renderProgress();
   expect(await screen.findByText("couldn't be calculated right now")).toBeInTheDocument();
   // The averaging grade is real marked work and is still shown.
-  expect(screen.getByText(/Average mark 64%/)).toBeInTheDocument();
+  expect(screen.getByText(/^64% · from/)).toBeInTheDocument();
 });
 
 test("a score behind a failed calculation says it is the last one calculated", async () => {

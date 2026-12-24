@@ -71,8 +71,8 @@ function ClassCard({
 function attendanceText(a: AttendanceFacts | null | undefined): string {
   if (!a) return "No lessons this week";
   const marked = a.present + a.absent;
-  if (marked === 0) return `${plural(a.lessons_held, "lesson")}, register not taken`;
-  const untaken = a.not_taken > 0 ? ` · ${a.not_taken} not taken` : "";
+  if (marked === 0) return `${plural(a.lessons_held, "lesson")}, no register taken`;
+  const untaken = a.not_taken > 0 ? ` · no register for ${a.not_taken}` : "";
   return `${a.present} present · ${a.absent} absent${untaken}`;
 }
 
@@ -344,17 +344,17 @@ export default function WeeklySendPage() {
   if (missing) {
     return (
       <NotFoundState
-        title="That weekly send isn't here"
+        title="That weekly summary isn't here"
         body="It may belong to a different account, or the link may be mistyped."
         back={{ to: home, label: "Back to home" }}
       />
     );
   }
-  if (send.isLoading) return <PageSkeleton rows={4} label="Loading the weekly send" />;
+  if (send.isLoading) return <PageSkeleton rows={4} label="Loading the weekly summary" />;
   if (send.isError || !send.data) {
     return (
       <ErrorState
-        title="The weekly send didn't load"
+        title="The weekly summary didn't load"
         error={send.error}
         onRetry={() => void send.refetch()}
       />
@@ -365,7 +365,7 @@ export default function WeeklySendPage() {
       <PageHeader
         eyebrow={`Week of ${weekLabel(send.data.week_start, send.data.week_end)}`}
         title={title(send.data)}
-        description="As it stood when the week closed."
+        description="How things stood at the end of that week."
         back={{ to: home, label: "Home" }}
       />
       <Body send={send.data} />

@@ -24,7 +24,7 @@ export default function MocksPage() {
     <div className="max-w-3xl space-y-6">
       <PageHeader
         title="Mocks"
-        description="The mocks your tutor has set you. The clock starts when you open one, and it runs on our servers — not on your device."
+        description="The clock starts when you open a mock, and closing the page doesn't stop it."
       />
 
       {mocks.isPending ? (

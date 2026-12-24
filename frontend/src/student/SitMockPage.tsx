@@ -164,7 +164,7 @@ export default function SitMockPage() {
           className="flex gap-3 rounded-xl border border-line bg-warn-100 p-4 text-sm text-warn-700"
         >
           <AlertTriangle aria-hidden className="mt-0.5 h-4 w-4 shrink-0" />
-          <p>Your time is up. You can still hand in — your tutor will see it came in late.</p>
+          <p>Your time is up. You can still hand in, and your tutor will see it came in late.</p>
         </div>
       )}
       {/* Not an `else`: a mock with no duration set has no countdown to show
@@ -181,7 +181,7 @@ export default function SitMockPage() {
               {formatLeft(secondsLeft)}
             </div>
             <p className="mt-0.5 text-xs text-ink-500">
-              Timed on our servers, so closing this page doesn&apos;t buy you more time.
+              Closing this page doesn&apos;t stop the clock.
             </p>
           </div>
         </SectionCard>
@@ -202,13 +202,25 @@ export default function SitMockPage() {
           )}
           {sub.submitted_late && (
             <p className="mt-2 text-sm text-warn-700">
-              This came in after your time was up, so it's flagged for your tutor. It is still
-              marked in full.
+              This came in after your time was up, and your tutor can see that. It is still marked
+              in full.
             </p>
           )}
-          <p className="mt-3 text-sm text-ink-500">
-            Your per-question marks and feedback appear in your progress once it has been marked.
-          </p>
+          {/* The total is all a student is sent for a mock, and only once it is
+              settled. Until then it is absent, never a 0 (PROD-2). */}
+          {sub.raw_marks != null && sub.max_marks != null ? (
+            <p className="mt-3 text-ink-700">
+              You scored{" "}
+              <span className="font-display text-2xl tabular-nums text-ink-900">
+                {sub.raw_marks}
+              </span>{" "}
+              out of <span className="tabular-nums">{sub.max_marks}</span> marks
+            </p>
+          ) : (
+            <p className="mt-3 text-sm text-ink-500">
+              Your result will show here once it&apos;s marked.
+            </p>
+          )}
         </SectionCard>
       ) : (
         <SectionCard>
@@ -216,8 +228,7 @@ export default function SitMockPage() {
             <div>
               <h2 className="font-display text-lg text-ink-900">Hand in your answers</h2>
               <p className="mt-0.5 text-sm text-ink-500">
-                Upload clear photos or a scan of every page of your answers, in order — or type them
-                below.
+                Upload clear photos or a scan of every page, in order, or type your answers below.
               </p>
             </div>
             <Field label="Photos or a scan of your answers">
@@ -227,7 +238,7 @@ export default function SitMockPage() {
                 accept="application/pdf,image/*"
                 onFiles={setFiles}
                 prompt="Choose photos or a PDF"
-                hint="JPG, PNG or PDF — add every page, in order"
+                hint="JPG, PNG or PDF. Add every page, in order."
               />
             </Field>
 
@@ -239,8 +250,8 @@ export default function SitMockPage() {
             {clock.isPending && <p className="text-sm text-ink-500">Starting your clock…</p>}
             {clock.isError && (
               <p className="text-sm text-warn-700">
-                We couldn&apos;t start your clock, so this hand-in won&apos;t be timed. You can
-                still hand in — your tutor will see it wasn&apos;t timed.
+                We couldn&apos;t start your clock, so this one won&apos;t be timed. You can still
+                hand in, and your tutor will see it wasn&apos;t timed.
               </p>
             )}
             {/* Disabled while the clock is still starting, never because it has

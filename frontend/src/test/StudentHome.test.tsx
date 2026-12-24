@@ -237,7 +237,7 @@ test("a closed, unsubmitted assignment is not offered as work to start", async (
 test("work due suppresses the cleared-state offer", async () => {
   stubFetch([subject()], [assignment()]);
   renderHome();
-  expect(await screen.findByText("One thing to do today.")).toBeInTheDocument();
+  expect(await screen.findByText("One thing to do.")).toBeInTheDocument();
   expect(screen.queryByText("If you want")).not.toBeInTheDocument();
 });
 

@@ -149,7 +149,26 @@ test("when the time is up the student is told and can still hand in", async () =
   expect(button).toBeEnabled();
 });
 
-test("a late hand-in tells the student it was flagged for their tutor", async () => {
+test.each([
+  ["before it is marked", {}, null],
+  ["once it is marked", { status: "marked", raw_marks: 41, max_marks: 60 }, "41 out of 60"],
+  // A real zero is a result (PROD-2).
+  ["when it scored nothing", { status: "marked", raw_marks: 0, max_marks: 60 }, "0 out of 60"],
+])("a handed-in mock says where its result is %s", async (_when, over, result) => {
+  mockFetch(null, { ...lateSubmission, ...over });
+  renderSit();
+  expect(await screen.findByText("You took 97 minutes.")).toBeInTheDocument();
+  const waiting = screen.queryByText("Your result will show here once it's marked.");
+  if (result === null) {
+    expect(waiting).toBeInTheDocument();
+    expect(screen.queryByText(/You scored/)).not.toBeInTheDocument();
+  } else {
+    expect(waiting).not.toBeInTheDocument();
+    expect(screen.getByText(/You scored/)).toHaveTextContent(`You scored ${result} marks`);
+  }
+});
+
+test("a late hand-in tells the student their tutor can see it was late", async () => {
   mockFetch({
     opened_at: "2026-09-14T09:00:00Z",
     due_at: "2026-09-14T10:30:00Z",
@@ -162,7 +181,7 @@ test("a late hand-in tells the student it was flagged for their tutor", async ()
   });
   fireEvent.click(screen.getByRole("button", { name: "Hand in" }));
 
-  expect(await screen.findByText(/flagged for your tutor/)).toBeInTheDocument();
+  expect(await screen.findByText(/your tutor can see that/)).toBeInTheDocument();
   expect(screen.getByText("You took 97 minutes.")).toBeInTheDocument();
   expect(screen.getByText(/still\s+marked in full/)).toBeInTheDocument();
 });

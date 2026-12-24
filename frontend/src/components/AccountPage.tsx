@@ -28,7 +28,7 @@ export default function AccountPage() {
   if (!user) return null;
   return (
     <div className="max-w-2xl space-y-6">
-      <PageHeader title="Account" description="Your details and preferences." />
+      <PageHeader title="Account" />
 
       <SectionCard>
         <div className="flex items-center gap-4">
@@ -41,9 +41,10 @@ export default function AccountPage() {
             </p>
           </div>
         </div>
-        <p className="mt-4 text-sm text-ink-500">
-          If any of these details are wrong, tell your tutor — they manage your class.
-        </p>
+        {/* Only a student's name can be put right by someone else: their tutor. */}
+        {user.role === "student" && (
+          <p className="mt-4 text-sm text-ink-500">If your name is wrong, tell your tutor.</p>
+        )}
       </SectionCard>
 
       <MyTimezoneSetting />

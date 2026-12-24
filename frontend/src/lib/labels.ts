@@ -55,6 +55,8 @@ export function sourceLabel(source: string): string {
 export const ABSENT = {
   noEvidence: "not enough data yet",
   noBoundaries: "no grade boundaries set",
+  // The same fact for a student or a parent, who can't set boundaries.
+  noGrade: "no grade yet",
   noBoundariesAction: "Set them →",
   updating: "Updating…",
   // The last readiness run failed: a different fact from noEvidence, which a
