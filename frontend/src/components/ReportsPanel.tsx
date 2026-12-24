@@ -70,6 +70,11 @@ export function ReportsPanel({
     ? "Written summaries of progress for the student, their parent or you."
     : undefined;
 
+  const whose = audiences[0] === "parent" ? "the" : "your";
+  const emptyHint = canGenerate
+    ? "Generate one to summarise this student's progress."
+    : `They show here when ${whose} tutor makes one.`;
+
   return (
     <SectionCard>
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -123,14 +128,7 @@ export function ReportsPanel({
             onRetry={() => void reports.refetch()}
           />
         ) : reports.data.length === 0 ? (
-          <EmptyState
-            title="No reports yet"
-            hint={
-              canGenerate
-                ? "Generate one to summarise this student's progress."
-                : `They show here when ${audiences[0] === "parent" ? "the" : "your"} tutor makes one.`
-            }
-          />
+          <EmptyState title="No reports yet" hint={emptyHint} />
         ) : (
           <ul className="divide-y divide-line border-t border-line text-sm">
             {reports.data.map((r) => (
