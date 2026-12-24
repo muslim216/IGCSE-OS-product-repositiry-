@@ -55,6 +55,7 @@ from app.models import (
     WeeklySendAudience,
 )
 from app.models.base import utcnow
+from app.services.erasing import not_erasing
 from app.services.groups import live_classes_taught_by
 from app.services.narrative import CLASS_NARRATIVE_JOB
 from app.services.notifications import notify
@@ -200,7 +201,7 @@ async def _recipients(session: AsyncSession, organization_id: int) -> list[User]
         .where(
             Group.organization_id == organization_id,
             Group.deleted_at.is_(None),
-            User.erasure_requested_at.is_(None),
+            not_erasing(User.id),
         )
     )
     students = (
@@ -273,7 +274,7 @@ async def _build_one(
                 .where(
                     ParentLink.parent_id == person.id,
                     User.organization_id == person.organization_id,
-                    User.erasure_requested_at.is_(None),
+                    not_erasing(User.id),
                 )
                 .order_by(User.id)
             )
@@ -469,7 +470,7 @@ async def _refresh_narratives(session: AsyncSession, organization_id: int) -> No
             .where(
                 Group.organization_id == organization_id,
                 Group.deleted_at.is_(None),
-                User.erasure_requested_at.is_(None),
+                not_erasing(User.id),
             )
         )
     ).all()
