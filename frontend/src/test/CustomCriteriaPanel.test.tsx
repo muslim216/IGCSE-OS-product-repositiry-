@@ -72,7 +72,7 @@ test("an unscored criterion reads 'Not scored', never 0, and every row is labell
   expect(screen.getByText("70 / 100")).toBeTruthy();
   // One label per row, beside the heading.
   expect(screen.getAllByText("Tutor-entered")).toHaveLength(2);
-  expect(screen.getByRole("heading", { name: /tutor-entered criteria/i })).toBeTruthy();
+  expect(screen.getByRole("heading", { name: "Scored by the tutor" })).toBeTruthy();
 });
 
 test("read-only has no inputs or buttons", async () => {

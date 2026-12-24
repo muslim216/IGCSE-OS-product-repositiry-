@@ -14,10 +14,7 @@ export default function ExamsPage() {
 
   return (
     <div className="max-w-4xl space-y-6">
-      <PageHeader
-        title="Exams"
-        description="Your mock and test scores, as entered by your tutor."
-      />
+      <PageHeader title="Exams" description="Mock and test scores your tutor has entered." />
 
       {scores.isPending ? (
         <SectionCard>
