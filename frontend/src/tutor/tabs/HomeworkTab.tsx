@@ -55,7 +55,7 @@ export default function HomeworkTab() {
       <SectionCard>
         <EmptyState
           title="No homework yet"
-          hint="Upload a past paper or worksheet and the questions are pulled out automatically, ready for students to submit against."
+          hint="Upload a past paper or worksheet to set the first one."
           action={create}
         />
       </SectionCard>

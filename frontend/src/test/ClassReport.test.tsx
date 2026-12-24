@@ -226,7 +226,7 @@ test("mistake patterns and attendance carry their basis; a student with no regis
   expect(screen.getByText("60%")).toBeInTheDocument();
   expect(screen.getByText(/\(3 of 4\)/)).toBeInTheDocument();
   const omar = screen.getByText("Omar Ali").closest("tr")!;
-  expect(omar).toHaveTextContent("no register yet");
+  expect(omar).toHaveTextContent("not marked yet");
 });
 
 test("with no plan and no evidence, every section says what is missing instead of showing zeros", async () => {

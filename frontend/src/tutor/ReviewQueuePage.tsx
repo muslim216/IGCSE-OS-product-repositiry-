@@ -63,30 +63,27 @@ export default function ReviewQueuePage() {
 
   return (
     <div>
-      <PageHeader
-        title="Review"
-        description="Work that is marked and waiting for you, and anything a student has asked you to look at again."
-      />
+      <PageHeader title="Work to check" />
 
       <div className="space-y-6">
         {/* Also held while an empty queue waits on the attention list: what
             goes here then — that list, or "all caught up" — is not known yet. */}
         {queue.isLoading || (queueEmpty && attention.isLoading) ? (
           <SectionCard>
-            <SectionSkeleton rows={4} label="Loading your review queue" />
+            <SectionSkeleton rows={4} label="Loading the work to check" />
           </SectionCard>
         ) : queue.isError ? (
           // "Nothing to review" would be a claim; the request failed, so the
           // surface does not know what is in the queue.
           <ErrorState
-            title="Your review queue didn't load"
+            title="The work to check didn't load"
             error={queue.error}
             onRetry={() => queue.refetch()}
           />
         ) : (
           queueItems.length > 0 && (
             <SectionCard>
-              <SectionTitle title="Needs your review" count={queueItems.length} />
+              <SectionTitle title="Marks to check" count={queueItems.length} />
               <ul className="mt-3 divide-y divide-line border-t border-line">
                 {queueItems.map((item) => (
                   <li key={item.submission_id}>

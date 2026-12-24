@@ -172,7 +172,7 @@ export default function TeachingPlanInputs({ groupId }: { groupId: number }) {
       {data.accepted && (
         <p className="mt-3 rounded-md bg-surface-muted px-3 py-2 text-sm text-ink-700">
           Your current plan runs to the exam on {formatCalendarDate(data.accepted.exam_date)}.
-          Changes here make a new draft, and your plan stays as it is until you accept it.
+          Changes here make a new draft. Your plan stays as it is until you use the new one.
         </p>
       )}
       {error && (

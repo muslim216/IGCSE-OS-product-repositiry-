@@ -283,7 +283,7 @@ function AttendanceSection({ attendance }: { attendance: AttendanceReport }) {
   return (
     <Section
       title="Attendance"
-      description="Lessons with no register taken don't count against anyone."
+      description="Lessons nobody marked attendance for don't count against anyone."
     >
       {attendance.learners.length === 0 ? (
         <EmptyState title="No students have joined yet" />
@@ -324,7 +324,7 @@ function AttendanceSection({ attendance }: { attendance: AttendanceReport }) {
                   <td className="py-1.5 pr-2 tabular-nums text-ink-700">{l.absent}</td>
                   <td className="py-1.5 pr-2 tabular-nums text-ink-700">{l.not_taken}</td>
                   <td className="py-1.5 tabular-nums text-ink-700">
-                    {l.rate == null ? absent("no register yet") : pct(l.rate)}
+                    {l.rate == null ? absent("not marked yet") : pct(l.rate)}
                   </td>
                 </tr>
               ))}

@@ -84,7 +84,7 @@ const box = (name: string) => screen.getByRole("checkbox", { name }) as HTMLInpu
 test("says it is not answered yet, and that the answer is the tutor's own", async () => {
   renderEditor();
   expect(await screen.findByText("Not answered yet.")).toBeInTheDocument();
-  expect(screen.getByText(/Tick anything else the class covered before Avora/)).toBeInTheDocument();
+  expect(screen.getByText(/Tick what this class covered before Avora/)).toBeInTheDocument();
 });
 
 test("topics taught in a recorded lesson show as taught and locked (T-084)", async () => {

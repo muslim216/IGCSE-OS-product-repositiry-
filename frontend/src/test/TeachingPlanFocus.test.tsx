@@ -67,9 +67,9 @@ test("an error from accepting lands in an alert region that was mounted before i
   await screen.findByText("11 to 17 Jan");
   const region = screen.getByRole("alert");
   expect(region.textContent).toBe("");
-  fireEvent.click(screen.getByRole("button", { name: "Accept plan" }));
+  fireEvent.click(screen.getByRole("button", { name: "Use this plan" }));
   const dialog = await screen.findByRole("dialog");
-  fireEvent.click(within(dialog).getByRole("button", { name: "Accept plan" }));
+  fireEvent.click(within(dialog).getByRole("button", { name: "Use this plan" }));
   await waitFor(() => expect(region.textContent).toMatch(/went wrong|accept service/i));
 });
 

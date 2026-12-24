@@ -114,7 +114,7 @@ test("a plan drafted and not accepted yet says so, not that there is none", asyn
   });
   renderIt();
   expect(
-    await screen.findByText("Exam on 4 May 2027. Plan drafted, not accepted yet"),
+    await screen.findByText("Exam on 4 May 2027. Plan drafted, not in use yet"),
   ).toBeInTheDocument();
 });
 
@@ -139,7 +139,7 @@ test("new dates waiting in a draft are said beside the dates in use", async () =
   renderIt();
   expect(
     await screen.findByText(
-      "Paper 2 on 4 May 2027. You saved changes: they count once you accept a new plan.",
+      "Paper 2 on 4 May 2027. You saved changes: they count once you use a new plan.",
     ),
   ).toBeInTheDocument();
 });

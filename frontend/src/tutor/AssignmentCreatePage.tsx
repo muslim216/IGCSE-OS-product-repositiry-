@@ -207,8 +207,8 @@ export default function AssignmentCreatePage() {
       </Link>
       <h2 className="mt-2 text-xl text-ink-900">Set homework</h2>
       <p className="mt-1 text-sm text-ink-500">
-        Drop in a paper and you're done — the questions are extracted and it goes out to students
-        automatically. You can still edit the question list until someone submits.
+        Add a paper and it goes out to your students as soon as the questions are read. You can
+        change the questions until someone hands in.
       </p>
 
       <form onSubmit={onSubmit} className="mt-6 space-y-5">
@@ -238,7 +238,7 @@ export default function AssignmentCreatePage() {
               <span className="font-medium text-ink-900">
                 Drop the question paper here, or click to browse
               </span>
-              <span className="text-xs text-ink-500">PDF or photos — including iPhone HEIC</span>
+              <span className="text-xs text-ink-500">PDF or photos, iPhone photos included</span>
             </>
           )}
         </button>
@@ -319,14 +319,14 @@ export default function AssignmentCreatePage() {
                   </Field>
                 )}
                 {(file || reuseId !== "") && (
-                  /* Says what it does and what it does not: these notes never
-                   reach when a mark counts (AV-25), and nothing marks with
-                   them until task 3.2 — so the copy does not promise an
-                   effect the product does not have yet (PROD-1). */
+                  /* Says that these beat the mark scheme, because they do (the owner's
+                   decision of 9 Sep 2026, in the marking prompt), and a tutor who
+                   thought them a memo would change marks without knowing. They
+                   never decide when a mark counts (AV-25). */
                   <Field
                     label="Marking notes for this paper"
                     optional
-                    hint="Kept with the paper and reused every time you set work from it. The official mark scheme always wins. Marking does not read these yet."
+                    hint="Avora follows these when it marks this paper, even where the mark scheme says something else. They're kept for next time."
                   >
                     <Textarea
                       rows={3}

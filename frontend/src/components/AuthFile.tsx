@@ -80,7 +80,7 @@ export function AuthFileLink({
         failed ? "text-risk-600 hover:opacity-80" : "text-brand-600 hover:text-brand-700"
       }`}
     >
-      {busy ? "Opening…" : failed ? "Couldn't open — try again" : label}
+      {busy ? "Opening…" : failed ? "Couldn't open it. Try again" : label}
     </button>
   );
 }

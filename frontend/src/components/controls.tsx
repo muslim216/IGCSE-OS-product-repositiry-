@@ -351,7 +351,7 @@ export function UploadStatus({ up, error }: Readonly<{ up: UploadState; error: s
       )}
       {up.cancelled && !error && (
         <p className="text-sm text-ink-700">
-          Upload cancelled. Your files are still here — press the button to send them again.
+          Upload cancelled. Your files are still here. Press the button to send them again.
         </p>
       )}
       <UploadProgress phase={up.phase} percent={up.percent} onCancel={up.cancel} />

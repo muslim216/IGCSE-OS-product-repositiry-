@@ -38,8 +38,8 @@ export default function WeeklySendSetting() {
     <div className="rounded-lg border border-line bg-surface p-4">
       <h3 className="font-medium text-ink-900">The weekly summary</h3>
       <p className="mt-1 text-sm text-ink-500">
-        Once a week you, your students and their parents each get a summary of the week. Everyone
-        gets it at the same moment, on your organisation&apos;s clock.
+        Once a week, you, your students and their parents each get a summary of the week, all at the
+        same time.
       </p>
 
       {org.isLoading ? (

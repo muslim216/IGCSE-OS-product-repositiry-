@@ -168,12 +168,7 @@ export default function MarkedMocks() {
     if (mocks.isLoading) return <SectionSkeleton rows={3} label="Loading your mocks" />;
     if (mocks.isError) return <ErrorState error={mocks.error} onRetry={() => mocks.refetch()} />;
     if (mocks.data?.length === 0)
-      return (
-        <EmptyState
-          title="No mocks uploaded yet."
-          hint="Add one above and the AI starts reading its questions."
-        />
-      );
+      return <EmptyState title="No mocks uploaded yet." hint="Add one above." />;
     if (!subjects.isSuccess) return list(mocks.data ?? []);
     return (
       <div className="space-y-5">
@@ -189,8 +184,8 @@ export default function MarkedMocks() {
   return (
     <div className="space-y-6">
       <SectionHeader
-        title="Marked by the AI"
-        description="Upload a mock paper and the AI reads its questions, then marks what your students hand in. Nothing reaches students until you open it to a class."
+        title="Marked by Avora"
+        description="Upload a mock and Avora marks what your students hand in. Students see it once you open it to a class."
         level="h2"
       />
       <SectionCard>
@@ -263,8 +258,8 @@ export default function MarkedMocks() {
           </div>
           <p className="text-sm text-ink-500">
             {markScheme
-              ? "The AI marks against your scheme, and you check every mark before it counts."
-              : "The AI marks better with a mark scheme. You check every mark before it counts."}
+              ? "Marked to your scheme. You check every mark before it counts."
+              : "Marking is better with a mark scheme. You check every mark before it counts."}
           </p>
           {error && (
             <p role="alert" className="text-sm text-risk-600">
@@ -272,7 +267,7 @@ export default function MarkedMocks() {
             </p>
           )}
           {added && (
-            <output className="block text-sm text-ink-700">Added. The AI is reading it.</output>
+            <output className="block text-sm text-ink-700">Added. Avora is reading it.</output>
           )}
           <Button type="submit" disabled={!ready} loading={upload.isPending}>
             Add mock

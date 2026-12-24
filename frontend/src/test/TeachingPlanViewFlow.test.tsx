@@ -123,7 +123,7 @@ test("after the draft POST the button reads Drafting, polls, and stops when the 
   expect(gets()).toBe(settled);
 });
 
-test("accepting moves the plan to Live plan", async () => {
+test("accepting moves the plan to Your plan", async () => {
   let accepted = false;
   stub((method, path) => {
     if (method === "POST" && path.endsWith("/accept")) {
@@ -139,10 +139,10 @@ test("accepting moves the plan to Live plan", async () => {
     };
   });
   renderView();
-  fireEvent.click(await screen.findByRole("button", { name: "Accept plan" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Use this plan" }));
   const dialog = await screen.findByRole("dialog");
-  fireEvent.click(within(dialog).getByRole("button", { name: "Accept plan" }));
-  expect(await screen.findByText("Live plan")).toBeInTheDocument();
+  fireEvent.click(within(dialog).getByRole("button", { name: "Use this plan" }));
+  expect(await screen.findByText("Your plan")).toBeInTheDocument();
   expect(screen.queryByText("Draft plan")).not.toBeInTheDocument();
 });
 
@@ -153,24 +153,26 @@ test("a 409 on accept shows the server's message", async () => {
       : { body: wrap(plan({ slots: [slot], outcome: OUTCOME })) },
   );
   renderView();
-  fireEvent.click(await screen.findByRole("button", { name: "Accept plan" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Use this plan" }));
   const dialog = await screen.findByRole("dialog");
-  fireEvent.click(within(dialog).getByRole("button", { name: "Accept plan" }));
+  fireEvent.click(within(dialog).getByRole("button", { name: "Use this plan" }));
   expect(await screen.findByRole("alert")).toHaveTextContent("The draft has no lessons yet.");
 });
 
 test("a stale draft says inputs changed and cannot be accepted", async () => {
   stub(() => ({ body: wrap(plan({ slots: [slot], outcome: { ...OUTCOME, status: "stale" } })) }));
   renderView();
-  expect(await screen.findByText(/Inputs changed since this draft/)).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Accept plan" })).toBeDisabled();
+  expect(
+    await screen.findByText(/You changed the plan settings after this draft/),
+  ).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Use this plan" })).toBeDisabled();
 });
 
 test("a skipped draft explains why Accept is unavailable", async () => {
   stub(() => ({ body: wrap(plan({ slots: [slot], outcome: { ...OUTCOME, status: "skipped" } })) }));
   renderView();
-  expect(await screen.findByText(/nothing to accept/)).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Accept plan" })).toBeDisabled();
+  expect(await screen.findByText(/no draft to use/)).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Use this plan" })).toBeDisabled();
 });
 
 test("AI weights with defaulted chapters warn and mark the rows", async () => {
@@ -189,7 +191,9 @@ test("AI weights with defaulted chapters warn and mark the rows", async () => {
     ),
   }));
   renderView();
-  expect(await screen.findByText(/1 chapter got a default share/)).toBeInTheDocument();
+  expect(
+    await screen.findByText(/1 chapter has a standard share of the lessons/),
+  ).toBeInTheDocument();
   expect(screen.getByText("default share")).toBeInTheDocument();
 });
 

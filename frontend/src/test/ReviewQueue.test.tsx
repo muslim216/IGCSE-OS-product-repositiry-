@@ -38,7 +38,7 @@ test("an empty queue is said once, not as a card above an empty state", async ()
   renderPage();
   expect(await screen.findByText("You're all caught up.")).toBeInTheDocument();
   expect(screen.queryByText(/Nothing to review/)).not.toBeInTheDocument();
-  expect(screen.queryByText("Needs your review")).not.toBeInTheDocument();
+  expect(screen.queryByText("Marks to check")).not.toBeInTheDocument();
 });
 
 test("a failed second list never reads as all caught up", async () => {

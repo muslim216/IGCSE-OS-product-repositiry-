@@ -192,7 +192,7 @@ test("a mark scheme that disagrees with the paper list is put in front of the tu
   expect(warning).toHaveTextContent("The mark scheme lists 3 papers; the booklet has 2.");
   // The tutor has the final word, and the page says so rather than blocking
   // approval (`PROD-7`).
-  expect(warning).toHaveTextContent(/You decide which is right/);
+  expect(warning).toHaveTextContent(/If it isn't, approve the list as it is/);
 });
 
 test("no warning is invented when the mark scheme agreed", async () => {

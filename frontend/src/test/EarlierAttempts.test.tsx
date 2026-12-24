@@ -47,7 +47,7 @@ test("lists each earlier attempt, with marks when there are marks", async () => 
   );
 
   expect(await screen.findByText("Atomic structure")).toBeInTheDocument();
-  expect(screen.getByText("Earlier attempt: 12 of 20 — no longer counts")).toBeInTheDocument();
+  expect(screen.getByText("Earlier attempt: 12 of 20. It no longer counts.")).toBeInTheDocument();
   expect(screen.getByText(/allowed by Test Tutor/)).toBeInTheDocument();
   const [url] = fetch.mock.calls[0] as unknown as [string];
   expect(url).toBe("/api/v1/students/9/redos");
@@ -73,11 +73,11 @@ test("says so, without a number, when the earlier attempt had no final marks", a
   );
 
   expect(
-    await screen.findByText("Earlier attempt was not fully marked — no longer counts"),
+    await screen.findByText("Earlier attempt, not fully marked. It no longer counts."),
   ).toBeInTheDocument();
   // The whole rendered line, pinned: no "0 of 0", no "0%", nothing after the dash.
   const line = screen.getByText(/^Earlier attempt/);
-  expect(line.textContent).toBe("Earlier attempt was not fully marked — no longer counts");
+  expect(line.textContent).toBe("Earlier attempt, not fully marked. It no longer counts.");
 });
 
 test("says how many questions the score covers when only some were marked", async () => {
@@ -101,7 +101,7 @@ test("says how many questions the score covers when only some were marked", asyn
 
   const line = await screen.findByText(/^Earlier attempt/);
   expect(line.textContent).toBe(
-    "Earlier attempt: 2 of 2 on the 1 of 3 questions marked — no longer counts",
+    "Earlier attempt: 2 of 2 on the 1 of 3 questions marked. It no longer counts.",
   );
 });
 

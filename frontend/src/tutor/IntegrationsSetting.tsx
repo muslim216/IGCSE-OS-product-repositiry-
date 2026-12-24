@@ -44,7 +44,7 @@ function ProviderRow({ item }: { item: IntegrationStatus }) {
             <p className="text-sm text-ink-500">Not connected.</p>
           ) : (
             <p className="text-sm text-ink-500">
-              Not set up for Avora yet — {label} attendance will be available here once it is.
+              Not set up for Avora yet: {label} attendance will be available here once it is.
             </p>
           )}
         </div>
@@ -88,9 +88,8 @@ export default function IntegrationsSetting() {
     <div className="rounded-lg border border-line bg-surface p-4">
       <h3 className="font-medium text-ink-900">Online lesson attendance</h3>
       <p className="mt-1 text-sm text-ink-500">
-        Connect Zoom or Google Meet and Avora can fill in an online lesson's register from who
-        joined. Avora only reads attendance — it never starts or changes a meeting. Anyone it can't
-        match to a student by email is left for you to pick.
+        Connect Zoom or Google Meet and Avora fills in the register from who joined. It never starts
+        or changes a meeting. If it can't tell who someone is, it asks you.
       </p>
       <div className="mt-4">
         {integrations.isLoading ? (
