@@ -43,6 +43,7 @@ from app.schemas.homework import (
 )
 from app.schemas.tutor_lists import TutorHomeworkList
 from app.services.assignments import create_from_upload
+from app.services.erasing import not_erasing
 from app.services.notifications.triggers import announce_homework_set
 from app.services.tutor_lists import tutor_homework
 from app.services.work import create_work
@@ -293,7 +294,10 @@ async def list_group_assignments(
         (
             await db.execute(
                 select(Submission.work_id, func.count(Submission.id))
-                .where(Submission.work_id.in_([a.work_id for a in assignments]))
+                .where(
+                    Submission.work_id.in_([a.work_id for a in assignments]),
+                    not_erasing(Submission.student_id),
+                )
                 .group_by(Submission.work_id)
             )
         )
@@ -326,9 +330,6 @@ _WAITING_ON_TUTOR = (
     # Auto-marking's review queue: only the uncertain work reaches the tutor now.
     SubmissionStatus.needs_review,
 )
-
-#: A child whose data is being erased is named in no row (`is_erasing`, in SQL).
-_NOT_ERASING = (User.erasure_requested_at.is_(None), User.deleted_at.is_(None))
 
 #: The rows where something went wrong, listed before work that only waits.
 _FAILURES = ("ai_failed", "extraction_failed")
@@ -411,7 +412,7 @@ async def assignments_needing_attention(
             .where(
                 Assignment.group_id.in_(tutor_groups),
                 Submission.status.in_(_WAITING_ON_TUTOR),
-                *_NOT_ERASING,
+                not_erasing(User.id),
             )
         )
     ).all()
@@ -482,7 +483,7 @@ async def _papers_and_mocks_waiting(db, user: User) -> list[AssignmentAttention]
                 PastPaper.hidden_at.is_(None),  # also every mock, which has no paper
                 has_questions,
             ),
-            *_NOT_ERASING,
+            not_erasing(User.id),
         )
         .order_by(Submission.id)
     )
