@@ -38,6 +38,7 @@ from app.models import (
     MarkOverrideAudit,
     MeetingParticipant,
     MistakeSource,
+    Mock,
     Narrative,
     NarrativeAudience,
     Notification,
@@ -66,12 +67,14 @@ from app.models import (
     UserRole,
     WeeklySend,
     WeeklySendAudience,
+    WorkKind,
 )
 from app.models.integrations import MeetingProvider
 from app.security import create_access_token, verify_password
 from app.services import data_export, erasure, retention, storage, weekly_send
 from app.services.ai import AiProvider, AiResponse
 from app.services.notifications.triggers import announce_marked_work
+from app.services.work import create_work
 from tests.factories import (
     add_contact,
     add_mistake,
@@ -1023,10 +1026,13 @@ def test_the_erase_order_never_deletes_a_row_something_later_still_points_at():
         "_the_rest",
         "_credentials",
         "_readers_of_the_child",
-        "_class_paragraphs",
         "_queued_work",
+        "_class_paragraphs",
         "_anonymise_user",
     ]
+    # A paragraph finished just before the check for running work must still be
+    # there for the paragraph step to delete.
+    assert names.index("_queued_work") < names.index("_class_paragraphs")
     assert names.index("_marks_and_mistakes") < names.index("_submissions")
     assert names.index("_unlink_audits") < names.index("_submissions")
     # The users row goes last, once nothing else needs the child's name.
@@ -1999,14 +2005,14 @@ async def test_a_wipe_reaches_every_class_the_child_was_ever_in(
     client, tutor, group, subject, student, world
 ):
     """Left, deleted, or left before removals were recorded, where only the
-    homework or the register still says so."""
+    homework, a mock or the register still says so."""
     sid = student["user"]["id"]
     left = await client.delete(
         f"/api/v1/groups/{group['id']}/members/{sid}", headers=tutor["headers"]
     )
     assert left.status_code == 204
-    deleted, handed_in, attended, never = [
-        await _second_class(tutor, subject, name) for name in ("A", "B", "C", "D")
+    deleted, handed_in, attended, sat, never = [
+        await _second_class(tutor, subject, name) for name in ("A", "B", "C", "D", "F")
     ]
     async with async_session() as session:
         org = await org_id(session)
@@ -2033,6 +2039,31 @@ async def test_a_wipe_reaches_every_class_the_child_was_ever_in(
             status=SubmissionStatus.finalized,
             submitted_at=NOW,
         )
+        # And one mock set to no class, which must not break the search.
+        for group_id in (sat, None):
+            work = await create_work(
+                session,
+                kind=WorkKind.mock,
+                organization_id=org,
+                subject_id=subject["id"],
+                title="Mock",
+            )
+            session.add_all(
+                [
+                    Mock(
+                        work_id=work.id,
+                        organization_id=org,
+                        tutor_id=tutor["user"]["id"],
+                        subject_id=subject["id"],
+                        group_id=group_id,
+                        title="Mock",
+                        paper_path="x",
+                        paper_name="x.pdf",
+                        paper_mime="application/pdf",
+                    ),
+                    Submission(work_id=work.id, student_id=sid, status=SubmissionStatus.finalized),
+                ]
+            )
         lesson = Lesson(organization_id=org, group_id=attended, date=date(2026, 9, 2))
         session.add(lesson)
         await session.flush()
@@ -2049,7 +2080,7 @@ async def test_a_wipe_reaches_every_class_the_child_was_ever_in(
         await session.commit()
         current_id = current.id
     await _clear_jobs()
-    for i, group_id in enumerate((group["id"], deleted, handed_in, attended, current_id), 1):
+    for i, group_id in enumerate((group["id"], deleted, handed_in, attended, sat, current_id), 1):
         await _class_paragraph(group_id, days_ago=i)
     theirs, send = await _class_paragraph(never, "Another class")
 
@@ -2063,6 +2094,7 @@ async def test_a_wipe_reaches_every_class_the_child_was_ever_in(
         group["id"],
         handed_in,
         attended,
+        sat,
         current_id,
     }
 
@@ -2221,6 +2253,50 @@ async def test_a_wipe_after_the_release_does_not_clear_the_other_classes(
     assert await _paragraph_ids() == {kept}
 
 
+async def test_the_latest_of_several_earlier_wipes_decides_what_is_old(
+    client, tutor, group, student, world, _old_wipes_until_tomorrow
+):
+    await _wiped_long_ago(client, tutor, student["user"]["id"])
+    async with async_session() as session:
+        session.add(
+            ErasureRequest(
+                organization_id=await org_id(session),
+                student_id=student["user"]["id"],
+                requested_role="tutor",
+                status=ErasureRequestStatus.done,
+                scheduled_for=NOW,
+                completed_at=NOW - timedelta(days=3),
+            )
+        )
+        await session.commit()
+    # Written between the two, so it may name the second child.
+    await _class_paragraph(group["id"], days_ago=5)
+    newer, _ = await _class_paragraph(group["id"], "Written since", days_ago=1)
+    assert await _clear_old() == 1
+    assert await _paragraph_ids() == {newer}
+
+
+def test_the_real_cut_off_is_after_the_release():
+    # Everything else here pins its own date, so a slip in this one would show
+    # nowhere: the one-off would quietly do nothing.
+    assert datetime(2027, 1, 1, tzinfo=timezone.utc) < erasure.OLD_WIPES_BEFORE
+
+
+async def test_a_wipe_does_not_clear_the_other_classes_in_its_own_pass(
+    client, tutor, group, subject, student, world, monkeypatch
+):
+    monkeypatch.setattr(erasure, "OLD_WIPES_BEFORE", datetime.now(timezone.utc) + timedelta(days=1))
+    await _class_paragraph(group["id"], days_ago=20)
+    kept, _ = await _class_paragraph(await _second_class(tutor, subject), "Theirs", days_ago=20)
+    asked = (await _ask(client, tutor["headers"], student["user"]["id"])).json()
+    await _make_due(asked["id"])
+    async with async_session() as session:
+        await retention.sweep_retention(session, {})
+    async with async_session() as session:
+        assert (await session.get(User, student["user"]["id"])).name == erasure.PLACEHOLDER_NAME
+    assert await _paragraph_ids() == {kept}
+
+
 async def test_a_request_still_waiting_or_undone_clears_nothing(
     client, tutor, group, student, world, _old_wipes_until_tomorrow
 ):
@@ -2260,9 +2336,12 @@ async def test_one_organization_failing_does_not_stop_the_next_and_a_pass_is_bou
     real, broken = erasure._drop_class_paragraphs, await _org_of(tutor)
 
     async def flaky(session, organization_id, which):
+        # After its deletes: a half-done organization must not ride on the next
+        # one's commit.
+        cleared = await real(session, organization_id, which)
         if organization_id == broken:
             raise RuntimeError("boom")
-        return await real(session, organization_id, which)
+        return cleared
 
     monkeypatch.setattr(erasure, "_drop_class_paragraphs", flaky)
     with pytest.raises(RuntimeError, match="not cleared"):

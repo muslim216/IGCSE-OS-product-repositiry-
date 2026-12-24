@@ -52,6 +52,7 @@ from app.models import (
     MeetingParticipant,
     Mistake,
     MistakeTopic,
+    Mock,
     Narrative,
     NarrativeAudience,
     Notification,
@@ -85,9 +86,11 @@ MAX_PER_PASS = 50
 
 #: Wipes finished before this may have left the child's name in a class paragraph,
 #: with nothing left to say which class (`clear_old_class_paragraphs`). Later than
-#: the release that taught the wipe to clear them, on purpose: a wipe in between
-#: only costs that organization a few rewritten paragraphs, while a date before the
-#: release would leave a name behind. Move it later if the release slips past it.
+#: the release that taught the wipe to clear them, on purpose, because the opposite
+#: mistake leaves a name behind. The price is that a wipe by the new code before this
+#: date also clears that organization's other class paragraphs, and their copies in
+#: past sends, the next day; only each live class's latest one is written again.
+#: Move it later if the release slips past it.
 OLD_WIPES_BEFORE = datetime(2027, 2, 1, tzinfo=timezone.utc)
 
 PLACEHOLDER_NAME = "Deleted student"
@@ -558,8 +561,10 @@ ERASE_ORDER: tuple[Callable[[Scope], Awaitable[None]], ...] = (
     _credentials,
     # Reads the child's name and submissions, so before the users row is blanked.
     _readers_of_the_child,
-    _class_paragraphs,
+    # Before the class paragraphs: one that finished being written by the time this
+    # looks for running work is there to be deleted.
     _queued_work,
+    _class_paragraphs,
     _anonymise_user,
 )
 
@@ -645,10 +650,13 @@ async def _scope(session: AsyncSession, request: ErasureRequest, now: datetime) 
             select(GroupMember.group_id).where(GroupMember.student_id == sid),
             select(GroupRemoval.group_id).where(GroupRemoval.user_id == sid),
             # A child removed from a class before removals were recorded (0076) shows
-            # there only in the homework they handed in and the register.
+            # there only in the homework and mocks they handed in and the register.
             select(Assignment.group_id)
             .join(Submission, Submission.work_id == Assignment.work_id)
             .where(Submission.student_id == sid),
+            select(Mock.group_id)
+            .join(Submission, Submission.work_id == Mock.work_id)
+            .where(Submission.student_id == sid, Mock.group_id.is_not(None)),
             select(Lesson.group_id)
             .join(LessonAttendance, LessonAttendance.lesson_id == Lesson.id)
             .where(LessonAttendance.student_id == sid),
