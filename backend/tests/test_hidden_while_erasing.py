@@ -571,14 +571,22 @@ async def test_a_class_whose_only_child_is_being_erased_reads_as_no_data_never_n
     [sent] = read["tutor", "the week a tutor is sent"]["classes"]
     assert strip["group_id"] == gid
     for figures in (strip, page, report["readiness"]):
-        assert (figures["score"], figures["predicted_grade"], figures["status"]) == (None,) * 3
+        assert (figures["score"], figures["predicted_grade"], figures["status"]) == (
+            None,
+            None,
+            None,
+        )
     assert (page["learners"], page["weak_topics"], report["weak_topics"]) == ([], [], [])
     assert card["last_lesson"] is None
     assert card["readiness_direction"] is None
     assert read["tutor", "/today/overview"]["week"]["attendance_rate"] is None
     assert (report["attendance"]["rate"], report["attendance"]["learners"]) == (None, [])
     assert report["mistakes"]["total_mistakes"] is None
-    assert (sent["attendance"], sent["punctuality"], sent["readiness_direction"]) == (None,) * 3
+    assert (sent["attendance"], sent["punctuality"], sent["readiness_direction"]) == (
+        None,
+        None,
+        None,
+    )
     assert sent["verdicts"] == []
     assert read["tutor", "the week a tutor is sent"]["marked"] is None
 
