@@ -551,6 +551,46 @@ async def test_a_child_being_erased_is_matched_but_nothing_is_recorded_or_counte
     }
 
 
+async def test_someone_who_only_typed_an_erased_childs_address_is_still_there_to_identify(
+    client, tutor, group, student, fake
+):
+    """T-125. The import says one person couldn't be identified and withholds the
+    class's absences, so the tutor must see that person, without the suggestion."""
+    sara = student["user"]["id"]
+    await _add_student(client, tutor, group, "Omar", "omar@example.com")
+    await _connect(client, tutor["headers"], "zoom")
+    lesson = await _online(client, tutor, group)
+    fake.participants = [ParticipantRecord("Guest", "sara@example.com", 900)]
+    before = await _import(client, tutor, lesson)
+    assert [p["suggested_student_id"] for p in before["participants"]] == [sara]
+    async with async_session() as s:
+        await s.execute(update(User).where(User.id == sara).values(erasure_requested_at=utcnow()))
+        await s.commit()
+
+    url = f"/api/v1/lessons/{lesson['id']}"
+    pending = (await client.get(f"{url}/meeting", headers=tutor["headers"])).json()
+    assert "1 participant couldn't be identified" in pending["last_import"]["message"]
+    [guest] = pending["participants"]
+    assert guest == {**before["participants"][0], "suggested_student_id": None}
+
+    # Refused exactly like a student who is not in the class.
+    async def resolve(student_id):
+        return await client.post(
+            f"{url}/participants/{guest['id']}/resolve",
+            json={"student_id": student_id},
+            headers=tutor["headers"],
+        )
+
+    hidden, stranger = await resolve(sara), await resolve(tutor["user"]["id"])
+    assert (hidden.status_code, hidden.json()) == (404, stranger.json())
+    assert stranger.status_code == 404
+    async with async_session() as s:
+        row = (await s.scalars(select(MeetingParticipant))).one()
+        # The stored suggestion is untouched, so an undo brings it back.
+        assert (row.matched_student_id, row.suggested_student_id) == (None, sara)
+        assert (await s.scalars(select(LessonAttendance))).all() == []
+
+
 async def test_a_zoom_email_is_only_a_suggestion_the_tutor_confirms(
     client, tutor, group, student, fake
 ):

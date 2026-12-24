@@ -25,7 +25,7 @@ from dataclasses import dataclass
 from datetime import timedelta, timezone
 from types import ModuleType
 
-from sqlalchemy import or_, select, update
+from sqlalchemy import case, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import (
@@ -512,7 +512,7 @@ async def _apply(
     decided_students = {p.matched_student_id for p in resolved if p.matched_student_id}
     # A child whose data is being erased is matched like anyone, or they would be
     # an unidentified person and the whole class's absences would be withheld.
-    # Nothing is recorded or counted for them.
+    # No attendance is recorded or counted for them.
     decided_students |= {u.id for u in members if is_erasing(u)}
     for stale in existing:
         if stale.resolved_by_id is None:
@@ -597,7 +597,9 @@ async def resolve_participant(
         raise ParticipantNotFound
     enrolled = await session.scalar(
         select(GroupMember.id).where(
-            GroupMember.group_id == lesson.group_id, GroupMember.student_id == student_id
+            GroupMember.group_id == lesson.group_id,
+            GroupMember.student_id == student_id,
+            not_erasing(GroupMember.student_id),
         )
     )
     if enrolled is None:
@@ -628,10 +630,17 @@ async def resolve_participant(
     return participant
 
 
-async def lesson_participants(session: AsyncSession, lesson: Lesson) -> list[MeetingParticipant]:
-    return list(
-        await session.scalars(
-            select(MeetingParticipant)
+async def lesson_participants(
+    session: AsyncSession, lesson: Lesson
+) -> list[tuple[MeetingParticipant, int | None]]:
+    """Each participant with the student to suggest for them. One matched to a
+    child being erased is left out. One who only typed that child's address stays,
+    without the suggestion: the tutor still has somebody to identify, and until
+    they do the whole class's absences are withheld."""
+    suggested = MeetingParticipant.suggested_student_id
+    rows = (
+        await session.execute(
+            select(MeetingParticipant, case((not_erasing(suggested), suggested)))
             .where(
                 MeetingParticipant.lesson_id == lesson.id,
                 MeetingParticipant.organization_id == lesson.organization_id,
@@ -640,14 +649,11 @@ async def lesson_participants(session: AsyncSession, lesson: Lesson) -> list[Mee
                     MeetingParticipant.matched_student_id.is_(None),
                     not_erasing(MeetingParticipant.matched_student_id),
                 ),
-                or_(
-                    MeetingParticipant.suggested_student_id.is_(None),
-                    not_erasing(MeetingParticipant.suggested_student_id),
-                ),
             )
             .order_by(MeetingParticipant.display_name, MeetingParticipant.id)
         )
-    )
+    ).all()
+    return [(participant, student_id) for participant, student_id in rows]
 
 
 async def lesson_import(session: AsyncSession, lesson: Lesson) -> LessonMeetingImport | None:
