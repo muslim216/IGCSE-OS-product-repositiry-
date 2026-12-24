@@ -439,7 +439,7 @@ test("Needs you says why: a re-mark request quotes the student, other work its r
   // The remarked submission is listed once, as the request — not again as a
   // generic "some marks need your decision".
   expect(screen.queryByText("Some marks need your decision")).not.toBeInTheDocument();
-  expect(screen.getByText("AI-marked — awaiting your review")).toBeInTheDocument();
+  expect(screen.getByText("Marked, not returned yet")).toBeInTheDocument();
   expect(screen.getByRole("link", { name: /Moles/ })).toHaveAttribute(
     "href",
     "/tutor/submissions/8",
@@ -693,7 +693,7 @@ test("an open re-mark request keeps the sign-off back on its own", async () => {
 });
 
 test("a past paper waiting to be marked is in Needs you, though no homework is", async () => {
-  // The attention list and the re-marks name homework only; the count is every kind.
+  // The lists name nothing here, as for a colleague's work; the count is the whole organization's.
   stubFetch({ ...CLEAR_VIEW, review_count: 1 }, null, []);
   renderDashboard();
   expect(await screen.findByRole("link", { name: "1 piece of work to check" })).toHaveAttribute(

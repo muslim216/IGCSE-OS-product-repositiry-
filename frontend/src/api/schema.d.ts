@@ -505,7 +505,8 @@ export interface paths {
          * Assignments Needing Attention
          * @description Surfaces work that needs a tutor's eyes: homework or a past paper whose
          *     questions could not be read, failed marking, or AI-marked submissions still
-         *     waiting to be finalized.
+         *     waiting to be finalized, whether homework, a past paper or a mock. Failures
+         *     come first.
          */
         get: operations["assignments_needing_attention_api_v1_assignments_attention_get"];
         put?: never;
@@ -4196,17 +4197,22 @@ export interface components {
         AssessmentType: "mock" | "test";
         /**
          * AssignmentAttention
-         * @description One thing on the tutor's to-do list that the review queue does not hold.
+         * @description One thing on the tutor's to-do list.
          *
-         *     Exactly one of the two ids is set: homework, or a past paper the AI could
-         *     not read (owner decision, 2026-10-02 — an unreadable paper is the tutor's to
-         *     check and fix). The same shape `ReviewQueueItem` uses for the same choice.
+         *     Exactly one of the three ids is set: homework, a past paper or a mock, the
+         *     same shape `ReviewQueueItem` uses. With a `submission_id` it is a student's
+         *     work on it; without one, the AI could not read the homework or the past
+         *     paper itself (owner decision, 2026-10-02: an unreadable paper is the tutor's
+         *     to check and fix). Work with reason `needs_review` is in the review queue
+         *     too, under the same `submission_id`.
          */
         AssignmentAttention: {
             /** Assignment Id */
             assignment_id: number | null;
             /** Past Paper Id */
             past_paper_id?: number | null;
+            /** Mock Id */
+            mock_id?: number | null;
             /** Assignment Title */
             assignment_title: string;
             /** Reason */
@@ -7805,6 +7811,8 @@ export interface components {
             mistakes_analysed: boolean;
             /** Can Redo */
             can_redo: boolean;
+            /** Can Retry */
+            can_retry: boolean;
         };
         /** SubmissionFileOut */
         SubmissionFileOut: {

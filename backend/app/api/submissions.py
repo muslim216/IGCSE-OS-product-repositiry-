@@ -73,6 +73,7 @@ from app.services.injection_scan import scan_typed_answer
 from app.services.marking import (
     MarkingRetryNotFound,
     MarkingRetryRefused,
+    can_retry_marking,
     queue_marking,
     record_marks_as_evidence,
     retry_marking,
@@ -822,6 +823,7 @@ async def submission_detail(
         # The same rule the redo endpoint raises from, over the mark rows just
         # read — so the button cannot offer what the endpoint would refuse.
         can_redo=await redo_refusal(db, submission, user, mark_rows, parent) is None,
+        can_retry=await can_retry_marking(db, submission, user),
     )
 
 
@@ -1038,6 +1040,14 @@ async def finalize_submission(
     if submission.status == SubmissionStatus.finalized:
         raise HTTPException(status.HTTP_409_CONFLICT, "This submission is already finalized")
     marks = await _mark_rows(db, submission, await parent_of(db, submission))
+    if not marks:
+        # A paper the AI could not read has no questions, so nothing below would
+        # be missing: the student would be told it is marked, and could no
+        # longer hand it in again.
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_ENTITY,
+            "This work has no questions to mark yet, so there is nothing to return",
+        )
     missing = [m.number for m in marks if m.final_marks is None]
     if missing:
         raise HTTPException(

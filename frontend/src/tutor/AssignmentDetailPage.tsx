@@ -34,7 +34,7 @@ interface EditableQuestion extends QuestionIn {
 const SUBMISSION_STATUS: Record<string, { label: string; classes: string }> = {
   submitted: { label: "Waiting to be marked", classes: "text-ink-700" },
   marking: { label: "Being marked…", classes: "text-ink-700" },
-  ai_marked: { label: "AI draft ready", classes: "bg-warn-100 text-warn-700" },
+  ai_marked: { label: "Marked, not returned yet", classes: "bg-warn-100 text-warn-700" },
   ai_failed: { label: "AI couldn't mark — mark it yourself", classes: "bg-risk-100 text-risk-600" },
   needs_review: { label: "Needs your review", classes: "bg-warn-100 text-warn-700" },
   auto_finalized: { label: "Marked automatically", classes: "bg-ok-100 text-ok-700" },

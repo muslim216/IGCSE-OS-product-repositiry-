@@ -4,7 +4,7 @@ import type { AssignmentAttention } from "../../api/homework";
 import type { BehindClass, ChapterPrompt, RemarkItem } from "../../api/today";
 import { buttonClasses } from "../../components/controls";
 import NotNow from "../../components/NotNow";
-import { attentionHref } from "../../lib/attention";
+import { attentionHref, workKind } from "../../lib/attention";
 import { useReportHidden, type Dismissals } from "../../lib/dismissals";
 import { shortDay, shortDayYear } from "../../lib/dates";
 import { REASON_LABELS } from "../../lib/labels";
@@ -127,9 +127,9 @@ export default function NeedsYou({
 }: Readonly<{
   items: AssignmentAttention[];
   remarks: RemarkItem[];
-  /** How many pieces the review page lists, of every kind. The two lists above
-      name homework only, so a past paper or a mock waiting to be marked is known
-      here by this number alone. */
+  /** How many pieces the review page lists, of every kind. The lists above name
+      the tutor's own; a colleague's homework or mock, and anything while a list
+      has failed to load, is known here by this number alone. */
   reviewCount?: number;
   behind?: BehindClass[];
   prompts?: ChapterPrompt[];
@@ -183,9 +183,7 @@ export default function NeedsYou({
             kind="check"
             to={attentionHref(item)}
             title={item.assignment_title}
-            detail={[item.student_name, item.past_paper_id && "past paper"]
-              .filter(Boolean)
-              .join(" · ")}
+            detail={[item.student_name, workKind(item)?.toLowerCase()].filter(Boolean).join(" · ")}
             when={REASON_LABELS[item.reason] ?? item.reason}
             verb="Check"
           />

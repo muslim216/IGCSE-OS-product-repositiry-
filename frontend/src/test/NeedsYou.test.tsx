@@ -195,6 +195,21 @@ test("beside named homework, the rest waits behind See all", () => {
   expect(screen.getByRole("heading", { name: /Needs you/ })).toHaveTextContent("4");
 });
 
+test("a past paper and a mock whose marking failed are named, with what they are", () => {
+  const failed = { ...work(1), assignment_id: null, reason: "ai_failed" };
+  renderList({
+    items: [
+      { ...failed, submission_id: 21, past_paper_id: 9, assignment_title: "Paper 2, June 2024" },
+      { ...failed, submission_id: 22, mock_id: 4, assignment_title: "January mock" },
+    ],
+  });
+  const rows = screen.getAllByRole("listitem");
+  expect(rows[0]).toHaveTextContent("Student 1 · past paper");
+  expect(rows[1]).toHaveTextContent("Student 1 · mock");
+  for (const row of rows) expect(row).toHaveTextContent("Avora couldn't mark this");
+  expect(within(rows[1]).getByRole("link")).toHaveAttribute("href", "/tutor/submissions/22");
+});
+
 test("only a chapter row can be put aside", () => {
   const dismissals = { isHidden: () => false } as unknown as Dismissals;
   renderList({ behind: [behind()], items: [work(1)], prompts: [prompt], dismissals });

@@ -11,12 +11,12 @@ import pytest
 from sqlalchemy import select
 
 from app.db import async_session
-from app.models import Job, JobStatus, Submission, SubmissionStatus
+from app.models import Job, JobStatus, Submission, SubmissionStatus, User, UserRole
 from app.services.ai import AIKeyMissingError
 from app.services.marking import ALREADY_MARKING, NOT_RETRYABLE
 from app.workers.jobs import process_one_job
 from tests.conftest import PNG_BYTES
-from tests.redo_world import _colleague_headers
+from tests.redo_world import _colleague_headers, _headers_for
 from tests.test_auto_marking import _confident_result, assignment_all_scheme  # noqa: F401
 from tests.test_past_papers import _log_attempt, past_paper  # noqa: F401
 
@@ -378,3 +378,57 @@ async def test_a_replaced_attempt_still_logs_the_failure_it_discards(
 
     assert (await _submission(sid)).ai_error is None
     assert SECRET in caplog.text
+
+
+# --- `can_retry`: the button offers exactly what the endpoint accepts --------
+
+
+async def _can_retry(client, sid: int, headers: dict) -> bool:
+    detail = await client.get(f"{API}/submissions/{sid}", headers=headers)
+    assert detail.status_code == 200, detail.text
+    return detail.json()["can_retry"]
+
+
+async def test_failed_work_can_be_retried_until_it_is(client, tutor, failed_attempt):
+    assert await _can_retry(client, failed_attempt, tutor["headers"]) is True
+    retried = await client.post(
+        f"{API}/submissions/{failed_attempt}/retry-marking", headers=tutor["headers"]
+    )
+    assert retried.json()["can_retry"] is False
+    assert await _can_retry(client, failed_attempt, tutor["headers"]) is False
+
+
+async def test_work_being_marked_right_now_is_not_offered_a_retry(client, tutor, failed_attempt):
+    async with async_session() as session:
+        session.add(
+            Job(
+                type="mark_submission",
+                payload={"submission_id": failed_attempt},
+                status=JobStatus.running,
+                claimed_by="a-worker",
+                claimed_at=datetime.now(timezone.utc),
+            )
+        )
+        await session.commit()
+
+    assert await _can_retry(client, failed_attempt, tutor["headers"]) is False
+
+
+async def test_a_past_paper_offers_a_retry_only_to_someone_who_may_press_it(
+    client, tutor, failed_past_paper_attempt
+):
+    """A colleague may open the work and mark it by hand, but not send it back
+    to the AI. An admin may, as for a redo."""
+    colleague = await _colleague_headers()
+    async with async_session() as session:
+        teacher = await session.get(User, tutor["user"]["id"])
+        organization_id = teacher.organization_id
+    admin = await _headers_for(UserRole.admin, "boss@example.com", organization_id)
+
+    assert await _can_retry(client, failed_past_paper_attempt, tutor["headers"]) is True
+    assert await _can_retry(client, failed_past_paper_attempt, admin) is True
+    assert await _can_retry(client, failed_past_paper_attempt, colleague) is False
+    refused = await client.post(
+        f"{API}/submissions/{failed_past_paper_attempt}/retry-marking", headers=colleague
+    )
+    assert refused.status_code == 404

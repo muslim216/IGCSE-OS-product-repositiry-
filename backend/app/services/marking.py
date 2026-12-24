@@ -184,6 +184,29 @@ async def retry_marking(session: AsyncSession, submission: Submission, tutor: Us
         select(Submission.id).where(Submission.id == submission.id).with_for_update()
     )
     await session.refresh(submission)
+    waiting = await _check_retry(session, submission, tutor, lock=True)
+    submission.status = SubmissionStatus.submitted
+    submission.ai_error = None
+    payload = {"submission_id": submission.id}
+    await run_now(session, "mark_submission", [payload], waiting=waiting)
+
+
+async def can_retry_marking(session: AsyncSession, submission: Submission, tutor: User) -> bool:
+    """Whether `retry_marking` would accept this tutor's press right now, by the
+    same rule and without taking its locks."""
+    try:
+        await _check_retry(session, submission, tutor, lock=False)
+    except MarkingRetryRefused:
+        return False
+    return True
+
+
+async def _check_retry(
+    session: AsyncSession, submission: Submission, tutor: User, *, lock: bool
+) -> list[Job]:
+    """The one rule for "may this be marked again": raises `MarkingRetryRefused`
+    when it may not, and otherwise returns the marking jobs already waiting for
+    the attempt. `retry_marking` acts on the answer, so it asks with `lock`."""
     student = await session.get(User, submission.student_id)
     if student is None or not await tutor_teaches_student(session, tutor, student):
         raise MarkingRetryNotFound("Submission not found")
@@ -197,10 +220,10 @@ async def retry_marking(session: AsyncSession, submission: Submission, tutor: Us
 
     payload = {"submission_id": submission.id}
     # Every marking job for this attempt, waiting or running, is locked before
-    # anything is decided. The worker's claim skips locked rows, and its
+    # a retry decides anything. The worker's claim skips locked rows, and its
     # outcome write waits on the lock, so neither a claim (pending -> running)
     # nor a failure (running -> pending, for its retry) can slip between the
-    # check below and the queueing. Compared in Python: `payload` is JSON,
+    # check below and the caller's queueing. Compared in Python: `payload` is JSON,
     # which Postgres cannot compare.
     ids = [
         job_id
@@ -214,17 +237,13 @@ async def retry_marking(session: AsyncSession, submission: Submission, tutor: Us
         ).all()
         if job_payload == payload
     ]
-    held = (
-        list((await session.scalars(select(Job).where(Job.id.in_(ids)).with_for_update())).all())
-        if ids
-        else []
-    )
+    jobs = select(Job).where(Job.id.in_(ids))
+    if lock:
+        jobs = jobs.with_for_update()
+    held = list((await session.scalars(jobs)).all()) if ids else []
     if any(job.status == JobStatus.running for job in held):
         raise MarkingRetryRefused(ALREADY_MARKING)
-    waiting = [job for job in held if job.status == JobStatus.pending]
-    submission.status = SubmissionStatus.submitted
-    submission.ai_error = None
-    await run_now(session, "mark_submission", [payload], waiting=waiting)
+    return [job for job in held if job.status == JobStatus.pending]
 
 
 async def marking_given_up(session: AsyncSession, payload: dict, error: str) -> None:

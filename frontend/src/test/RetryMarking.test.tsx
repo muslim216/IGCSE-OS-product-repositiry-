@@ -2,12 +2,13 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useNavigate } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, expect, test, vi } from "vitest";
+import type { MarkRow } from "../api/homework";
 import SubmissionReviewPage from "../tutor/SubmissionReviewPage";
 
 /* "Try marking again" on work the AI couldn't mark. Before it, a failed
    marking had one way out: the tutor marking every question by hand. */
 
-function body(status: string, aiError: string | null, id = 1) {
+function body(status: string, aiError: string | null, id = 1, canRetry = status === "ai_failed") {
   return {
     id,
     assignment_id: 7,
@@ -26,12 +27,37 @@ function body(status: string, aiError: string | null, id = 1) {
     bare_question_count: 0,
     mistakes_analysed: true,
     can_redo: false,
+    can_retry: canRetry,
   };
 }
 
+const UNMARKED: MarkRow = {
+  question_id: 1,
+  number: "1",
+  text_summary: "Name the bond",
+  max_marks: 2,
+  has_mark_scheme: false,
+  ai_transcription: null,
+  ai_marks: null,
+  ai_feedback: null,
+  ai_confidence: null,
+  final_marks: null,
+  final_feedback: null,
+  overridden: false,
+  scheme_conflict: null,
+  needs_review: false,
+  auto_finalized: false,
+  remark_requested: false,
+  remark_reason: null,
+  mistakes: [],
+};
+
 const posts: string[] = [];
 
-function stub(retryAnswer: { status: number; body: unknown }) {
+function stub(
+  retryAnswer: { status: number; body: unknown },
+  { canRetry = true, marks = [] as MarkRow[] } = {},
+) {
   posts.length = 0;
   vi.stubGlobal(
     "fetch",
@@ -40,7 +66,7 @@ function stub(retryAnswer: { status: number; body: unknown }) {
       const method = (init?.method ?? "GET").toUpperCase();
       const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status });
       if (method === "GET" && path === "/api/v1/submissions/1")
-        return json(body("ai_failed", "AI is not configured"));
+        return json({ ...body("ai_failed", "AI is not configured", 1, canRetry), marks });
       // The next item in the queue: waiting to be marked, never retried here.
       if (method === "GET" && path === "/api/v1/submissions/2")
         return json(body("submitted", null, 2));
@@ -102,6 +128,42 @@ test("work the AI couldn't mark can be sent back to it", async () => {
   // The failure panel goes with the error: the work is queued again.
   expect(screen.queryByText("The AI couldn't mark this work.")).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Try marking again" })).not.toBeInTheDocument();
+});
+
+test("a colleague who may only open the work is not offered a retry the server would refuse", async () => {
+  stub(
+    { status: 404, body: { detail: "Submission not found" } },
+    { canRetry: false, marks: [UNMARKED] },
+  );
+  renderPage();
+
+  const failed = await screen.findByText("The AI couldn't mark this work.");
+  expect(failed.closest("p")).toHaveTextContent(/Mark each question yourself below\.$/);
+  expect(screen.queryByRole("button", { name: "Try marking again" })).not.toBeInTheDocument();
+});
+
+test("a tutor who may retry is told both ways out", async () => {
+  stub({ status: 200, body: body("submitted", null) }, { marks: [UNMARKED] });
+  renderPage();
+
+  const failed = await screen.findByText("The AI couldn't mark this work.");
+  expect(failed.closest("p")).toHaveTextContent(
+    "Mark each question yourself below, or send it back to the AI to try again.",
+  );
+  expect(screen.getByRole("button", { name: "Try marking again" })).toBeInTheDocument();
+});
+
+test("work whose questions were never read does not ask for them to be marked", async () => {
+  stub({ status: 200, body: body("submitted", null) });
+  renderPage();
+
+  const failed = await screen.findByText("The AI couldn't mark this work.");
+  expect(failed.closest("p")).toHaveTextContent("so check the paper first.");
+  expect(screen.queryByText(/yourself below/)).not.toBeInTheDocument();
+  expect(screen.getByText("There are no questions to mark yet")).toBeInTheDocument();
+  // The server refuses it: the student would be told the work is marked.
+  expect(screen.getByRole("button", { name: "Return marks" })).toBeDisabled();
+  expect(screen.queryByText("Nothing here is waiting for you")).not.toBeInTheDocument();
 });
 
 test("a refusal is shown in the server's words and nothing pretends it worked", async () => {
