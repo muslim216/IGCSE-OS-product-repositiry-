@@ -25,7 +25,7 @@ export default function WeeklySendLink({ home }: { home: ShellHome }) {
   return (
     <p className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 rounded-xl border border-line bg-surface px-5 py-3 text-sm">
       <span className="text-ink-700">
-        This week&apos;s send is out{" "}
+        Your weekly summary is ready{" "}
         <span className="text-ink-500">· {weekLabel(send.week_start, send.week_end)}</span>
       </span>
       <Link to={weeklySendPath(home, send.id)} className="font-medium text-brand-600">

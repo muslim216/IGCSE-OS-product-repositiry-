@@ -101,7 +101,6 @@ export default function SubmitHomeworkPage() {
           title={title}
           back={BACK}
           eyebrow={subject ? `${subject} · Marked` : "Marked"}
-          description="Your marks and your tutor's feedback, question by question."
         />
 
         <SectionCard className="flex items-center gap-4">
@@ -142,7 +141,7 @@ export default function SubmitHomeworkPage() {
         description={
           v.status === "being_marked"
             ? undefined
-            : "Upload clear photos or a scan of your handwritten answers, every page in order — or type your answers. You can do both."
+            : "Upload clear photos or a scan of every page, in order, or type your answers. You can do both."
         }
       />
 
@@ -153,8 +152,8 @@ export default function SubmitHomeworkPage() {
         >
           <Clock aria-hidden className="mt-0.5 h-4 w-4 shrink-0" />
           <p>
-            Your work is in and your tutor is marking it. Your marks and feedback will appear here
-            when they&apos;re ready. You can leave this page and come back later.
+            Your work is in and is being marked. Your marks and feedback will show here when
+            they&apos;re ready. You can leave this page and come back later.
           </p>
         </div>
       ) : (
@@ -174,12 +173,12 @@ export default function SubmitHomeworkPage() {
                   accept="application/pdf,image/*,.heic,.heif"
                   onFiles={setFiles}
                   prompt="Choose photos or a PDF"
-                  hint="JPG, PNG, HEIC or PDF — add every page, in order"
+                  hint="JPG, PNG, HEIC or PDF. Add every page, in order."
                 />
               </Field>
               <Field
                 label="Or type your answers"
-                hint="You'll see your marks once your tutor has finished — nothing is shown while you're still working."
+                hint="You'll see your marks and feedback once they're ready."
               >
                 {/* AV-92: marks and feedback appear only after the tutor signs
                     off, and there is deliberately no in-progress feedback here.
@@ -269,9 +268,7 @@ function MarkedQuestion({
         </p>
       )}
       {mark.remark_status === "resolved" && (
-        <p className="mt-3 text-sm text-ink-500">
-          Your tutor has already re-checked this question.
-        </p>
+        <p className="mt-3 text-sm text-ink-500">Your tutor has looked at this one again.</p>
       )}
 
       {canAsk &&
@@ -280,7 +277,7 @@ function MarkedQuestion({
             <Field
               label="Why do you think this mark should change?"
               optional
-              hint="Your tutor decides — you can only ask once per question."
+              hint="Your tutor decides. You can only ask once for each question."
             >
               <Textarea rows={2} value={reason} onChange={(e) => setReason(e.target.value)} />
             </Field>
@@ -301,7 +298,7 @@ function MarkedQuestion({
         ) : (
           <div className="mt-3">
             <Button variant="secondary" size="sm" onClick={() => setAsking(true)}>
-              Request a remark
+              Ask for a re-mark
             </Button>
           </div>
         ))}

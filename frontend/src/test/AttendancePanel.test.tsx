@@ -4,7 +4,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import AttendancePanel, { NO_ATTENDANCE } from "../components/AttendancePanel";
 
 /* Attendance beside readiness (task 7.2, AV-44). A lesson nobody took
-   attendance for is "not taken" and out of the rate; nothing marked means no
+   attendance for is "not marked" and out of the rate; nothing marked means no
    rate at all — never 0% (PROD-2, UX-19). */
 
 const EMPTY = { lessons: 0, present: 0, absent: 0, not_taken: 0, rate: null, classes: [] };
@@ -66,9 +66,9 @@ test("with nothing marked it says so and shows no percentage or bar", async () =
 test("not-taken lessons are stated and kept out of the rate", async () => {
   stub(DATA);
   renderPanel({ studentId: 2 });
-  expect(await screen.findByText("Present at 2 of 3 lessons · 1 not taken")).toBeTruthy();
-  // A lesson with no mark is "Not taken", never "Absent".
-  expect(screen.getByText(/Thu 1 Oct 16:00 · online · Not taken/)).toBeTruthy();
+  expect(await screen.findByText("Present at 2 of 3 lessons · 1 not marked")).toBeTruthy();
+  // A lesson with no mark is "Not marked", never "Absent".
+  expect(screen.getByText(/Thu 1 Oct 16:00 · online · Not marked/)).toBeTruthy();
   expect(screen.getByText(/Mon 28 Sep · Absent/)).toBeTruthy();
 });
 

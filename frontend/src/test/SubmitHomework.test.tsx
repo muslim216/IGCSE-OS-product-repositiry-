@@ -67,9 +67,9 @@ test("an unmarked question offers no remark request", async () => {
 
   const unmarked = (await screen.findByText("Question 2")).closest("section")!;
   expect(within(unmarked).getByText("Not marked")).toBeInTheDocument();
-  expect(within(unmarked).queryByRole("button", { name: "Request a remark" })).toBeNull();
+  expect(within(unmarked).queryByRole("button", { name: "Ask for a re-mark" })).toBeNull();
 
   // The marked question beside it still can be contested.
   const marked = screen.getByText("Question 1").closest("section")!;
-  expect(within(marked).getByRole("button", { name: "Request a remark" })).toBeInTheDocument();
+  expect(within(marked).getByRole("button", { name: "Ask for a re-mark" })).toBeInTheDocument();
 });

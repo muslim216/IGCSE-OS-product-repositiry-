@@ -2,7 +2,7 @@ import { onAllGroups } from "../lib/paths";
 import type { RefObject } from "react";
 import { useEffect, useId, useRef, useState } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
-import { LogOut, MoreHorizontal, Users, type LucideIcon } from "lucide-react";
+import { LogOut, Users, type LucideIcon } from "lucide-react";
 import { useAuth } from "../auth/AuthContext";
 import { InitialsAvatar } from "./ui";
 import { AvoraLockup } from "./brand";
@@ -35,11 +35,6 @@ function isCurrent(item: NavItem, pathname: string): boolean {
     (item.also ?? []).some((prefix) => here === prefix || here.startsWith(`${prefix}/`))
   );
 }
-
-/** The most tabs the bottom bar shows before the rest fold into "More". Four
-    plus a More control is the comfortable ceiling for a phone-width bar with
-    ≥44px targets. */
-const MAX_TABS = 4;
 
 /** Escape closes an open sheet or panel and hands focus back to the control
     that opened it, so a keyboard reader is not left on an element that just
@@ -112,85 +107,6 @@ function BottomTab({ item, onNavigate }: { item: NavItem; onNavigate?: () => voi
       <item.icon aria-hidden className="h-5 w-5 shrink-0" />
       <span className="truncate">{item.label}</span>
     </Link>
-  );
-}
-
-/** The overflow control and the sheet it opens. Every destination that does not
-    fit the bar is reachable here, so nothing the sidebar offers is lost on a
-    phone (the slot split is preserved: "bottom"-slot items live here, never as a
-    primary tab). The button is lit while the current page is one of them, so a
-    reader on Settings can tell where they are. */
-function MoreTab({ items }: { items: NavItem[] }) {
-  const [open, setOpen] = useState(false);
-  const { pathname } = useLocation();
-  const current = items.find((item) => isCurrent(item, pathname));
-  const inside = current !== undefined;
-  const button = useRef<HTMLButtonElement>(null);
-
-  useEscapeToClose(open, setOpen, button);
-
-  return (
-    <div className="relative flex flex-1">
-      <button
-        ref={button}
-        type="button"
-        aria-expanded={open}
-        aria-haspopup="menu"
-        onClick={() => setOpen((v) => !v)}
-        className={`relative flex min-h-[44px] flex-1 flex-col items-center justify-center gap-0.5 px-1 py-1.5 text-[11px] transition ${
-          open || inside
-            ? "font-semibold text-ink-900"
-            : "font-medium text-ink-500 hover:text-ink-900"
-        }`}
-      >
-        {(open || inside) && <CurrentBar />}
-        <MoreHorizontal aria-hidden className="h-5 w-5 shrink-0" />
-        {/* The button is lit while the page is inside it, which a screen reader
-            cannot see; the sr-only suffix names the page. It sits inside the
-            label's own span so the name reads "More, current page: Classes". */}
-        <span>
-          More
-          {current && <span className="sr-only">, current page: {current.label}</span>}
-        </span>
-      </button>
-      {open && (
-        <>
-          {/* Click-away layer so a tap outside closes the sheet. */}
-          <button
-            type="button"
-            aria-hidden
-            tabIndex={-1}
-            onClick={() => setOpen(false)}
-            className="fixed inset-0 z-30 cursor-default"
-          />
-          <div
-            role="menu"
-            className="absolute bottom-full right-2 z-40 mb-2 max-h-[calc(100dvh-8rem)] min-w-44 overflow-y-auto rounded-lg border border-line bg-surface py-1 shadow-lg"
-          >
-            {items.map((item) => {
-              const current = isCurrent(item, pathname);
-              return (
-                <Link
-                  key={item.to}
-                  to={item.to}
-                  role="menuitem"
-                  aria-current={current ? "page" : undefined}
-                  onClick={() => setOpen(false)}
-                  className={`flex items-center gap-2.5 border-l-2 px-3 py-2.5 text-sm transition ${
-                    current
-                      ? "border-ink-900 font-semibold text-ink-900"
-                      : "border-transparent text-ink-700 hover:bg-surface-muted forced-colors:border-l-[Canvas]"
-                  }`}
-                >
-                  <item.icon aria-hidden className="h-[18px] w-[18px] shrink-0" />
-                  {item.label}
-                </Link>
-              );
-            })}
-          </div>
-        </>
-      )}
-    </div>
   );
 }
 
@@ -316,13 +232,9 @@ export default function AppShell({
   const mainNav = nav.filter((item) => item.slot !== "bottom");
   const bottomNav = nav.filter((item) => item.slot === "bottom");
 
-  // The bottom bar shows main-workflow destinations first. When everything fits,
-  // "bottom"-slot items trail after; when it does not, the bar keeps MAX_TABS-1
-  // primary tabs and folds the remainder — including every "bottom"-slot item —
-  // into More, so a phone never loses a destination and the slot split holds.
-  const fits = !showGroups && mainNav.length + bottomNav.length <= MAX_TABS;
-  const tabItems = fits ? [...mainNav, ...bottomNav] : mainNav.slice(0, MAX_TABS - 1);
-  const overflowItems = fits ? [] : [...mainNav.slice(MAX_TABS - 1), ...bottomNav];
+  // A phone's bar holds four at 44px each. A menu of up to four is the whole bar;
+  // the tutor's is the main links plus Groups, which holds the "bottom" ones.
+  const tabItems = showGroups ? mainNav : nav;
 
   return (
     <div className="min-h-screen md:flex">
@@ -441,11 +353,7 @@ export default function AppShell({
           {tabItems.map((item) => (
             <BottomTab key={item.to} item={item} />
           ))}
-          {showGroups ? (
-            <GroupsTab items={overflowItems} />
-          ) : (
-            overflowItems.length > 0 && <MoreTab items={overflowItems} />
-          )}
+          {showGroups && <GroupsTab items={bottomNav} />}
         </nav>
       )}
     </div>

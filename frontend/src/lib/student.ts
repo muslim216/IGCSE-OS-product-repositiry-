@@ -70,7 +70,7 @@ export function subjectStrip(subjects: SubjectReadiness[]): SubjectValue[] {
 export function dueVerdict(dueCount: number): string {
   if (dueCount === 0) return "Nothing due.";
   const word = countWord(dueCount);
-  return `${word.charAt(0).toUpperCase()}${word.slice(1)} thing${dueCount === 1 ? "" : "s"} to do today.`;
+  return `${word.charAt(0).toUpperCase()}${word.slice(1)} thing${dueCount === 1 ? "" : "s"} to do.`;
 }
 
 function markedAgeDays(assignment: StudentAssignment, now: number): number | null {
@@ -180,9 +180,9 @@ export const GAP_SENTENCE: Record<Gap, string> = {
  * there is nothing to explain. */
 export const GAP_REASON: Record<Exclude<Gap, "equal">, string> = {
   above:
-    "They're worked out differently: your average is just the marks you've had, while your predicted grade also weighs things like how recent each piece is — so recent progress can show up there first.",
+    "Your average is just the marks you've had. Your predicted grade also looks at things like how recent each piece is, so progress can show there first.",
   below:
-    "They're worked out differently: your average is just the marks you've had, while your predicted grade also weighs things like how much of the course your work has covered so far. It will move as more of your work is marked.",
+    "Your average is just the marks you've had. Your predicted grade also looks at things like how much of the course your work covers, so it moves as more is marked.",
 };
 
 /** Fewer marked pieces than this and the average is called an early picture.
@@ -197,5 +197,5 @@ export const THIN_EVIDENCE_PIECES = 3;
 export function thinEvidenceNote(markedPieces: number): string | null {
   if (markedPieces <= 0 || markedPieces >= THIN_EVIDENCE_PIECES) return null;
   const pieces = `${countWord(markedPieces)} marked piece${markedPieces === 1 ? "" : "s"}`;
-  return `Your average comes from just ${pieces}, so treat it as an early picture.`;
+  return `Your average comes from just ${pieces}, so it can still change a lot.`;
 }

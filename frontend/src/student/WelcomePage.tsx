@@ -30,7 +30,7 @@ export default function WelcomePage() {
         eyebrow="You're in"
         title={firstName ? `Welcome, ${firstName}.` : "Welcome."}
         documentTitle="Welcome"
-        description="Your tutor has set your class up already, so there is nothing for you to configure. Your homework, past papers and marks all arrive here."
+        description="Your class is ready. Your homework, past papers and marks all show up here."
       />
 
       <SectionCard>
@@ -42,7 +42,7 @@ export default function WelcomePage() {
       </SectionCard>
 
       <Link to="/student" className={buttonClasses("primary", "lg")}>
-        Got it — take me in
+        Open avora
       </Link>
     </div>
   );

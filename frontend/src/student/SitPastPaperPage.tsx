@@ -131,7 +131,7 @@ export default function SitPastPaperPage() {
               platform did not observe the date, the conditions or the time
               taken — so it is labelled as theirs (PROD-8, UX-20). */}
           <p className="mt-2 text-sm text-ink-500">
-            As you logged it: {a.attempted_at ? `sat ${formatCalendarDate(a.attempted_at)}, ` : ""}
+            What you told us: {a.attempted_at ? `sat ${formatCalendarDate(a.attempted_at)}, ` : ""}
             {a.timed ? "under timed conditions" : "untimed"}
             {a.time_taken_minutes ? `, took ${a.time_taken_minutes} minutes` : ""}.
           </p>
@@ -155,18 +155,17 @@ export default function SitPastPaperPage() {
         <output className="flex gap-3 rounded-xl border border-line bg-warn-100 p-4 text-sm text-warn-700">
           <Clock aria-hidden className="mt-0.5 h-4 w-4 shrink-0" />
           <span>
-            Your answers are being marked. Your result will appear here when it&apos;s ready. You
-            can leave this page and come back later.
+            Your answers are being marked. Your result will show here when it&apos;s ready. You can
+            leave this page and come back later.
           </span>
         </output>
       ) : (
         <SectionCard>
           <form onSubmit={onSubmit} className="space-y-5">
             <div>
-              <h2 className="font-display text-lg text-ink-900">Log your attempt</h2>
+              <h2 className="font-display text-lg text-ink-900">Hand in your answers</h2>
               <p className="mt-0.5 text-sm text-ink-500">
-                Sit the paper, then upload clear photos or a scan of every page of your answers, in
-                order.
+                Sit the paper first, then upload clear photos or a scan of every page, in order.
               </p>
             </div>
             <Field label="Your answers">
@@ -176,7 +175,7 @@ export default function SitPastPaperPage() {
                 accept="application/pdf,image/*"
                 onFiles={setFiles}
                 prompt="Choose photos or a PDF"
-                hint="JPG, PNG or PDF — add every page, in order"
+                hint="JPG, PNG or PDF. Add every page, in order."
               />
             </Field>
 
@@ -207,10 +206,10 @@ export default function SitPastPaperPage() {
                   onChange={(e) => setTimed(e.target.checked)}
                   className="h-4 w-4 accent-brand-600"
                 />
-                I sat this under timed exam conditions
+                I timed myself, like in the exam
               </label>
               <p className="mt-1.5 text-xs text-ink-500">
-                We take your word for this — be honest, it changes what your readiness score means.
+                We take your word for this, so be honest. It can affect your readiness score.
               </p>
             </div>
 
@@ -221,7 +220,7 @@ export default function SitPastPaperPage() {
               loading={submit.isPending}
               disabled={files.length === 0}
             >
-              Submit for marking
+              Hand in
             </Button>
           </form>
         </SectionCard>

@@ -36,7 +36,9 @@ export default function YearOutline({
   return (
     <aside
       aria-label="The year"
-      className="sticky top-0 hidden self-start py-6 pr-2.5 pl-[18px] text-[13px] xl:block"
+      // It stays in view beside the weeks, so on a short screen it scrolls itself:
+      // its end would otherwise be out of reach until the page's own end.
+      className="sticky top-0 hidden max-h-dvh self-start overflow-y-auto py-6 pr-2.5 pl-[18px] text-[13px] xl:block"
     >
       <p className={heading}>The year</p>
       <ol>

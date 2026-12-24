@@ -63,7 +63,21 @@ test("a student sees the papers they can sit", async () => {
   expect(
     await screen.findByText("Cambridge IGCSE Chemistry 0620/21 Paper 2 Multiple Choice"),
   ).toBeInTheDocument();
-  expect(screen.getByText(/80 marks/)).toBeInTheDocument();
+  expect(screen.getByText("80 marks · 90 minutes")).toBeInTheDocument();
+});
+
+// What isn't known is left out, with no stray dot and never as 0 (PROD-2).
+test.each([
+  [{ duration_minutes: null }, "80 marks"],
+  [{ total_marks: null }, "90 minutes"],
+  [{ total_marks: null, duration_minutes: null }, ""],
+])("a paper missing %o reads: %s", async (over, line) => {
+  mockFetch([{ ...paper, ...over }]);
+  renderPage(<StudentPastPapersPage />);
+  const title = await screen.findByText(
+    "Cambridge IGCSE Chemistry 0620/21 Paper 2 Multiple Choice",
+  );
+  expect(title.closest("a")!.textContent).toBe(`${title.textContent}${line}`);
 });
 
 test("a student with no papers is told so rather than shown an empty page", async () => {

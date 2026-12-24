@@ -51,7 +51,7 @@ from app.models import (
 )
 from app.services import storage
 from app.services.data_export import expire_data_exports
-from app.services.erasure import erase_due
+from app.services.erasure import clear_old_class_paragraphs, erase_due
 from app.workers.jobs import enqueue
 
 log = logging.getLogger(__name__)
@@ -277,6 +277,9 @@ async def sweep_retention(session: AsyncSession, _payload: dict) -> None:
         # A child's data export is kept 7 days (P-3); its own expiry, not the
         # orphan rule, owns its file.
         ("expired data exports", expire_data_exports),
+        # A one-off for children wiped before the wipe did this itself; before the
+        # step below, so it is never the same pass's wipes it answers.
+        ("old class paragraphs", clear_old_class_paragraphs),
         # A child whose 14-day undo window has passed (P-3); its own step so a
         # failure here cannot hold up the file clean-up, and the reverse.
         ("erased children", erase_due),

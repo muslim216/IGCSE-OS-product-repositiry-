@@ -51,7 +51,7 @@ import { parentVerdict, provenance, whatYouCanDo } from "../lib/parent";
 /** Why a subject has no band, in the order that is true first. */
 function absentReason(subject: SubjectReadiness): string {
   if (subject.calculation_failed) return ABSENT.notCalculated;
-  return subject.marked_piece_count > 0 ? ABSENT.noBoundaries : ABSENT.noEvidence;
+  return subject.marked_piece_count > 0 ? ABSENT.noGrade : ABSENT.noEvidence;
 }
 
 function SubjectRow({ subject }: { subject: SubjectReadiness }) {
@@ -77,9 +77,8 @@ function SubjectRow({ subject }: { subject: SubjectReadiness }) {
             {subject.averaging_grade !== null && (
               <>
                 {" "}
-                · Averaging grade{" "}
-                <span className="font-semibold text-ink-900">{subject.averaging_grade}</span> in
-                marked work
+                · Marked work averages grade{" "}
+                <span className="font-semibold text-ink-900">{subject.averaging_grade}</span>
               </>
             )}
           </span>
@@ -156,7 +155,7 @@ export default function ParentDashboard() {
         <SectionCard>
           <EmptyState
             title="No child is linked to this account yet."
-            hint="Ask the tutor for a parent link — it takes you straight to your child's page."
+            hint="Ask the tutor for a parent link. It opens your child's page."
           />
         </SectionCard>
       </div>
@@ -268,8 +267,7 @@ export default function ParentDashboard() {
               // A stated absence, never an empty block. A blank space under a
               // heading reads to this reader as something withheld.
               <p className="text-sm text-ink-500">
-                Nothing written yet — a summary appears once there is enough marked work to say
-                something useful.
+                Nothing written yet. A summary is written about once a week, after work is marked.
               </p>
             )}
           </Section>

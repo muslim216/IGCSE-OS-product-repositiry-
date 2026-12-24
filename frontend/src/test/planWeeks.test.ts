@@ -73,6 +73,30 @@ describe("the year in chapters", () => {
     ]);
   });
 
+  test("a lesson today has not passed, so its chapter is not behind", () => {
+    // Two lessons today: the class is on the second one's chapter.
+    const weeks = planWeeks([slot(1, "2027-01-13", 1), slot(2, "2027-01-13", 2)]);
+    expect(outline(weeks, "2027-01-13").map((c) => [c.state, c.when])).toEqual([
+      ["next", "From week 1 · 1 lesson"],
+      ["now", "Week 1 · teaching now"],
+    ]);
+    expect(outline(weeks, "2027-01-14")[0].when).toBe("Week 1 · not all recorded");
+  });
+
+  test("a chapter the class comes back to says when, and how much is left", () => {
+    const weeks = planWeeks([
+      slot(1, "2027-01-04", 1, done),
+      slot(2, "2027-01-11", 2),
+      slot(3, "2027-01-18", 2),
+      slot(4, "2027-01-25", 1),
+      slot(5, "2027-02-01", 1),
+    ]);
+    expect(outline(weeks, "2027-01-13").map((c) => [c.state, c.when])).toEqual([
+      ["next", "Returns in week 4 · 2 lessons left"],
+      ["now", "Weeks 2 to 3 · teaching now"],
+    ]);
+  });
+
   test("a cancelled lesson is no part of its chapter", () => {
     const weeks = planWeeks([
       slot(1, "2027-01-04", 1, done),

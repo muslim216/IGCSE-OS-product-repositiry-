@@ -80,7 +80,8 @@ export interface OutlineChapter {
   name: string;
   /** taught: every lesson recorded. now: the chapter of the latest lesson,
    *  not all recorded, while lessons are still to come. behind: lessons have
-   *  passed unrecorded but the class has moved on. next: not reached yet. */
+   *  passed unrecorded but the class has moved on (a lesson today has not
+   *  passed). next: not reached yet, or one the class comes back to. */
   state: "taught" | "now" | "behind" | "next";
   when: string;
 }
@@ -132,10 +133,15 @@ export function outline(weeks: readonly PlanWeek[], today: string): OutlineChapt
     if (rows.every(([, slot]) => isTaught(slot)))
       return { id, name, state: "taught" as const, when: `${span} · taught` };
     if (id === now) return { id, name, state: "now" as const, when: `${span} · teaching now` };
-    if (rows.some(([, slot]) => !isTaught(slot) && slot.scheduled_date <= today))
+    if (rows.some(([, slot]) => !isTaught(slot) && slot.scheduled_date < today))
       return { id, name, state: "behind" as const, when: `${span} · not all recorded` };
-    const lessons = `${rows.length} ${rows.length === 1 ? "lesson" : "lessons"}`;
-    return { id, name, state: "next" as const, when: `From week ${from} · ${lessons}` };
+    const left = rows.filter(([, slot]) => !isTaught(slot));
+    const lessons = `${left.length} ${left.length === 1 ? "lesson" : "lessons"}`;
+    const when =
+      left.length === rows.length
+        ? `From week ${from} · ${lessons}`
+        : `Returns in week ${left[0][0].number} · ${lessons} left`;
+    return { id, name, state: "next" as const, when };
   });
 }
 

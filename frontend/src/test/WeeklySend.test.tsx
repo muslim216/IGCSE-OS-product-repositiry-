@@ -82,7 +82,7 @@ const PARENT: WeeklySend = {
             predicted_grade: "5",
             readiness_direction: "up",
             chapter: { code: "C1", title: "Atoms" },
-            attendance: { lessons_held: 2, present: 1, absent: 1, not_taken: 0, rate: 0.5 },
+            attendance: { lessons_held: 3, present: 1, absent: 1, not_taken: 1, rate: 0.5 },
             homework: { set_count: 2, handed_in_count: 1, missing_count: 1 },
           },
         ],
@@ -163,7 +163,7 @@ test("the week label reads the stored dates as written", () => {
 test("a home page links into the latest send, inside its own shell", async () => {
   stub(PARENT);
   renderAt("/parent");
-  expect(await screen.findByText(/This week's send is out/)).toHaveTextContent("4–11 Oct");
+  expect(await screen.findByText(/Your weekly summary is ready/)).toHaveTextContent("4–11 Oct");
   expect(screen.getByRole("link", { name: /Read it/ })).toHaveAttribute("href", "/parent/weekly/7");
 });
 
@@ -222,6 +222,33 @@ test("a class with nothing measured says so in words, never as zeros", async () 
   expect(card).not.toHaveTextContent("0%");
 });
 
+test("lessons nobody marked attendance for say so, never 0 present", async () => {
+  const [child] = PARENT.parent!.children;
+  const [cls] = child.classes;
+  stub({
+    ...PARENT,
+    parent: {
+      ...PARENT.parent!,
+      children: [
+        {
+          ...child,
+          classes: [
+            {
+              ...cls,
+              attendance: { lessons_held: 2, present: 0, absent: 0, not_taken: 2, rate: null },
+            },
+          ],
+        },
+      ],
+    },
+  });
+  renderAt("/parent/weekly/7");
+  const heading = await screen.findByRole("heading", { name: "Chemistry" });
+  const card = heading.closest("section")!;
+  expect(card).toHaveTextContent("2 lessons, attendance not marked");
+  expect(card).not.toHaveTextContent("0 present");
+});
+
 test("the parent's send is the report: readiness, attendance and homework, no topics", async () => {
   stub(PARENT);
   renderAt("/parent/weekly/7");
@@ -230,7 +257,7 @@ test("the parent's send is the report: readiness, attendance and homework, no to
   expect(card).toHaveTextContent("Grade 5");
   expect(card).toHaveTextContent("Needs attention");
   expect(card).toHaveTextContent("55%");
-  expect(card).toHaveTextContent("1 present · 1 absent");
+  expect(card).toHaveTextContent("1 present · 1 absent · 1 not marked");
   expect(card).toHaveTextContent("2 set · 1 handed in · 1 missing");
   expect(screen.getByText("A steady week.")).toBeInTheDocument();
   expect(screen.queryByText(/weak topics|focus on|mistake/i)).not.toBeInTheDocument();
@@ -267,15 +294,15 @@ test("earlier weeks are listed and open in the same shell", async () => {
 test("loading, a send that is not the reader's, and a failed load each say so", async () => {
   stub("pending");
   const first = renderAt("/tutor/weekly/7");
-  expect(screen.getByRole("status", { name: "Loading the weekly send" })).toBeInTheDocument();
+  expect(screen.getByRole("status", { name: "Loading the weekly summary" })).toBeInTheDocument();
   first.unmount();
 
   stub(404);
   const second = renderAt("/tutor/weekly/7");
-  expect(await screen.findByText("That weekly send isn't here")).toBeInTheDocument();
+  expect(await screen.findByText("That weekly summary isn't here")).toBeInTheDocument();
   second.unmount();
 
   stub(500);
   renderAt("/tutor/weekly/7");
-  expect(await screen.findByText("The weekly send didn't load")).toBeInTheDocument();
+  expect(await screen.findByText("The weekly summary didn't load")).toBeInTheDocument();
 });

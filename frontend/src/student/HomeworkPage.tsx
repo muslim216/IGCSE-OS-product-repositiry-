@@ -5,7 +5,6 @@ import { myMistakes, type MyMistakePattern } from "../api/students";
 import { useMyTimezone } from "../auth/AuthContext";
 import { ErrorState, PageHeader, SectionSkeleton } from "../components/page";
 import { EmptyState, SectionCard } from "../components/ui";
-import { ABSENT } from "../lib/labels";
 import { formatDate } from "../lib/dates";
 
 const STATUS_BADGE: Record<string, { label: string; cls: string }> = {
@@ -45,17 +44,17 @@ function SubjectMistakes({ pattern }: { pattern: MyMistakePattern }) {
       <div className="text-sm font-medium text-ink-900">{pattern.subject_name}</div>
       {pattern.analysed_questions === 0 ? (
         <p className="mt-1 max-w-prose text-sm text-ink-500">
-          No one has looked through this work for mistakes yet — {ABSENT.noEvidence}.
+          This work hasn&apos;t been checked for mistakes yet.
         </p>
       ) : pattern.total_mistakes === 0 ? (
         <p className="mt-1 max-w-prose text-sm text-ink-500">
-          No mistakes noted in the {countQuestions(pattern.analysed_questions)} looked at so far.
+          No mistakes in the {countQuestions(pattern.analysed_questions)} checked so far.
         </p>
       ) : (
         <div className="mt-1 flex flex-wrap items-baseline gap-2">
           <span className="text-sm text-ink-700">
-            {countMistakes(pattern.total_mistakes)} across{" "}
-            {countQuestions(pattern.analysed_questions)} looked at
+            {countMistakes(pattern.total_mistakes)} in {countQuestions(pattern.analysed_questions)}{" "}
+            checked
           </span>
           {pattern.categories.map((c) => (
             <span
@@ -89,17 +88,15 @@ function MistakePatternSection() {
   return (
     <SectionCard>
       <h2 className="font-display text-lg text-ink-900">The kinds of mistake in your work</h2>
-      <p className="mt-0.5 text-sm text-ink-500">
-        Spotted while your homework was being marked, grouped by subject.
-      </p>
+      <p className="mt-0.5 text-sm text-ink-500">Found while your work was being marked.</p>
       <div className="mt-3">
         {mistakes.isPending ? (
-          <SectionSkeleton rows={2} label="Loading your mistake pattern" />
+          <SectionSkeleton rows={2} label="Loading your mistakes" />
         ) : mistakes.isError || !d ? (
           // Never an empty list and never the clean-record line: a request that
           // failed knows nothing about this work (PROD-2).
           <ErrorState
-            title="Couldn't load your mistake pattern."
+            title="Couldn't load your mistakes."
             error={mistakes.error}
             onRetry={() => void mistakes.refetch()}
           />
@@ -121,10 +118,7 @@ export default function HomeworkPage() {
 
   return (
     <div className="max-w-3xl space-y-6">
-      <PageHeader
-        title="Homework"
-        description="What your tutor has set, where each piece is up to, and your marks once it's marked."
-      />
+      <PageHeader title="Homework" />
 
       {assignments.isPending ? (
         <SectionCard>
