@@ -434,6 +434,40 @@ async def test_a_tutor_reads_what_went_to_their_learner_and_the_parent(
         assert resp.status_code == 200
 
 
+async def test_a_tutor_reading_a_parents_week_does_not_see_a_sibling_being_erased(
+    client, world, tutor, group, student
+):
+    """T-125. The week was stored before the request. The parent, who can undo
+    it, still reads their own week whole."""
+    async with async_session() as s:
+        sibling = await make_user(
+            s, organization_id=world["org"], role=UserRole.student, name="Zed", email="zed@x.io"
+        )
+        s.add(GroupMember(group_id=group["id"], student_id=sibling.id))
+        await link_parent(s, world["parent"]["user"]["id"], sibling.id)
+        await s.commit()
+    await _narrative(world["org"], student_id=sibling.id, at=WEEK_END - timedelta(hours=1))
+    await _build(world["org"])
+    url = f"{URL}/{(await _sends())[WeeklySendAudience.parent].id}"
+
+    async def children(who) -> tuple[list[str], list[str]]:
+        body = (await client.get(url, headers=who["headers"])).json()
+        return (
+            sorted(c["child_name"] for c in body["parent"]["children"]),
+            [p["about"] for p in body["paragraphs"]],
+        )
+
+    both = (["Sara", "Zed"], ["Zed"])
+    assert await children(tutor) == await children(world["parent"]) == both
+    async with async_session() as s:
+        await s.execute(
+            update(User).where(User.name == "Zed").values(erasure_requested_at=utcnow())
+        )
+        await s.commit()
+    assert await children(tutor) == (["Sara"], [])
+    assert await children(world["parent"]) == both
+
+
 async def test_nobody_reads_a_send_that_is_not_theirs(client, world, tutor, student):
     await _build(world["org"])
     sends = await _sends()
