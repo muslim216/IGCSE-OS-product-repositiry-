@@ -48,7 +48,6 @@ from app.security import (
     verify_password_async,
 )
 from app.services import refresh_sessions
-from app.services.erasing import not_erasing
 from app.services.invites import check_usable, consume
 from app.services.rate_limit import login_limiter
 from app.services.timezones import normalize_timezone
@@ -164,7 +163,9 @@ async def _find_account(db: AsyncSession, identifier: str) -> User | None:
     return await db.scalar(
         select(User).where(
             or_(func.lower(User.email) == identifier, func.lower(User.username) == identifier),
-            not_erasing(User.id),
+            # Not `not_erasing`: anyone can ask this, and it reads every account.
+            User.erasure_requested_at.is_(None),
+            User.deleted_at.is_(None),
         )
     )
 

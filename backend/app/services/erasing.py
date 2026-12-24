@@ -27,8 +27,10 @@ def not_erasing(
     """`is_erasing`, negated, as a condition on whichever column holds the
     student's id. A subquery rather than conditions on `User`, so the caller
     needs no join: in a query that does not name `User`, bare conditions would
-    quietly multiply its rows by every user there is. A row with no student at
-    all is left out too, so a column that may be null needs its own `is_(None)`."""
+    quietly multiply its rows by every user there is.
+
+    A column that may be null needs its own `is_(None)`: a row with no student is
+    kept while nobody is being erased and dropped as soon as somebody is."""
     return student_id.not_in(
         select(User.id).where(
             or_(User.erasure_requested_at.is_not(None), User.deleted_at.is_not(None))
