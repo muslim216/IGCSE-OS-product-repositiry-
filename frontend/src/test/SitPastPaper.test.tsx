@@ -98,7 +98,7 @@ test("the picker forgets the uploaded files once they have gone", async () => {
   fireEvent.change(input, { target: { files: [answers] } });
   expect(screen.getByText("answers.pdf")).toBeInTheDocument();
 
-  fireEvent.click(screen.getByRole("button", { name: "Submit for marking" }));
+  fireEvent.click(screen.getByRole("button", { name: "Hand in" }));
   await waitFor(() => expect(screen.queryByText("answers.pdf")).not.toBeInTheDocument());
   expect(screen.getByText("Choose photos or a PDF")).toBeInTheDocument();
 });

@@ -54,7 +54,11 @@ export function parentVerdict(name: string, subjects: SubjectReadiness[]): strin
     if (subjects.some((s) => s.calculation_failed)) {
       return `${name}'s progress couldn't be calculated right now.`;
     }
-    return `There isn't enough marked work yet to say how ${name} is doing.`;
+    // With marked work there may be plenty of it, and no grades set up to read it
+    // against: "not enough" would be untrue. The subject's own row says which.
+    return subjects.some((s) => s.marked_piece_count > 0)
+      ? `We can't say how ${name} is doing yet.`
+      : `There isn't enough marked work yet to say how ${name} is doing.`;
   }
   const onTrack = banded.filter((s) => s.verdict.status === "on_track");
   const notOnTrack = banded.filter((s) => s.verdict.status !== "on_track");
@@ -80,7 +84,7 @@ export function parentVerdict(name: string, subjects: SubjectReadiness[]): strin
 export function provenance(subjects: SubjectReadiness[]): string {
   const pieces = subjects.reduce((sum, s) => sum + s.marked_piece_count, 0);
   if (pieces === 0) return "No marked work yet";
-  return `Based on ${pieces} marked ${pieces === 1 ? "piece" : "pieces"} · updated weekly`;
+  return `Based on ${pieces} marked ${pieces === 1 ? "piece" : "pieces"} of work`;
 }
 
 /**
@@ -100,13 +104,17 @@ export function provenance(subjects: SubjectReadiness[]): string {
 export function whatYouCanDo(subjects: SubjectReadiness[]): string {
   const anyMarked = subjects.some((s) => s.marked_piece_count > 0);
   if (!anyMarked) {
-    return "There's nothing to do yet. Work appears here as their tutor marks it.";
+    return "There's nothing to do yet. This fills in as work is marked.";
   }
   // The most urgent subject's next step — the same one the tutor and the
   // student are shown, so a parent is never told "nothing is needed" about a
   // child the tutor has flagged (coherence C.1).
   const urgent = measuredBySeverity(subjects).find((s) => s.verdict.status !== "on_track");
-  if (urgent) return `${urgent.subject_name}: ${urgent.verdict.next_step}`;
+  // What it is and who to talk to: the tutor sees the same verdict, and is the
+  // one person a parent can act through without chasing the child.
+  if (urgent) {
+    return `${urgent.subject_name}: ${urgent.verdict.next_step} Their tutor can see this too, and is the best person to talk to about it.`;
+  }
   // "Nothing is needed" is a claim about measured subjects only: it needs at
   // least one, and every one of them on track (PROD-2).
   const banded = bandedSubjects(subjects);
@@ -114,7 +122,7 @@ export function whatYouCanDo(subjects: SubjectReadiness[]): string {
     if (subjects.some((s) => s.calculation_failed)) {
       return "There's nothing you need to do. Progress couldn't be calculated right now.";
     }
-    return "There isn't enough marked work yet to say whether anything is needed.";
+    return "We can't say yet whether anything is needed.";
   }
   const unmeasured = subjects.filter((s) => s.verdict.status === "not_enough_data");
   if (unmeasured.length > 0) {
@@ -123,5 +131,5 @@ export function whatYouCanDo(subjects: SubjectReadiness[]): string {
     const verb = unmeasured.length === 1 ? "isn't" : "aren't";
     return `Nothing is needed right now in ${measured}. ${names} ${verb} measured yet.`;
   }
-  return "Nothing is needed right now. We'll tell you if that changes.";
+  return "Nothing is needed right now.";
 }

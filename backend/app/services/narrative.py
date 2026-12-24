@@ -24,6 +24,7 @@ stops new narratives while leaving stored ones readable.
 """
 
 import logging
+from collections.abc import Iterable
 from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import distinct, func, select
@@ -481,8 +482,6 @@ async def enqueue_class_narratives_for_student_subject(
     coalesce window costs nothing (this surface is read, never awaited) and makes
     the paragraph describe the readiness the tutor is looking at.
     """
-    from app.workers.jobs import enqueue
-
     settings = get_settings()
     if not settings.narrative_enabled:
         return
@@ -502,6 +501,17 @@ async def enqueue_class_narratives_for_student_subject(
             )
         )
     ).all()
+    await enqueue_class_narratives(session, group_ids, run_after=run_after)
+
+
+async def enqueue_class_narratives(
+    session: AsyncSession, group_ids: Iterable[int], run_after: datetime | None = None
+) -> None:
+    """One ordinary, non-forced paragraph per class, skipping a class that already
+    has one waiting. Callers pass live classes only. Nothing is queued while
+    narratives are switched off."""
+    if not get_settings().narrative_enabled:
+        return
     pending = await _pending_payloads(session, CLASS_NARRATIVE_JOB)
     pending_groups = {
         p.get("group_id")
@@ -511,7 +521,7 @@ async def enqueue_class_narratives_for_student_subject(
     for gid in group_ids:
         if gid in pending_groups:
             continue
-        await enqueue(
+        await _enqueue_one(
             session,
             CLASS_NARRATIVE_JOB,
             {"audience": NarrativeAudience.tutor_class.value, "group_id": gid},

@@ -22,7 +22,7 @@ export default function PastPapersPage() {
     <div className="max-w-3xl space-y-6">
       <PageHeader
         title="Past papers"
-        description="Sit a full paper, then upload your answers to get it marked question by question."
+        description="Sit a full paper, then upload your answers to be marked."
       />
 
       {papers.isPending ? (
@@ -59,8 +59,12 @@ export default function PastPapersPage() {
                       <span className="min-w-0">
                         <span className="block font-medium text-ink-900">{p.display_title}</span>
                         <span className="mt-1 block text-sm text-ink-500">
-                          {p.total_marks ? `${p.total_marks} marks` : "Marks not set"}
-                          {p.duration_minutes ? ` · ${p.duration_minutes} minutes` : ""}
+                          {[
+                            p.total_marks && `${p.total_marks} marks`,
+                            p.duration_minutes && `${p.duration_minutes} minutes`,
+                          ]
+                            .filter(Boolean)
+                            .join(" · ")}
                         </span>
                       </span>
                     </Link>

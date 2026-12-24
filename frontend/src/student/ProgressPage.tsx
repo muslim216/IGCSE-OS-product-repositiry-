@@ -32,8 +32,6 @@ import {
  * nothing (PROD-2, PROD-1).
  */
 
-const PROGRESS_DESCRIPTION = "How each subject is going, and the work it's based on.";
-
 /** The marker on a topic whose score rests partly — or, before anything on it
     is marked, wholly — on the tutor's own starting judgement rather than marked
     work (PROD-8, UX-20). One wording, so the legend below can explain exactly
@@ -47,7 +45,7 @@ function EstimateBadge() {
 }
 
 /** One of the two grades. A missing grade is words, never a dash or a zero:
-    "not enough data yet" when nothing is marked, "no grade boundaries set" when
+    "not enough data yet" when nothing is marked, "no grade yet" when
     there is a score but nothing to map it through (§3.2). */
 function GradeTile({
   label,
@@ -109,7 +107,7 @@ function topicBasis(score: number, topic: TopicReadiness | undefined): string {
 /** Why the predicted grade is missing. A failed run comes before "no data":
     the student may have plenty of marked work (OPS-10). */
 function predictedAbsence(subject: SubjectReadiness): string {
-  if (subject.score !== null) return ABSENT.noBoundaries;
+  if (subject.score !== null) return ABSENT.noGrade;
   return subject.calculation_failed ? ABSENT.notCalculated : ABSENT.noEvidence;
 }
 
@@ -149,13 +147,13 @@ function SubjectProgress({ subject }: { subject: SubjectReadiness }) {
           <DirectionMark direction={subject.direction} />
         </GradeTile>
         <GradeTile
-          label="Averaging grade"
+          label="Average of your marked work"
           grade={subject.averaging_grade}
-          absent={subject.marked_piece_count > 0 ? ABSENT.noBoundaries : ABSENT.noEvidence}
+          absent={subject.marked_piece_count > 0 ? ABSENT.noGrade : ABSENT.noEvidence}
           // Where the average came from travels with it (PROD-1).
           detail={
             subject.averaging_score !== null
-              ? `Average mark ${Math.round(subject.averaging_score)}% · from ${
+              ? `${Math.round(subject.averaging_score)}% · from ${
                   subject.marked_piece_count
                 } ${subject.marked_piece_count === 1 ? "marked piece" : "marked pieces"}`
               : null
@@ -178,9 +176,9 @@ function SubjectProgress({ subject }: { subject: SubjectReadiness }) {
 
       {subject.weak_topics.length > 0 && (
         <div>
-          <h3 className="avora-label">Why</h3>
+          <h3 className="avora-label">Topics to work on</h3>
           <p className="mt-1 text-xs text-ink-500">
-            These topics are below the level your tutor looks for in this subject.
+            These haven&apos;t passed the level your tutor looks for yet.
           </p>
           <ul className="mt-2 divide-y divide-line border-t border-line text-sm">
             {subject.weak_topics.map((t) => (
@@ -205,7 +203,7 @@ function SubjectProgress({ subject }: { subject: SubjectReadiness }) {
       {subject.topics.length > 0 && (
         <details className="text-sm">
           <summary className="cursor-pointer font-medium text-brand-600 hover:text-brand-700">
-            Every topic and its evidence
+            All topics
           </summary>
           <ul className="mt-2 divide-y divide-line border-t border-line">
             {subject.topics.map((t) => (
@@ -236,10 +234,9 @@ function SubjectProgress({ subject }: { subject: SubjectReadiness }) {
           stated once in words wherever it appears (PROD-8, UX-20). */}
       {anyEstimate && (
         <p className="max-w-prose text-xs leading-relaxed text-ink-500">
-          <span className="font-medium text-ink-700">Tutor&apos;s estimate:</span> part of that
-          topic&apos;s score comes from where your tutor judged you to be before much of your work
-          was marked — all of it, where nothing on that topic has been marked yet. It counts for
-          less as your marked work comes in.
+          <span className="font-medium text-ink-700">{ESTIMATE_BADGE}:</span> where your tutor
+          judged you to be before much of your work was marked. It counts for less as more is
+          marked.
         </p>
       )}
     </SectionCard>
@@ -255,7 +252,7 @@ export default function ProgressPage() {
   if (readiness.isError || !readiness.data) {
     return (
       <div className="max-w-3xl">
-        <PageHeader title="Progress" description={PROGRESS_DESCRIPTION} />
+        <PageHeader title="Progress" />
         <ErrorState
           title="Couldn't load your progress."
           error={readiness.error}
@@ -269,7 +266,7 @@ export default function ProgressPage() {
   if (subjects.length === 0) {
     return (
       <div className="max-w-3xl space-y-6">
-        <PageHeader title="Progress" description={PROGRESS_DESCRIPTION} />
+        <PageHeader title="Progress" />
         <SectionCard>
           <EmptyState
             art={<Feather score={null} />}
@@ -288,7 +285,7 @@ export default function ProgressPage() {
 
   return (
     <div className="max-w-3xl space-y-6">
-      <PageHeader title="Progress" description={PROGRESS_DESCRIPTION} />
+      <PageHeader title="Progress" />
       {subjects.map((s) => (
         <SubjectProgress key={s.subject_id} subject={s} />
       ))}

@@ -70,9 +70,9 @@ function subject(over: Partial<SubjectReadiness> = {}): SubjectReadiness {
 }
 
 test("counts up to ten are words in the verdict", () => {
-  expect(dueVerdict(1)).toBe("One thing to do today.");
-  expect(dueVerdict(2)).toBe("Two things to do today.");
-  expect(dueVerdict(11)).toBe("11 things to do today.");
+  expect(dueVerdict(1)).toBe("One thing to do.");
+  expect(dueVerdict(2)).toBe("Two things to do.");
+  expect(dueVerdict(11)).toBe("11 things to do.");
 });
 
 test("nothing due is a sentence, never a zero", () => {
@@ -139,9 +139,9 @@ test("movement is stated in whole points, and says what the points are", () => {
   expect(movementSentence(-6.4)).toBe("You're down 6 readiness points this month.");
 });
 
-test("an average from one or two pieces is called an early picture", () => {
+test("an average from one or two pieces is said to be able to change", () => {
   expect(thinEvidenceNote(1)).toBe(
-    "Your average comes from just one marked piece, so treat it as an early picture.",
+    "Your average comes from just one marked piece, so it can still change a lot.",
   );
   expect(thinEvidenceNote(2)).toMatch(/two marked pieces/);
 });

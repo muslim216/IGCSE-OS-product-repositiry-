@@ -166,7 +166,7 @@ export default function DeleteChildData({
       }}
     >
       <p className="text-sm text-ink-700">
-        Everything Avora holds about {name} — work, marks, notes, reports — will be deleted in 14
+        Everything Avora holds about {name} (work, marks, notes, reports) will be deleted in 14
         days. Until then they can&apos;t sign in, and you can undo this. After 14 days it can&apos;t
         be undone.
       </p>

@@ -89,10 +89,10 @@ export default function DownloadChildData({
     message = friendlyError(status.error, "Couldn't check on that. Try again.");
   } else if (state === "failed") {
     failed = true;
-    message = status.data?.error ?? "The export could not be built. Try again.";
+    message = status.data?.error ?? "The file couldn't be made. Try again.";
   } else if (state === "expired" || (download.error as FileFetchError | null)?.status === 410) {
     failed = true;
-    message = "That file has expired; request a new one.";
+    message = "That file has expired. Ask for a new one.";
   } else if (download.isError) {
     failed = true;
     message = friendlyError(download.error, "Couldn't download the file. Try again.");

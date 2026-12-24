@@ -252,7 +252,7 @@ test("delete lives only in About, and everything the old page offered is reachab
   await tab("Progress");
   // One heading or label per section the old page offered, per tab.
   const where: Record<string, RegExp[]> = {
-    Progress: [/^Chemistry$/, /Tutor-entered criteria/, /^Attendance$/, /Mistakes in Chemistry/],
+    Progress: [/^Chemistry$/, /^Scored by the tutor$/, /^Attendance$/, /Mistakes in Chemistry/],
     Work: [/Attempts set aside/, /^Reports$/],
     Notes: [/Starting estimate/, /^Observations$/, /Save estimate/, /Save observation/],
     About: [/^Name$/, /Download this student/, /Delete/, /^Messages$/, /Linked parents/],
