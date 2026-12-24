@@ -1956,7 +1956,8 @@ async def test_the_paragraph_written_after_a_wipe_does_not_name_the_child(
     """The refresh the wipe asks for, run for real with only the model faked."""
     sid, oid = student["user"]["id"], world["omar"]["user"]["id"]
     async with async_session() as session:
-        (await session.get(User, sid)).name = CHILD
+        row = await session.get(User, sid)
+        row.name = CHILD
         for who in (sid, oid):
             session.add(
                 Evidence(
@@ -1996,7 +1997,8 @@ async def test_the_paragraph_written_after_a_wipe_does_not_name_the_child(
     await _drain()
     (prompt,) = prompts
     assert "Omar" in prompt
-    assert CHILD not in prompt and "Deleted student" not in prompt
+    assert CHILD not in prompt
+    assert "Deleted student" not in prompt
     async with async_session() as session:
         assert (await session.scalars(select(Narrative.text))).all() == ["Omar needs a hand"]
 
@@ -2016,7 +2018,8 @@ async def test_a_wipe_reaches_every_class_the_child_was_ever_in(
     ]
     async with async_session() as session:
         org = await org_id(session)
-        (await session.get(Group, deleted)).deleted_at = NOW
+        row = await session.get(Group, deleted)
+        row.deleted_at = NOW
         # Two at once, as a child has: the deleted one and a live one.
         current = Group(
             organization_id=org, tutor_id=tutor["user"]["id"], subject_id=subject["id"], name="E"
@@ -2187,7 +2190,8 @@ async def test_class_words_being_written_stop_the_wipe(client, tutor, group, stu
         await _sweep()
     async with async_session() as session:
         assert (await session.get(User, student["user"]["id"])).name == "Sara"
-        (await session.get(Job, running)).status = JobStatus.done
+        row = await session.get(Job, running)
+        row.status = JobStatus.done
         await session.commit()
     assert await _sweep() == 1
     async with async_session() as session:
@@ -2305,7 +2309,8 @@ async def test_a_request_still_waiting_or_undone_clears_nothing(
     asked = (await _ask(client, tutor["headers"], sid)).json()
     async with async_session() as session:
         # A date alone does not make a wipe.
-        (await session.get(ErasureRequest, asked["id"])).completed_at = NOW
+        row = await session.get(ErasureRequest, asked["id"])
+        row.completed_at = NOW
         await session.commit()
     assert await _clear_old() == 0
     assert (await client.delete(_url(sid), headers=tutor["headers"])).status_code == 204
