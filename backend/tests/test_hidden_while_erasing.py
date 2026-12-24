@@ -9,6 +9,7 @@ think of it: that is the point, since each one written by hand had to remember.
 """
 
 import dataclasses
+import json
 from datetime import timedelta
 
 import pytest
@@ -70,6 +71,18 @@ NAME = "Zephyrine Quillfeather"
 _ONE_CHILD = "one child's own page: the way to the undo, the export and what is about to go"
 _BY_LINK = "one piece of work, opened by its own link"
 
+# Reads that keep the child on purpose, so nobody "fixes" them:
+#   groups.tutor_teaches_student, groups.live_classes_taught_by,
+#   students._tutor_student, erasure._linked_child: who may undo or export.
+#   assignments.replace_questions, mocks.assign_mock_group: questions stay locked
+#     once handed in, or an undo brings back marks on questions that are gone.
+#   meeting_integrations._apply: matched, or the whole class's absences are
+#     withheld; nothing is recorded for them.
+#   attendance._enrolled_ids: decides whose mark may be saved.
+#   today.auto_marked_count and the agreement rate in analytics.group_analytics:
+#     they measure the AI, not the class.
+#   averaging, student_crm, data_export, erasure: one child, not a class.
+
 #: Routes that still show the child while the deletion is pending, each with why.
 #: Exact: a route that stops showing them must leave this list.
 STILL_SHOWN: dict[str, str] = {
@@ -89,8 +102,7 @@ STILL_SHOWN: dict[str, str] = {
 }
 
 #: Figures that measure the AI, not the class, so its marking of this child's
-#: work still counts (`today.auto_marked_count`, the agreement rate in
-#: `api/analytics.py`). `generated_at` is the moment of the request.
+#: work still counts. `generated_at` is the moment of the request.
 NOT_ABOUT_THE_CLASS = {
     "agreement",
     "auto_marked_questions",
@@ -139,9 +151,13 @@ def _about(node, student_id: int) -> bool:
 
 
 def _figures(node):
+    """Lists sorted: a query with no ORDER BY may hand its rows back in another
+    order on Postgres once a row has been written to."""
     if isinstance(node, dict):
         return {k: _figures(v) for k, v in node.items() if k not in NOT_ABOUT_THE_CLASS}
-    return [_figures(v) for v in node] if isinstance(node, list) else node
+    if isinstance(node, list | tuple):
+        return sorted(map(_figures, node), key=lambda v: json.dumps(v, default=str, sort_keys=True))
+    return node
 
 
 async def _read(client, ws, ids, **override) -> dict[tuple[str, str], object]:
@@ -172,13 +188,13 @@ async def _read_figures(client, ws) -> dict[tuple[str, str], object]:
         if key[1] not in STILL_SHOWN
     }
     mine = await client.get(f"{PREFIX}/me/assignments", headers=ws["student"]["headers"])
-    out["student", "the classmate's own homework"] = mine.json()
+    out["student", "the classmate's own homework"] = _figures(mine.json())
     now = ws["now"]
     async with async_session() as s:
         facts = await build_tutor_facts(
             s, await s.get(User, ws["tutor"]["user"]["id"]), (now - timedelta(days=7), now)
         )
-    out["tutor", "the week a tutor is sent"] = dataclasses.asdict(facts)
+    out["tutor", "the week a tutor is sent"] = _figures(dataclasses.asdict(facts))
     return out
 
 
@@ -398,13 +414,13 @@ def _differences(was, now, where="") -> list[str]:
                 was[key], now[key], " ".join(key) if isinstance(key, tuple) else f"{where}.{key}"
             )
         ]
-    if isinstance(was, list | tuple) and isinstance(now, list | tuple) and len(was) == len(now):
+    if isinstance(was, list) and isinstance(now, list) and len(was) == len(now):
         return [
             line
             for i, pair in enumerate(zip(was, now, strict=True))
             for line in _differences(*pair, f"{where}[{i}]")
         ]
-    if isinstance(was, list | tuple) and isinstance(now, list | tuple):
+    if isinstance(was, list) and isinstance(now, list):
         return [f"{where}: {len(was)} rows, now {len(now)}"]
     return [] if was == now else [f"{where}: {was!r}, now {now!r}"]
 
@@ -531,7 +547,7 @@ async def test_a_class_whose_only_child_is_being_erased_reads_as_no_data_never_n
     assert (report["attendance"]["rate"], report["attendance"]["learners"]) == (None, [])
     assert report["mistakes"]["total_mistakes"] is None
     assert (sent["attendance"], sent["punctuality"], sent["readiness_direction"]) == (None,) * 3
-    assert sent["verdicts"] == ()
+    assert sent["verdicts"] == []
     assert read["tutor", "the week a tutor is sent"]["marked"] is None
 
 
