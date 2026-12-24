@@ -6,6 +6,9 @@ times: before the child joins, after, while their deletion is pending, and after
 an undo. Pending must read as before they joined, and the undo must give back
 every figure. A query that forgets the rule fails here without anyone having to
 think of it: that is the point, since each one written by hand had to remember.
+
+It sees only what is seeded: a kind of row `_join` never creates passes unseen,
+so a new table about a child needs a row there.
 """
 
 import dataclasses
@@ -139,6 +142,28 @@ MUST_MOVE = {
 }
 
 
+#: Routes that may answer something else on this seed, each with why.
+_NO_SUCH_PROVIDER = "takes a provider's name, and the generated one is not a provider"
+_THE_TUTORS_OWN = "for the tutor who teaches the class, never an admin"
+_THE_CLASSMATES = "the seeded export and page are the classmate's, a 404 under the child's id"
+NOT_200: dict[tuple[str, str], str] = {
+    ("admin", "/mocks/{mock_id}/results"): _THE_TUTORS_OWN,
+    ("admin", "/students/{student_id}/observations"): _THE_TUTORS_OWN,
+    **{
+        (who, path): why
+        for who in ("tutor", "admin")
+        for path, why in {
+            "/integrations/{provider}/authorize-url": _NO_SUCH_PROVIDER,
+            "/integrations/{provider}/callback": _NO_SUCH_PROVIDER,
+            "/subjects/{subject_id}/teaching-guidance/file": "none is uploaded",
+            "/students/{student_id}/export/{export_id}": _THE_CLASSMATES,
+            "/students/{student_id}/export/{export_id}/file": _THE_CLASSMATES,
+            "/submissions/{submission_id}/files/{file_id}": _THE_CLASSMATES,
+        }.items()
+    },
+}
+
+
 def _about(node, student_id: int) -> bool:
     """The child's name anywhere, or a row that is about them by id alone."""
     if isinstance(node, dict):
@@ -174,6 +199,9 @@ async def _read(client, ws, ids, **override) -> dict[tuple[str, str], object]:
             resp = await client.get(
                 PREFIX + req["path"], params=req["query"], headers=ws[who]["headers"]
             )
+            # A route that fails shows nobody, and would pass every check below.
+            if (who, route.path) not in NOT_200:
+                assert resp.status_code == 200, f"{who} {route.path}: {resp.text[:200]}"
             if resp.headers.get("content-type", "").startswith("application/json"):
                 out[who, route.path] = resp.json()
     return out
@@ -380,17 +408,17 @@ async def _join(ws) -> int:
                 ),
             ]
         )
-        # One the meeting's own list proved was them, one only typed their address.
-        for column in ("matched_student_id", "suggested_student_id"):
-            s.add(
-                MeetingParticipant(
-                    organization_id=org,
-                    lesson_id=ids["lesson_id"],
-                    provider=MeetingProvider.zoom,
-                    display_name=NAME,
-                    **{column: sid},
-                )
+        # Proved to be them. Someone who only typed their address stays in the list
+        # under the name they typed (test_meeting_integrations.py).
+        s.add(
+            MeetingParticipant(
+                organization_id=org,
+                lesson_id=ids["lesson_id"],
+                provider=MeetingProvider.zoom,
+                display_name=NAME,
+                matched_student_id=sid,
             )
+        )
         send = await s.get(WeeklySend, ids["send_id"])
         send.paragraphs = [{"about": "Class", "text": f"{NAME} is behind.", "narrative_id": 1}]
         await s.commit()
@@ -472,7 +500,11 @@ async def test_every_figure_reads_as_if_the_child_were_not_there_and_an_undo_res
     sid = await _join(ws)
     with_child = await _read_figures(client, ws)
     moved = {path for (_who, path) in without if with_child[_who, path] != without[_who, path]}
-    assert moved == MUST_MOVE
+    assert moved == MUST_MOVE, (
+        f"moved but not listed: {sorted(moved - MUST_MOVE)} (add it to MUST_MOVE); listed but did "
+        f"not move: {sorted(MUST_MOVE - moved)} (give `_join` the row it is made of, or drop it "
+        "from MUST_MOVE if the route is gone)"
+    )
 
     await _set(sid, **{column: utcnow()})
     pending = await _read_figures(client, ws)
