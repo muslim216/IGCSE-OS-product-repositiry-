@@ -71,8 +71,8 @@ function ClassCard({
 function attendanceText(a: AttendanceFacts | null | undefined): string {
   if (!a) return "No lessons this week";
   const marked = a.present + a.absent;
-  if (marked === 0) return `${plural(a.lessons_held, "lesson")}, no register taken`;
-  const untaken = a.not_taken > 0 ? ` · no register for ${a.not_taken}` : "";
+  if (marked === 0) return `${plural(a.lessons_held, "lesson")}, attendance not marked`;
+  const untaken = a.not_taken > 0 ? ` · ${a.not_taken} not marked` : "";
   return `${a.present} present · ${a.absent} absent${untaken}`;
 }
 

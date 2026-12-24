@@ -209,7 +209,7 @@ export default function SitPastPaperPage() {
                 I timed myself, like in the exam
               </label>
               <p className="mt-1.5 text-xs text-ink-500">
-                This is for your own record. It doesn&apos;t change your readiness score.
+                We take your word for this, so be honest. It can affect your readiness score.
               </p>
             </div>
 

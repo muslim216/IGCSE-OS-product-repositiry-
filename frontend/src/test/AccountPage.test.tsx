@@ -22,6 +22,7 @@ afterEach(() => vi.unstubAllGlobals());
 test.each<[User["role"], boolean]>([
   ["student", true],
   ["parent", false],
+  ["tutor", false],
 ])("a %s is told who can correct their name: %s", async (role, told) => {
   auth.role = role;
   vi.stubGlobal(

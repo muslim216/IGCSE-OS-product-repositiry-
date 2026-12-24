@@ -235,7 +235,8 @@ function SubjectProgress({ subject }: { subject: SubjectReadiness }) {
       {anyEstimate && (
         <p className="max-w-prose text-xs leading-relaxed text-ink-500">
           <span className="font-medium text-ink-700">{ESTIMATE_BADGE}:</span> where your tutor
-          thinks you are on that topic, not marked work. It counts for less as your work is marked.
+          judged you to be before much of your work was marked. It counts for less as more is
+          marked.
         </p>
       )}
     </SectionCard>

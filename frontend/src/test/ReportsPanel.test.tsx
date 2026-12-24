@@ -107,11 +107,14 @@ test("a report that fails to open can be retried", async () => {
   expect(await screen.findByText("Steady progress in algebra.")).toBeInTheDocument();
 });
 
-test("a reader who cannot generate is told where reports come from", async () => {
+test.each([
+  ["student", "your"],
+  ["parent", "the"],
+] as const)("a %s is told where reports come from", async (audience, whose) => {
   stub([]);
-  renderPanel({ audiences: ["student"], canGenerate: false });
+  renderPanel({ audiences: [audience], canGenerate: false });
   expect(await screen.findByText("No reports yet")).toBeInTheDocument();
-  expect(screen.getByText("They show here when your tutor makes one.")).toBeInTheDocument();
+  expect(screen.getByText(`They show here when ${whose} tutor makes one.`)).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: /generate/i })).not.toBeInTheDocument();
 });
 

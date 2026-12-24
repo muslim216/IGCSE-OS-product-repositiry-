@@ -82,7 +82,7 @@ const PARENT: WeeklySend = {
             predicted_grade: "5",
             readiness_direction: "up",
             chapter: { code: "C1", title: "Atoms" },
-            attendance: { lessons_held: 2, present: 1, absent: 1, not_taken: 0, rate: 0.5 },
+            attendance: { lessons_held: 3, present: 1, absent: 1, not_taken: 1, rate: 0.5 },
             homework: { set_count: 2, handed_in_count: 1, missing_count: 1 },
           },
         ],
@@ -222,6 +222,33 @@ test("a class with nothing measured says so in words, never as zeros", async () 
   expect(card).not.toHaveTextContent("0%");
 });
 
+test("lessons nobody marked attendance for say so, never 0 present", async () => {
+  const [child] = PARENT.parent!.children;
+  const [cls] = child.classes;
+  stub({
+    ...PARENT,
+    parent: {
+      ...PARENT.parent!,
+      children: [
+        {
+          ...child,
+          classes: [
+            {
+              ...cls,
+              attendance: { lessons_held: 2, present: 0, absent: 0, not_taken: 2, rate: null },
+            },
+          ],
+        },
+      ],
+    },
+  });
+  renderAt("/parent/weekly/7");
+  const heading = await screen.findByRole("heading", { name: "Chemistry" });
+  const card = heading.closest("section")!;
+  expect(card).toHaveTextContent("2 lessons, attendance not marked");
+  expect(card).not.toHaveTextContent("0 present");
+});
+
 test("the parent's send is the report: readiness, attendance and homework, no topics", async () => {
   stub(PARENT);
   renderAt("/parent/weekly/7");
@@ -230,7 +257,7 @@ test("the parent's send is the report: readiness, attendance and homework, no to
   expect(card).toHaveTextContent("Grade 5");
   expect(card).toHaveTextContent("Needs attention");
   expect(card).toHaveTextContent("55%");
-  expect(card).toHaveTextContent("1 present · 1 absent");
+  expect(card).toHaveTextContent("1 present · 1 absent · 1 not marked");
   expect(card).toHaveTextContent("2 set · 1 handed in · 1 missing");
   expect(screen.getByText("A steady week.")).toBeInTheDocument();
   expect(screen.queryByText(/weak topics|focus on|mistake/i)).not.toBeInTheDocument();

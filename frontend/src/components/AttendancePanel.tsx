@@ -25,7 +25,7 @@ export function rateSentence(present: number, absent: number, notTaken: number):
   const marked = present + absent;
   if (marked === 0) return NO_ATTENDANCE;
   const base = `Present at ${present} of ${marked} lessons`;
-  return notTaken > 0 ? `${base} · no register for ${notTaken}` : base;
+  return notTaken > 0 ? `${base} · ${notTaken} not marked` : base;
 }
 
 /** A 200 whose body is not the contract reads as a failed load, not a crash. */
@@ -98,7 +98,7 @@ function ClassRow({ cls }: { cls: ClassAttendance }) {
               {l.start_time ? ` ${l.start_time.slice(0, 5)}` : ""}
               {l.mode === "online" ? " · online" : ""}
               {" · "}
-              {l.state ? STATE_LABEL[l.state] : "No register"}
+              {l.state ? STATE_LABEL[l.state] : "Not marked"}
             </li>
           ))}
         </ul>

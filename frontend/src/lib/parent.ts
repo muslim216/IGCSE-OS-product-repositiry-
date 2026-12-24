@@ -57,7 +57,7 @@ export function parentVerdict(name: string, subjects: SubjectReadiness[]): strin
     // With marked work there may be plenty of it, and no grades set up to read it
     // against: "not enough" would be untrue. The subject's own row says which.
     return subjects.some((s) => s.marked_piece_count > 0)
-      ? `It's too early to say how ${name} is doing.`
+      ? `We can't say how ${name} is doing yet.`
       : `There isn't enough marked work yet to say how ${name} is doing.`;
   }
   const onTrack = banded.filter((s) => s.verdict.status === "on_track");
@@ -122,7 +122,7 @@ export function whatYouCanDo(subjects: SubjectReadiness[]): string {
     if (subjects.some((s) => s.calculation_failed)) {
       return "There's nothing you need to do. Progress couldn't be calculated right now.";
     }
-    return "It's too early to say whether anything is needed.";
+    return "We can't say yet whether anything is needed.";
   }
   const unmeasured = subjects.filter((s) => s.verdict.status === "not_enough_data");
   if (unmeasured.length > 0) {

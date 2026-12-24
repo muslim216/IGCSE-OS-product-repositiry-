@@ -219,6 +219,16 @@ test("predicted and averaging are both shown and distinguished", async () => {
   // Each grade says which grade it is — "predicted 7 · averaging 6" left a
   // parent to guess what "averaging" meant.
   expect(container.textContent).toContain("Predicted grade 7 · Marked work averages grade 6");
+  expect(screen.getByText("Based on 5 marked pieces of work")).toBeInTheDocument();
+});
+
+// The tutor's words for it, "no grade boundaries set", name a thing a parent
+// has never seen and can't set.
+test("marked work with no grades set up reads as no grade yet", async () => {
+  stubFetch([unmeasured({ marked_piece_count: 4 })]);
+  renderParent();
+  expect(await screen.findByText("no grade yet")).toBeInTheDocument();
+  expect(screen.queryByText(/boundaries/)).not.toBeInTheDocument();
 });
 
 test("no per-homework detail reaches the parent screen", async () => {
@@ -266,7 +276,7 @@ test.each([
   ],
   [[unmeasured()], "There isn't enough marked work yet to say how Sara is doing."],
   // Plenty may be marked with no grades set up to read it against.
-  [[unmeasured({ marked_piece_count: 6 })], "It's too early to say how Sara is doing."],
+  [[unmeasured({ marked_piece_count: 6 })], "We can't say how Sara is doing yet."],
 ])("the verdict states the child's position", (subjects, expected) => {
   expect(parentVerdict("Sara", subjects)).toBe(expected);
 });
@@ -287,7 +297,7 @@ test("a child who needs attention is never told nothing is needed", async () => 
 test("nothing is needed only when a measured subject exists and all measured are on track", () => {
   // Marked work exists but no subject has a verdict (e.g. no boundaries): no claim.
   expect(whatYouCanDo([unmeasured({ marked_piece_count: 3 })])).toBe(
-    "It's too early to say whether anything is needed.",
+    "We can't say yet whether anything is needed.",
   );
   // Some on track, one not yet measured: say which.
   expect(whatYouCanDo([subject(), unmeasured({ subject_id: 2, subject_name: "Biology" })])).toBe(
@@ -338,5 +348,5 @@ test("the parent's headline and next step say a failed calculation, not missing 
   expect(
     screen.getByText("There's nothing you need to do. Progress couldn't be calculated right now."),
   ).toBeInTheDocument();
-  expect(screen.queryByText(/isn't enough marked work/)).not.toBeInTheDocument();
+  expect(screen.queryByText(/can't say|isn't enough marked work/i)).not.toBeInTheDocument();
 });

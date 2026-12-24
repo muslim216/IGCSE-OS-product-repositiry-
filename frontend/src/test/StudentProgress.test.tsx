@@ -297,6 +297,13 @@ test("each grade is labelled as what it is", async () => {
   expect(screen.getByText("72% ready")).toBeInTheDocument();
 });
 
+test("a score with no grades set up says no grade yet, in both tiles", async () => {
+  stubFetch([subject({ predicted_grade: null, averaging_grade: null, status: null })]);
+  renderProgress();
+  expect(await screen.findAllByText("no grade yet")).toHaveLength(2);
+  expect(screen.queryByText(/boundaries/)).not.toBeInTheDocument();
+});
+
 test("a failed calculation is said in the predicted tile, not as missing data", async () => {
   stubFetch([
     subject({ score: null, predicted_grade: null, status: null, calculation_failed: true }),
