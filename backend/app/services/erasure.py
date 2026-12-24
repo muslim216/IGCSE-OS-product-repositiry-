@@ -26,12 +26,13 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
-from sqlalchemy import delete, func, null, or_, select, update
+from sqlalchemy import ColumnElement, delete, exists, func, null, or_, select, union, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import (
     AiUsageEvent,
+    Assignment,
     AttemptRedo,
     ContactPoint,
     CustomCriterionScoreAudit,
@@ -39,13 +40,20 @@ from app.models import (
     ErasureRequest,
     ErasureRequesterRole,
     ErasureRequestStatus,
+    Group,
+    GroupMember,
+    GroupRemoval,
     Invite,
     Job,
     JobStatus,
+    Lesson,
+    LessonAttendance,
     MarkOverrideAudit,
     MeetingParticipant,
     Mistake,
     MistakeTopic,
+    Narrative,
+    NarrativeAudience,
     Notification,
     NotificationKind,
     ParentLink,
@@ -58,9 +66,11 @@ from app.models import (
     User,
     UserRole,
     WeeklySend,
+    WeeklySendAudience,
 )
 from app.services import storage
 from app.services.data_export import _BY_STUDENT, _KEY, ID_CHUNK
+from app.services.narrative import enqueue_class_narratives
 
 log = logging.getLogger(__name__)
 
@@ -72,6 +82,13 @@ UNDO_WINDOW = timedelta(days=14)
 # first), so MAX_PER_PASS of them starve everything behind; the job fails loudly
 # every day meanwhile. Add a retry count or back-off if that ever happens.
 MAX_PER_PASS = 50
+
+#: Wipes finished before this may have left the child's name in a class paragraph,
+#: with nothing left to say which class (`clear_old_class_paragraphs`). Later than
+#: the release that taught the wipe to clear them, on purpose: a wipe in between
+#: only costs that organization a few rewritten paragraphs, while a date before the
+#: release would leave a name behind. Move it later if the release slips past it.
+OLD_WIPES_BEFORE = datetime(2027, 2, 1, tzinfo=timezone.utc)
 
 PLACEHOLDER_NAME = "Deleted student"
 #: Not a bcrypt hash, so `verify_password` (which answers False on ValueError)
@@ -197,6 +214,8 @@ class Scope:
     old_submission_ids: list[int] = field(default_factory=list)
     mark_ids: list[int] = field(default_factory=list)
     mistake_ids: list[int] = field(default_factory=list)
+    #: Every class the child was ever in, left or deleted ones included.
+    group_ids: list[int] = field(default_factory=list)
 
 
 def _chunks(ids: Sequence[int]) -> list[Sequence[int]]:
@@ -338,6 +357,56 @@ async def _the_rest(scope: Scope) -> None:
     )
 
 
+async def _drop_class_paragraphs(
+    session: AsyncSession, organization_id: int, which: ColumnElement[bool]
+) -> int:
+    """Delete one organization's stored class paragraphs matching `which` and the
+    copies in its tutors' weekly sends, then ask for one fresh paragraph per live
+    class that lost its own. The figures in a tutor's send are counts and name no
+    learner, so they stay. Returns how many paragraphs went."""
+    rows = (
+        await session.execute(
+            select(Narrative.id, Narrative.group_id, Group.deleted_at)
+            .join(Group, Group.id == Narrative.group_id)
+            .where(
+                Narrative.organization_id == organization_id,
+                Narrative.audience == NarrativeAudience.tutor_class,
+                which,
+            )
+        )
+    ).all()
+    if not rows:
+        return 0
+    gone = {row.id for row in rows}
+    # The JSON is compared in Python, and only the two columns it needs are read.
+    for send_id, paragraphs in (
+        await session.execute(
+            select(WeeklySend.id, WeeklySend.paragraphs).where(
+                WeeklySend.organization_id == organization_id,
+                WeeklySend.audience == WeeklySendAudience.tutor,
+            )
+        )
+    ).all():
+        kept = [p for p in paragraphs if p.get("narrative_id") not in gone]
+        if len(kept) != len(paragraphs):
+            await session.execute(
+                update(WeeklySend).where(WeeklySend.id == send_id).values(paragraphs=kept)
+            )
+    await _delete_in(session, Narrative, "id", sorted(gone))
+    await enqueue_class_narratives(
+        session, sorted({row.group_id for row in rows if row.deleted_at is None})
+    )
+    return len(rows)
+
+
+async def _class_paragraphs(scope: Scope) -> None:
+    """A class paragraph is written from the learners' names but holds no key to
+    any of them, so it is found by class, not by child."""
+    await _drop_class_paragraphs(
+        scope.session, scope.organization_id, Narrative.group_id.in_(scope.group_ids)
+    )
+
+
 async def _credentials(scope: Scope) -> None:
     s, sid = scope.session, scope.student_id
     await s.execute(
@@ -358,7 +427,17 @@ async def _queued_work(scope: Scope) -> None:
     ).all()
     for job in live:
         payload = job.payload if isinstance(job.payload, dict) else {}
-        if payload.get("student_id") != mine and payload.get("submission_id") not in theirs:
+        # A class paragraph being written, or a week being built from them, names
+        # no child in its payload but may already have read this one's name.
+        writing = job.status == JobStatus.running and (
+            payload.get("group_id") in scope.group_ids
+            or payload.get("organization_id") == scope.organization_id
+        )
+        if (
+            not writing
+            and payload.get("student_id") != mine
+            and payload.get("submission_id") not in theirs
+        ):
             continue
         if job.status == JobStatus.running:
             # It may be writing a row about the child right now; wiping under it
@@ -479,6 +558,7 @@ ERASE_ORDER: tuple[Callable[[Scope], Awaitable[None]], ...] = (
     _credentials,
     # Reads the child's name and submissions, so before the users row is blanked.
     _readers_of_the_child,
+    _class_paragraphs,
     _queued_work,
     _anonymise_user,
 )
@@ -559,6 +639,21 @@ async def _scope(session: AsyncSession, request: ErasureRequest, now: datetime) 
             session, select(QuestionMark.id).where(QuestionMark.submission_id.in_(chunk))
         )
     scope.mistake_ids = await _ids(session, select(Mistake.id).where(Mistake.student_id == sid))
+    scope.group_ids = await _ids(
+        session,
+        union(
+            select(GroupMember.group_id).where(GroupMember.student_id == sid),
+            select(GroupRemoval.group_id).where(GroupRemoval.user_id == sid),
+            # A child removed from a class before removals were recorded (0076) shows
+            # there only in the homework they handed in and the register.
+            select(Assignment.group_id)
+            .join(Submission, Submission.work_id == Assignment.work_id)
+            .where(Submission.student_id == sid),
+            select(Lesson.group_id)
+            .join(LessonAttendance, LessonAttendance.lesson_id == Lesson.id)
+            .where(LessonAttendance.student_id == sid),
+        ),
+    )
     return scope
 
 
@@ -682,3 +777,57 @@ async def erase_due(session: AsyncSession, now: datetime) -> int:
             f"{'; deleting owed files broke' if files_broke else ''}; see the log"
         )
     return erased
+
+
+async def clear_old_class_paragraphs(session: AsyncSession, _now: datetime) -> int:
+    """For children wiped before the wipe cleared class paragraphs. Their
+    memberships went with them, so nothing says which class to look in: every class
+    paragraph the organization had when its latest such wipe finished goes, with the
+    copies tutors were sent. One written after it could not have named the child.
+
+    Safe to re-run: what is left is newer than the wipe, so the next pass finds no
+    organization to do. Each organization is its own transaction, and one failing
+    does not stop the rest. Returns how many paragraphs went."""
+    wiped = (
+        select(
+            ErasureRequest.organization_id, func.max(ErasureRequest.completed_at).label("last_wipe")
+        )
+        .where(
+            ErasureRequest.status == ErasureRequestStatus.done,
+            ErasureRequest.completed_at < OLD_WIPES_BEFORE,
+        )
+        .group_by(ErasureRequest.organization_id)
+        .subquery()
+    )
+    due = (
+        await session.execute(
+            select(wiped.c.organization_id, wiped.c.last_wipe)
+            .where(
+                exists().where(
+                    Narrative.organization_id == wiped.c.organization_id,
+                    Narrative.audience == NarrativeAudience.tutor_class,
+                    Narrative.generated_at <= wiped.c.last_wipe,
+                )
+            )
+            .order_by(wiped.c.organization_id)
+            .limit(MAX_PER_PASS)
+        )
+    ).all()
+    cleared = 0
+    failed: list[int] = []
+    for organization_id, last_wipe in due:
+        try:
+            cleared += await _drop_class_paragraphs(
+                session, organization_id, Narrative.generated_at <= last_wipe
+            )
+            await session.commit()
+        # Re-raised below, after the others.
+        except Exception:  # noqa: BLE001
+            await session.rollback()
+            log.exception(
+                "clearing old class paragraphs of organization %s failed", organization_id
+            )
+            failed.append(organization_id)
+    if failed:
+        raise RuntimeError(f"old class paragraphs not cleared for organizations {failed}")
+    return cleared
