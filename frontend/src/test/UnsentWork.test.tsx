@@ -260,19 +260,31 @@ test("coming back while it is still being sent does not leave it looking unsent"
   await waitFor(() => expect(screen.queryByText("1.pdf")).not.toBeInTheDocument());
 });
 
-test("words added while it was being sent are kept, because they were not in it", async () => {
-  const serverAnswers = slowServer();
-  start("/student/homework/4");
-  fireEvent.change(await answerBox(), { target: { value: "First" } });
-  fireEvent.click(screen.getByRole("button", { name: "Submit work" }));
-  await waitFor(() => expect(screen.getByRole("button", { name: /Submit/ })).toBeDisabled());
-  fireEvent.change(await answerBox(), { target: { value: "First and more" } });
+test.each([
+  ["homework", "/student/homework/4", "Submit work"],
+  ["a mock", "/student/mocks/4", "Hand in"],
+  ["a past paper", "/student/past-papers/4", "Hand in"],
+])(
+  "nothing on %s can change while it is on its way, and it is all gone after",
+  async (_, path, button) => {
+    const serverAnswers = slowServer();
+    start(path);
+    add(await photos(), page("1.pdf"));
+    await waitFor(() => expect(screen.getByRole("button", { name: button })).toBeEnabled());
+    fireEvent.click(screen.getByRole("button", { name: button }));
+    await waitFor(() => expect(screen.getAllByText("Processing").length).toBeGreaterThan(0));
 
-  await serverAnswers();
+    const form = screen.getByRole("button", { name: new RegExp(button) }).closest("form")!;
+    const boxes = form.querySelectorAll("input, textarea");
+    expect(boxes.length).toBeGreaterThan(1);
+    for (const box of boxes) expect(box).toBeDisabled();
 
-  await waitFor(() => expect(screen.getByRole("button", { name: "Submit work" })).toBeEnabled());
-  expect(await answerBox()).toHaveValue("First and more");
-});
+    await serverAnswers();
+
+    await waitFor(() => expect(screen.queryByText("1.pdf")).not.toBeInTheDocument());
+    for (const box of form.querySelectorAll("input, textarea")) expect(box).toBeEnabled();
+  },
+);
 
 test("reloading asks first on any screen, only while something is unsent", async () => {
   const asks = () => !window.dispatchEvent(new Event("beforeunload", { cancelable: true }));

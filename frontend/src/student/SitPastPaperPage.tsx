@@ -69,8 +69,8 @@ function SitPastPaper({ id }: Readonly<{ id: number }>) {
           o,
         ),
       ),
-    onSuccess: (_result, sent) => {
-      clear(sent);
+    onSuccess: () => {
+      clear();
       queryClient.invalidateQueries({ queryKey: ["past-paper-attempt", id] });
     },
     onError: (err) =>
@@ -164,6 +164,7 @@ function SitPastPaper({ id }: Readonly<{ id: number }>) {
                   type="date"
                   value={work.attemptedAt}
                   onChange={(e) => change({ attemptedAt: e.target.value })}
+                  disabled={sending}
                 />
               </Field>
               <Field label="How long did it take? (minutes)" optional>
@@ -173,6 +174,7 @@ function SitPastPaper({ id }: Readonly<{ id: number }>) {
                   inputMode="numeric"
                   value={work.minutes}
                   onChange={(e) => change({ minutes: e.target.value })}
+                  disabled={sending}
                 />
               </Field>
             </div>
@@ -183,6 +185,7 @@ function SitPastPaper({ id }: Readonly<{ id: number }>) {
                   type="checkbox"
                   checked={work.timed}
                   onChange={(e) => change({ timed: e.target.checked })}
+                  disabled={sending}
                   className="h-4 w-4 accent-brand-600"
                 />
                 I timed myself, like in the exam
@@ -223,7 +226,7 @@ function PaperResult({ attempt }: Readonly<{ attempt: PastPaperAttempt }>) {
       )}
       {/* Everything on this line is the student's own account — the
           platform did not observe the date, the conditions or the time
-              taken — so it is labelled as theirs (PROD-8, UX-20). */}
+          taken — so it is labelled as theirs (PROD-8, UX-20). */}
       <p className="mt-2 text-sm text-ink-500">
         What you told us:{" "}
         {attempt.attempted_at ? `sat ${formatCalendarDate(attempt.attempted_at)}, ` : ""}

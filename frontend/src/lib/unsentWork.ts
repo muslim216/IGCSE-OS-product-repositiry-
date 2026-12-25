@@ -28,7 +28,7 @@ export function useAskBeforeLosingWork() {
  * What a student has chosen and typed but not sent yet, still there when they
  * go to another screen and come back.
  *
- * Kept beside the query cache rather than in the browser's storage: signing in
+ * Kept in the query cache rather than in the browser's storage: signing in
  * or out empties that cache (`AuthContext`), so on a shared phone the next
  * person never sees it, and nothing a child wrote is left on the device. The
  * cost is that reloading loses it, so the browser asks first
@@ -46,22 +46,19 @@ export function useUnsentWork<T extends Work>(
   const [work, setWork] = useState<T>(() => keptWork<T>(queryClient, kind, id) ?? empty());
   // Bumped when the work has gone, so a file picker keyed on it stops listing
   // the files: still showing them would read as "not sent yet".
-  const [sent, setSent] = useState(0);
+  const [cleared, setCleared] = useState(0);
 
   function change(part: Partial<T>) {
     const next = { ...work, ...part };
     setWork(next);
     // Never dropped for being unused: five minutes on another screen, the
-    // cache's own limit, is not a reason to lose an answer. And kept as the very
-    // object given, not a merged copy, which is how `clear` knows it again.
-    queryClient.setQueryDefaults([UNSENT], { gcTime: Infinity, structuralSharing: false });
+    // cache's own limit, is not a reason to lose an answer.
+    queryClient.setQueryDefaults([UNSENT], { gcTime: Infinity });
     queryClient.setQueryData([UNSENT, kind, id], next);
   }
 
-  /** Call once the server has `sent`. Safe after the student has left the page.
-      Anything added while it was on its way was not in it, so that stays. */
-  function clear(sent: T) {
-    if (keptWork<T>(queryClient, kind, id) !== sent) return;
+  /** Call once the server has it. Safe after the student has left the page. */
+  function clear() {
     queryClient.removeQueries({ queryKey: [UNSENT, kind, id], exact: true });
   }
 
@@ -74,19 +71,21 @@ export function useUnsentWork<T extends Work>(
         const [name, k, i] = event.query.queryKey;
         if (event.type !== "removed" || name !== UNSENT || k !== kind || i !== id) return;
         setWork(empty());
-        setSent((n) => n + 1);
+        setCleared((n) => n + 1);
       }),
     // `empty` is written inline by the pages, so it is new on every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [queryClient, kind, id],
   );
 
-  // Asked of every page for this work, not only this one: a student who left
-  // while it was going and came back must not send it a second time.
+  // True on every page for this work, not only the one it was sent from: a
+  // student who left while it was going and came back must not send it twice.
+  // The page holds everything still meanwhile, so what is cleared at the end is
+  // exactly what was sent.
   const sendKey = [UNSENT, kind, id];
   const sending = useIsMutating({ mutationKey: sendKey, exact: true }) > 0;
 
-  return { work, change, clear, unsent: hasWork(work), pickerKey: sent, sendKey, sending };
+  return { work, change, clear, unsent: hasWork(work), pickerKey: cleared, sendKey, sending };
 }
 
 function keptWork<T>(queryClient: QueryClient, kind: string, id: number) {

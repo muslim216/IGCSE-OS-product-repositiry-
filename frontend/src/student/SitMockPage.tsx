@@ -96,8 +96,8 @@ function SitMock({ id }: Readonly<{ id: number }>) {
     mutationKey: sendKey,
     mutationFn: (sent: typeof work) =>
       up.run(sent.files, (prepared, o) => sitMock(id, prepared, sent.typed, o)),
-    onSuccess: (_result, sent) => {
-      clear(sent);
+    onSuccess: () => {
+      clear();
       queryClient.invalidateQueries({ queryKey: ["my-mock-submission", id] });
     },
     onError: (err) =>
@@ -256,6 +256,7 @@ function SitMock({ id }: Readonly<{ id: number }>) {
               <Textarea
                 value={work.typed}
                 onChange={(e) => change({ typed: e.target.value })}
+                disabled={sending}
                 rows={6}
               />
             </Field>
