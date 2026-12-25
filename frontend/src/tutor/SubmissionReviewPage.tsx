@@ -269,9 +269,11 @@ export default function SubmissionReviewPage() {
   const position = queueItems.findIndex((item) => item.submission_id === id);
   const next = position >= 0 ? queueItems[position + 1] : undefined;
 
-  const goNext = () => {
+  /** `returned` is the student whose marks have just gone back, for the list to
+      say when there is no next piece to say it above. */
+  const goNext = (returned?: string) => {
     if (next) navigate(`/tutor/submissions/${next.submission_id}?queue=review`);
-    else navigate("/tutor/review");
+    else navigate("/tutor/review", { state: { returnedTo: returned } });
   };
 
   const [drafts, setDrafts] = useState<Record<number, Draft>>({});
@@ -307,6 +309,7 @@ export default function SubmissionReviewPage() {
     };
   }, [unsaved]);
   const skip = () => {
+    setReturnedTo(null);
     if (unsaved && !window.confirm(LEAVE_QUESTION)) return;
     goNext();
   };
@@ -362,7 +365,7 @@ export default function SubmissionReviewPage() {
      the finalize endpoint — a faster path that skipped the save would silently
      drop both the tutor's edits and the audit trail of them. */
   const finalize = useMutation({
-    mutationFn: async (advance: boolean) => {
+    mutationFn: async ({ advance, student }: { advance: boolean; student: string }) => {
       await saveMarks(
         id,
         Object.entries(drafts).map(([qid, d]) => ({
@@ -372,13 +375,15 @@ export default function SubmissionReviewPage() {
         })),
       );
       await finalizeSubmission(id);
-      return advance;
+      return { advance, student };
     },
-    onSuccess: (advance) => {
+    onSuccess: ({ advance, student }) => {
       setUnsaved(false);
-      setReturnedTo(submission.data?.student_name ?? null);
+      // The name goes with the request: the queue may have moved to someone
+      // else's work by the time the answer lands.
+      setReturnedTo(student);
       queryClient.invalidateQueries({ queryKey: ["submission", id] });
-      if (advance) goNext();
+      if (advance) goNext(student);
     },
     onError: (err) => setError(friendlyError(err)),
   });
@@ -707,7 +712,7 @@ export default function SubmissionReviewPage() {
         <div className="flex flex-wrap items-center gap-2">
           {finalized ? (
             inQueue && (
-              <Button variant="secondary" onClick={goNext}>
+              <Button variant="secondary" onClick={() => goNext()}>
                 {next ? "Next" : "Back to the list"}
               </Button>
             )
@@ -731,7 +736,7 @@ export default function SubmissionReviewPage() {
               <Button
                 loading={finalize.isPending}
                 disabled={busy || s.marks.length === 0}
-                onClick={() => finalize.mutate(inQueue)}
+                onClick={() => finalize.mutate({ advance: inQueue, student: s.student_name })}
               >
                 {inQueue ? (next ? "Return and next" : "Return and finish") : "Return marks"}
               </Button>

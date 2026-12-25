@@ -333,3 +333,19 @@ test("a chapter this subject does not have is not sent", async () => {
   await waitFor(() => expect(calls).toHaveLength(1));
   expect(calls[0].body).toMatchObject({ chapter_id: null });
 });
+
+test("a paper used again keeps its own chapter, whatever Today asked for", async () => {
+  const other = CHAPTERS.find((c) => c.id !== CLASSIFIED.chapter_id)!;
+  const { calls } = stub({ classifieds: [CLASSIFIED] });
+  renderPage(`/tutor/groups/3/homework/new?chapter=${other.id}`);
+  fireEvent.change(await screen.findByRole("combobox"), { target: { value: "55" } });
+  await openDetails();
+  await waitFor(() =>
+    expect(screen.getByLabelText(/Chapter this paper belongs to/)).toHaveValue(
+      String(CLASSIFIED.chapter_id),
+    ),
+  );
+
+  fireEvent.click(screen.getByRole("button", { name: "Set homework" }));
+  await waitFor(() => expect(calls.map((c) => c.method)).toEqual(["POST"]));
+});

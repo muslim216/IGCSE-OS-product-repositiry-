@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, expect, test, vi } from "vitest";
 import SubmissionReviewPage from "../tutor/SubmissionReviewPage";
@@ -222,6 +222,16 @@ function stubSubmission(
   );
 }
 
+function QueuePage() {
+  const { state } = useLocation();
+  return (
+    <>
+      <p>Review queue page</p>
+      <p>Told: {state?.returnedTo ?? "nobody"}</p>
+    </>
+  );
+}
+
 function renderPage(entry = "/tutor/submissions/1") {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
@@ -229,7 +239,7 @@ function renderPage(entry = "/tutor/submissions/1") {
       <MemoryRouter initialEntries={[entry]}>
         <Routes>
           <Route path="/tutor/submissions/:submissionId" element={<SubmissionReviewPage />} />
-          <Route path="/tutor/review" element={<p>Review queue page</p>} />
+          <Route path="/tutor/review" element={<QueuePage />} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -385,6 +395,8 @@ test("the last item finalizes to a terminal state, not a blank page", async () =
   fireEvent.click(await screen.findByRole("button", { name: "Return and finish" }));
   // The end of the queue lands on the queue itself, never on an empty page.
   expect(await screen.findByText("Review queue page")).toBeInTheDocument();
+  // Which is then the only page left to say whose marks went back.
+  expect(screen.getByText("Told: Sara")).toBeInTheDocument();
 });
 
 test("a mid-queue item offers Return and next and advances to it", async () => {

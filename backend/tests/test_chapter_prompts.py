@@ -237,7 +237,18 @@ async def test_homework_from_an_earlier_chapter_does_not_remove_the_prompt(clien
 async def test_homework_the_class_cannot_see_does_not_remove_the_prompt(client, setup, status):
     headers, world = setup
     await _plan(world, [_days(-2), _days(3)])
-    await _homework(world, due=_at(_days(1)), status=status)
+    await _homework(world, due=_at(_days(1)), topic_chapter_id=world["chapter_id"], status=status)
+    assert len(await _prompts(client, headers)) == 1
+
+
+async def test_a_cancelled_or_coming_lesson_sets_no_homework(client, setup):
+    headers, world = setup
+    await _plan(world, [_days(-2), _days(2)])
+    async with async_session() as session:
+        slot = await session.scalar(select(PlanSlot).where(PlanSlot.scheduled_date == _days(-2)))
+        slot.cancelled_at = datetime.now(timezone.utc)
+        await session.commit()
+    await _homework(world, due=_at(_days(4)))
     assert len(await _prompts(client, headers)) == 1
 
 
