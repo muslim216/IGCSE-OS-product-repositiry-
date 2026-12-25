@@ -61,7 +61,7 @@ LEFT_OUT = {
         "auto_finalized",
         "overridden",
     },
-    "submissions": {"ai_error", "typed_flag_reason"},
+    "submissions": {"mistakes_analysed_at", "finalized_by_id", "ai_error", "typed_flag_reason"},
     "readiness_snapshots": {"error"},
 }
 

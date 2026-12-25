@@ -4,6 +4,7 @@ limit, what a failure leaves behind, expiry edge cases, and the guard tables."""
 import json
 from datetime import date, datetime, timedelta, timezone
 
+import pytest
 from sqlalchemy import select
 
 from app.db import async_session
@@ -473,6 +474,7 @@ async def _redo_record_in(client, who, sid, *, parent=False) -> tuple[str, list[
     return _zip(raw).read("data.json").decode(), _data(raw)["tables"]["attempt_redos"]
 
 
+@pytest.mark.usefixtures("marks_count_at_once")
 async def test_a_parent_copy_of_a_redone_attempt_leaves_out_the_tutors_mark_change_record(
     homework_attempt,
 ):
