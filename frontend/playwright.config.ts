@@ -58,7 +58,7 @@ export default defineConfig({
         `rm -rf "${scratch}" && mkdir -p "${scratch}"`,
         `${python} -m alembic upgrade head`,
         `cd "${scratch}"`,
-        `${python} -m uvicorn app.main:app --port ${API}`,
+        `${python} -m uvicorn app.main:app --app-dir "${backend}" --port ${API}`,
       ].join(" && "),
       cwd: backend,
       url: `http://127.0.0.1:${API}/api/v1/health`,

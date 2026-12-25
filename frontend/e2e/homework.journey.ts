@@ -35,7 +35,7 @@ test("homework goes out, comes back in, and is returned with the tutor's marks",
     await expect(row).toContainText("2 questions · 7 marks");
     await row.click();
     await student.getByLabel("Photos or a scan of your answers").setInputFiles(pages);
-    await expect(student.getByText("3 files selected")).toBeVisible();
+    await expect(student.getByText("3 files added")).toBeVisible();
     await student.getByRole("button", { name: "Submit work" }).click();
     await expect(student.getByText(/^(Submitted\.|Your work is in)/)).toBeVisible();
   });
