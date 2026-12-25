@@ -11,3 +11,6 @@ package-lock.json
 # committed form; backend/tests/test_openapi_snapshot.py is what keeps it honest.
 openapi.json
 src/api/schema.d.ts
+
+# Browser journey results (playwright.config.ts)
+e2e-results
