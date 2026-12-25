@@ -222,7 +222,7 @@ function PaperResult({ attempt }: Readonly<{ attempt: PastPaperAttempt }>) {
         <p className="mt-2 text-sm text-ink-500">Your total isn&apos;t ready yet.</p>
       )}
       {/* Everything on this line is the student's own account — the
-              platform did not observe the date, the conditions or the time
+          platform did not observe the date, the conditions or the time
               taken — so it is labelled as theirs (PROD-8, UX-20). */}
       <p className="mt-2 text-sm text-ink-500">
         What you told us:{" "}
@@ -231,10 +231,10 @@ function PaperResult({ attempt }: Readonly<{ attempt: PastPaperAttempt }>) {
         {attempt.time_taken_minutes ? `, took ${attempt.time_taken_minutes} minutes` : ""}.
       </p>
       {/* Where the result goes, not where its detail is: a student has no
-              per-question view of a past paper — the attempt carries only its
-              total — and Progress shows grades and topics, not marks. The
-              result does feed Progress: the averaging grade, and the
-              prediction's past-paper factor. */}
+          per-question view of a past paper — the attempt carries only its
+          total — and Progress shows grades and topics, not marks. The
+          result does feed Progress: the averaging grade, and the
+          prediction's past-paper factor. */}
       <p className="mt-3 text-sm text-ink-500">
         This result counts towards your{" "}
         <Link to="/student/progress" className="font-medium text-brand-600 hover:text-brand-700">
