@@ -18,12 +18,18 @@ import { ErrorState, NotFoundState, PageHeader, PageSkeleton } from "../componen
 import { SectionCard } from "../components/ui";
 import { friendlyError } from "../lib/errors";
 import { useMarkingRefetchInterval } from "../lib/markingPoll";
+import { useUnsentWork } from "../lib/unsentWork";
 
 const BACK = { to: "/student/homework", label: "Homework" };
 
 export default function SubmitHomeworkPage() {
   const { assignmentId } = useParams();
-  const id = Number(assignmentId);
+  // A notification can lead straight from one piece of homework to another, and
+  // what was typed for the first must not follow.
+  return <SubmitHomework key={assignmentId} id={Number(assignmentId)} />;
+}
+
+function SubmitHomework({ id }: { id: number }) {
   const queryClient = useQueryClient();
 
   const markingRefetch = useMarkingRefetchInterval(id);
@@ -39,21 +45,18 @@ export default function SubmitHomeworkPage() {
   const assignment = assignments.data?.find((a) => a.id === id);
   const title = assignment?.title ?? "Homework";
 
-  const [files, setFiles] = useState<File[]>([]);
-  // Bumped after a successful upload so the file picker forgets the names it
-  // was showing — the files have gone, and still listing them would read as
-  // "not sent yet".
-  const [pickerKey, setPickerKey] = useState(0);
-  const [typed, setTyped] = useState("");
+  const { work, change, clear, unsent, pickerKey } = useUnsentWork("homework", id, () => ({
+    files: [] as File[],
+    typed: "",
+  }));
   const [error, setError] = useState<string | null>(null);
 
   const up = useUpload();
   const submit = useMutation({
-    mutationFn: () => up.run(files, (prepared, o) => submitWork(id, prepared, typed, o)),
-    onSuccess: () => {
-      setFiles([]);
-      setPickerKey((k) => k + 1);
-      setTyped("");
+    mutationFn: (sent: typeof work) =>
+      up.run(sent.files, (prepared, o) => submitWork(id, prepared, sent.typed, o)),
+    onSuccess: (_result, sent) => {
+      clear(sent);
       queryClient.invalidateQueries({ queryKey: ["my-submission", id] });
       queryClient.invalidateQueries({ queryKey: ["my-assignments"] });
     },
@@ -66,7 +69,7 @@ export default function SubmitHomeworkPage() {
     e.preventDefault();
     setError(null);
     // Either channel, or both (AV-73) — the server enforces the same rule.
-    if (files.length || typed.trim()) submit.mutate();
+    if (unsent) submit.mutate(work);
   }
 
   if (view.isLoading) return <PageSkeleton rows={3} label="Loading your homework" />;
@@ -174,7 +177,8 @@ export default function SubmitHomeworkPage() {
                   key={pickerKey}
                   multiple
                   accept="application/pdf,image/*,.heic,.heif"
-                  onFiles={setFiles}
+                  initial={work.files}
+                  onFiles={(files) => change({ files })}
                   disabled={submit.isPending}
                   prompt="Choose photos or a PDF"
                   hint="JPG, PNG, HEIC or PDF. Add every page, in order."
@@ -191,8 +195,8 @@ export default function SubmitHomeworkPage() {
                 <Textarea
                   rows={10}
                   maxLength={MAX_TYPED_ANSWER}
-                  value={typed}
-                  onChange={(e) => setTyped(e.target.value)}
+                  value={work.typed}
+                  onChange={(e) => change({ typed: e.target.value })}
                   placeholder={"1. ...\n2. ..."}
                 />
               </Field>
@@ -202,7 +206,7 @@ export default function SubmitHomeworkPage() {
                 ref={up.submitRef}
                 type="submit"
                 loading={submit.isPending}
-                disabled={files.length === 0 && typed.trim() === ""}
+                disabled={!unsent}
               >
                 Submit work
               </Button>

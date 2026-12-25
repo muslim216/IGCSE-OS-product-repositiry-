@@ -212,6 +212,7 @@ export function Field({
 export function FileInput({
   accept,
   multiple,
+  initial = [],
   onFiles,
   prompt = "Choose a file",
   hint,
@@ -224,6 +225,8 @@ export function FileInput({
   "aria-invalid"?: boolean;
   accept?: string;
   multiple?: boolean;
+  /** Files chosen before, listed as if just added. Read once, on mount. */
+  initial?: File[];
   onFiles: (files: File[]) => void;
   prompt?: string;
   hint?: string;
@@ -231,7 +234,7 @@ export function FileInput({
   disabled?: boolean;
 }) {
   const ref = useRef<HTMLInputElement>(null);
-  const [files, setFiles] = useState<File[]>([]);
+  const [files, setFiles] = useState<File[]>(initial);
   const fallbackId = useId();
   const inputId = id ?? fallbackId;
 

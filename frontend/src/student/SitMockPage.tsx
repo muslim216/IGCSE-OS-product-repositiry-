@@ -11,6 +11,7 @@ import { isAbort } from "../lib/uploadRefused";
 import { ErrorState, NotFoundState, PageHeader, PageSkeleton } from "../components/page";
 import { SectionCard } from "../components/ui";
 import { friendlyError } from "../lib/errors";
+import { useUnsentWork } from "../lib/unsentWork";
 
 const BACK = { to: "/student/mocks", label: "Mocks" };
 
@@ -33,7 +34,10 @@ function formatLeft(seconds: number): string {
 
 export default function SitMockPage() {
   const { mockId } = useParams();
-  const id = Number(mockId);
+  return <SitMock key={mockId} id={Number(mockId)} />;
+}
+
+function SitMock({ id }: { id: number }) {
   const queryClient = useQueryClient();
 
   const mock = useQuery({ queryKey: ["mock", id], queryFn: () => getMock(id) });
@@ -77,19 +81,18 @@ export default function SitMockPage() {
     return () => clearInterval(t);
   }, []);
 
-  const [files, setFiles] = useState<File[]>([]);
-  // Remounts the picker after a hand-in so it stops listing files already sent.
-  const [pickerKey, setPickerKey] = useState(0);
-  const [typed, setTyped] = useState("");
+  const { work, change, clear, unsent, pickerKey } = useUnsentWork("mock", id, () => ({
+    files: [] as File[],
+    typed: "",
+  }));
   const [error, setError] = useState<string | null>(null);
 
   const up = useUpload();
   const submit = useMutation({
-    mutationFn: () => up.run(files, (prepared, o) => sitMock(id, prepared, typed, o)),
-    onSuccess: () => {
-      setFiles([]);
-      setPickerKey((k) => k + 1);
-      setTyped("");
+    mutationFn: (sent: typeof work) =>
+      up.run(sent.files, (prepared, o) => sitMock(id, prepared, sent.typed, o)),
+    onSuccess: (_result, sent) => {
+      clear(sent);
       queryClient.invalidateQueries({ queryKey: ["my-mock-submission", id] });
     },
     onError: (err) =>
@@ -102,7 +105,7 @@ export default function SitMockPage() {
   function onSubmit(e: FormEvent) {
     e.preventDefault();
     setError(null);
-    if (files.length || typed.trim()) submit.mutate();
+    if (unsent) submit.mutate(work);
   }
 
   if (mock.isLoading) return <PageSkeleton rows={3} label="Loading your mock" />;
@@ -236,7 +239,8 @@ export default function SitMockPage() {
                 key={pickerKey}
                 multiple
                 accept="application/pdf,image/*"
-                onFiles={setFiles}
+                initial={work.files}
+                onFiles={(files) => change({ files })}
                 disabled={submit.isPending}
                 prompt="Choose photos or a PDF"
                 hint="JPG, PNG or PDF. Add every page, in order."
@@ -244,7 +248,11 @@ export default function SitMockPage() {
             </Field>
 
             <Field label="Or type your answers">
-              <Textarea value={typed} onChange={(e) => setTyped(e.target.value)} rows={6} />
+              <Textarea
+                value={work.typed}
+                onChange={(e) => change({ typed: e.target.value })}
+                rows={6}
+              />
             </Field>
 
             <UploadStatus up={up} error={error} />
@@ -265,11 +273,7 @@ export default function SitMockPage() {
               ref={up.submitRef}
               type="submit"
               loading={submit.isPending}
-              disabled={
-                clock.isPending ||
-                submission.isPending ||
-                (files.length === 0 && typed.trim() === "")
-              }
+              disabled={clock.isPending || submission.isPending || !unsent}
             >
               Hand in
             </Button>

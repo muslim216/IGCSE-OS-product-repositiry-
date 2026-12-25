@@ -11,6 +11,7 @@ import { isAbort } from "../lib/uploadRefused";
 import { ErrorState, NotFoundState, PageHeader, PageSkeleton } from "../components/page";
 import { SectionCard } from "../components/ui";
 import { friendlyError } from "../lib/errors";
+import { useUnsentWork } from "../lib/unsentWork";
 import { useMarkingRefetchInterval } from "../lib/markingPoll";
 import { formatCalendarDate } from "../lib/dates";
 
@@ -18,7 +19,10 @@ const BACK = { to: "/student/past-papers", label: "Past papers" };
 
 export default function SitPastPaperPage() {
   const { pastPaperId } = useParams();
-  const id = Number(pastPaperId);
+  return <SitPastPaper key={pastPaperId} id={Number(pastPaperId)} />;
+}
+
+function SitPastPaper({ id }: { id: number }) {
   const queryClient = useQueryClient();
 
   const paper = useQuery({ queryKey: ["past-paper", id], queryFn: () => getPastPaper(id) });
@@ -29,34 +33,33 @@ export default function SitPastPaperPage() {
     refetchInterval: markingRefetch,
   });
 
-  const [files, setFiles] = useState<File[]>([]);
-  // Bumped after a successful upload so the file picker forgets the names it
-  // was showing — the files have gone, and still listing them would read as
-  // "not sent yet".
-  const [pickerKey, setPickerKey] = useState(0);
-  const [attemptedAt, setAttemptedAt] = useState(() => new Date().toISOString().slice(0, 10));
-  const [timed, setTimed] = useState(true);
-  const [minutes, setMinutes] = useState("");
+  // The date, the tick and the minutes are kept with the files: coming back to
+  // the pages but not to what was said about them would send the wrong answer.
+  const { work, change, clear, unsent, pickerKey } = useUnsentWork("past-paper", id, () => ({
+    files: [] as File[],
+    attemptedAt: new Date().toISOString().slice(0, 10),
+    timed: true,
+    minutes: "",
+  }));
   const [error, setError] = useState<string | null>(null);
 
   const up = useUpload();
   const submit = useMutation({
-    mutationFn: () =>
-      up.run(files, (prepared, o) =>
+    mutationFn: (sent: typeof work) =>
+      up.run(sent.files, (prepared, o) =>
         logAttempt(
           id,
           {
             files: prepared,
-            attempted_at: attemptedAt,
-            timed,
-            time_taken_minutes: minutes ? Number(minutes) : null,
+            attempted_at: sent.attemptedAt,
+            timed: sent.timed,
+            time_taken_minutes: sent.minutes ? Number(sent.minutes) : null,
           },
           o,
         ),
       ),
-    onSuccess: () => {
-      setFiles([]);
-      setPickerKey((k) => k + 1);
+    onSuccess: (_result, sent) => {
+      clear(sent);
       queryClient.invalidateQueries({ queryKey: ["past-paper-attempt", id] });
     },
     onError: (err) =>
@@ -69,7 +72,7 @@ export default function SitPastPaperPage() {
   function onSubmit(e: FormEvent) {
     e.preventDefault();
     setError(null);
-    if (files.length) submit.mutate();
+    if (unsent) submit.mutate(work);
   }
 
   if (paper.isLoading) return <PageSkeleton rows={3} label="Loading the past paper" />;
@@ -173,7 +176,8 @@ export default function SitPastPaperPage() {
                 key={pickerKey}
                 multiple
                 accept="application/pdf,image/*"
-                onFiles={setFiles}
+                initial={work.files}
+                onFiles={(files) => change({ files })}
                 disabled={submit.isPending}
                 prompt="Choose photos or a PDF"
                 hint="JPG, PNG or PDF. Add every page, in order."
@@ -184,8 +188,8 @@ export default function SitPastPaperPage() {
               <Field label="When did you sit it?">
                 <Input
                   type="date"
-                  value={attemptedAt}
-                  onChange={(e) => setAttemptedAt(e.target.value)}
+                  value={work.attemptedAt}
+                  onChange={(e) => change({ attemptedAt: e.target.value })}
                 />
               </Field>
               <Field label="How long did it take? (minutes)" optional>
@@ -193,8 +197,8 @@ export default function SitPastPaperPage() {
                   type="number"
                   min={1}
                   inputMode="numeric"
-                  value={minutes}
-                  onChange={(e) => setMinutes(e.target.value)}
+                  value={work.minutes}
+                  onChange={(e) => change({ minutes: e.target.value })}
                 />
               </Field>
             </div>
@@ -203,8 +207,8 @@ export default function SitPastPaperPage() {
               <label className="flex items-center gap-2 text-sm text-ink-900">
                 <input
                   type="checkbox"
-                  checked={timed}
-                  onChange={(e) => setTimed(e.target.checked)}
+                  checked={work.timed}
+                  onChange={(e) => change({ timed: e.target.checked })}
                   className="h-4 w-4 accent-brand-600"
                 />
                 I timed myself, like in the exam
@@ -215,12 +219,7 @@ export default function SitPastPaperPage() {
             </div>
 
             <UploadStatus up={up} error={error} />
-            <Button
-              ref={up.submitRef}
-              type="submit"
-              loading={submit.isPending}
-              disabled={files.length === 0}
-            >
+            <Button ref={up.submitRef} type="submit" loading={submit.isPending} disabled={!unsent}>
               Hand in
             </Button>
           </form>
