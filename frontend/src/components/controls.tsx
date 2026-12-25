@@ -2,6 +2,7 @@ import {
   cloneElement,
   forwardRef,
   isValidElement,
+  useEffect,
   useId,
   useRef,
   useState,
@@ -13,7 +14,7 @@ import {
   type TextareaHTMLAttributes,
 } from "react";
 import type { UploadPhase, UploadState } from "../lib/photoUpload";
-import { Loader2, Upload } from "lucide-react";
+import { FileText, Loader2, Upload } from "lucide-react";
 
 /* Form and action primitives. Before these existed every page hand-rolled its
    own button and input classes — ten variants of the primary button alone —
@@ -306,6 +307,7 @@ export function FileInput({
                   className="flex items-center gap-3 pl-3 text-sm"
                 >
                   <span className="tabular-nums text-ink-500">{i + 1}</span>
+                  <FileThumb file={file} />
                   <span className="min-w-0 flex-1 truncate text-ink-900">{file.name}</span>
                   <Button
                     variant="ghost"
@@ -323,6 +325,37 @@ export function FileInput({
         </>
       )}
     </div>
+  );
+}
+
+/** The photo itself, small, so a student can see which page is which: a phone
+    calls every one "image.jpg". A PDF, or a photo this browser cannot show, gets
+    a page icon. Decorative, since the name is beside it. */
+function FileThumb({ file }: Readonly<{ file: File }>) {
+  const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => {
+    if (!file.type.startsWith("image/")) return;
+    const own = URL.createObjectURL(file);
+    setUrl(own);
+    return () => URL.revokeObjectURL(own);
+  }, [file]);
+  const box = "h-10 w-10 shrink-0 rounded border border-line";
+  if (url === null) {
+    return (
+      <span aria-hidden className={`${box} grid place-items-center text-ink-500`}>
+        <FileText className="h-4 w-4" />
+      </span>
+    );
+  }
+  return (
+    <img
+      src={url}
+      alt=""
+      loading="lazy"
+      decoding="async"
+      className={`${box} object-cover`}
+      onError={() => setUrl(null)}
+    />
   );
 }
 

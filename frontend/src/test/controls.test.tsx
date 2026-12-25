@@ -218,3 +218,42 @@ test("a picker for one file still replaces its choice", () => {
   expect(screen.getByText("second.jpg")).toBeInTheDocument();
   expect(screen.queryByRole("listitem")).not.toBeInTheDocument();
 });
+
+test("a photo is shown small beside its name, and anything else gets a page icon", () => {
+  render(
+    <Field label="Your answers">
+      <FileInput multiple onFiles={vi.fn()} />
+    </Field>,
+  );
+  choose(
+    screen.getByLabelText("Your answers"),
+    new File(["a"], "image.jpg", { type: "image/jpeg" }),
+    new File(["b"], "scan.pdf", { type: "application/pdf" }),
+  );
+  const [photo, pdf] = screen.getAllByRole("listitem");
+  const picture = photo.querySelector("img")!;
+  expect(picture).toHaveAttribute("src", expect.stringMatching(/^blob:/));
+  expect(pdf.querySelector("img")).toBeNull();
+
+  // An iPhone photo most browsers cannot draw: the icon, not a broken picture.
+  fireEvent.error(picture);
+  expect(photo.querySelector("img")).toBeNull();
+  expect(photo).toHaveTextContent("image.jpg");
+});
+
+test("a photo's picture is let go when it is taken out", () => {
+  const letGo = vi.spyOn(URL, "revokeObjectURL");
+  render(
+    <Field label="Your answers">
+      <FileInput multiple onFiles={vi.fn()} />
+    </Field>,
+  );
+  choose(
+    screen.getByLabelText("Your answers"),
+    new File(["a"], "image.jpg", { type: "image/jpeg" }),
+  );
+  expect(letGo).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Remove file 1, image.jpg" }));
+  expect(letGo).toHaveBeenCalledTimes(1);
+  letGo.mockRestore();
+});

@@ -91,3 +91,23 @@ test("scrolling what the bell sits in closes the panel; scrolling the panel does
     "false",
   );
 });
+
+test.each([
+  // [screen width, where the bell sits, the panel's own width, its offset from the right]
+  ["a phone, with the avatar beside the bell", 375, 300, 343, 16],
+  ["a narrow phone", 320, 250, 288, 16],
+  ["a tablet, with room to line up with the bell", 800, 700, 352, 68],
+])("the panel stays on %s", async (_, screenWidth, bellLeft, width, right) => {
+  stubFetch(ok);
+  vi.stubGlobal("innerWidth", screenWidth);
+  renderMenu();
+  const bell = await screen.findByRole("button", { name: "Activity, 1 waiting" });
+  bell.getBoundingClientRect = () => new DOMRect(bellLeft, 10, 32, 32);
+
+  fireEvent.click(bell);
+
+  const panel = document.getElementById(bell.getAttribute("aria-controls")!)!;
+  expect(panel.style.width).toBe(`${width}px`);
+  expect(panel.style.right).toBe(`${right}px`);
+  expect(width + right).toBeLessThanOrEqual(screenWidth - 16);
+});

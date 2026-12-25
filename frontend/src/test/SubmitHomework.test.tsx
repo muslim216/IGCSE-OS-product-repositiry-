@@ -73,3 +73,20 @@ test("an unmarked question offers no remark request", async () => {
   const marked = screen.getByText("Question 1").closest("section")!;
   expect(within(marked).getByRole("button", { name: "Ask for a re-mark" })).toBeInTheDocument();
 });
+
+test.each([
+  ["submitted", /^Submitted \d.* at \d\d:\d\d\. You can send it again/],
+  ["being_marked", /^Sent \d.* at \d\d:\d\d\. Your work is in/],
+])("work that is %s says when it was sent", async (status, words) => {
+  stubFetch({
+    submission_id: 9,
+    status,
+    submitted_at: "2026-12-24T10:05:00Z",
+    finalized_at: null,
+    total: null,
+    total_max: 5,
+    marks: [],
+  });
+  renderPage();
+  expect(await screen.findByText(words)).toBeInTheDocument();
+});
