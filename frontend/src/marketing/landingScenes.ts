@@ -8,6 +8,7 @@
    motion both show the finished picture; and when nothing is moving the frame
    loop stops altogether. */
 
+import { plume } from "../components/drawings";
 import {
   ARCH_RISE,
   INDIGO,
@@ -200,9 +201,6 @@ function plumeEye(c: Ctx, at: Point, angle: number, size: number, weight: number
   c.restore();
 }
 
-const plumeWidth = (t: number) =>
-  mix(0.3, 1, smooth(t * 1.7)) * (t > 0.9 ? mix(1, 0.3, smooth((t - 0.9) * 10)) : 1);
-
 /** Splits a plume into the runs that pass in front of the plan, or behind it. */
 function runs(line: readonly Spot[], front: boolean): [number, number][] {
   const out: [number, number][] = [];
@@ -265,17 +263,13 @@ function flight(c: Ctx, o: Orbit, time: number, opts: SceneOptions): Point[] {
       const line = spots.map(([x, y]): Point => [x, y]);
       const teeth = (small ? 16 : 26) * ((ORBITS[i][3] * ORBITS[i][0]) / 268);
       for (const [from, to] of runs(spots, front)) {
-        feather(c, line.slice(from, to + 1), r * 0.043 * (1 - i * 0.07), {
-          line: weight * 0.85,
-          barbs: Math.max(4, Math.round((to - from) * (small ? 0.9 : 1.15))),
-          sweep: Math.min(0.4, 3.2 / (to - from)),
-          profile: (u) => {
-            const along = mix(from, to, u) / steps;
-            return plumeWidth(along) * (1 - 0.34 * Math.pow((along * teeth) % 1, 1.6));
-          },
-          barbAlpha: 0.6,
-          side: 1,
-          open: true,
+        plume(c, line, {
+          width: r * 0.043 * (1 - i * 0.07),
+          weight: weight * 0.85,
+          teeth,
+          barbs: small ? 0.9 : 1.15,
+          from,
+          to,
         });
       }
       if (spots[steps][2] >= -0.001 !== front) return;

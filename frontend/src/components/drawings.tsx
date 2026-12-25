@@ -1,9 +1,20 @@
-import type { ReactNode } from "react";
-import { normal, ray, vane, type Point } from "../lib/engraving";
+import { useEffect, useRef, type ReactNode } from "react";
+import {
+  ARCH_RISE,
+  clamp,
+  feather,
+  mix,
+  normal,
+  ray,
+  simurgh,
+  smooth,
+  vane,
+  type Point,
+} from "../lib/engraving";
 
-/* avora's shared drawings (T-100): the feather and the plan line. Every screen
-   that shows readiness or a plan uses these, so the same thing always looks the
-   same. A second feather or plan line drawn inside a screen would drift.
+/* avora's shared drawings (T-100): the feather, the plan line, the arch and the
+   Simurgh. Every screen that shows one uses these, so the same thing always looks
+   the same. A second feather or plan line drawn inside a screen would drift.
 
    They are pictures only. The words beside them carry the meaning, so each is
    hidden from assistive technology and none of them states a value by itself. */
@@ -206,4 +217,135 @@ export function PlanLine({
       ))}
     </ol>
   );
+}
+
+/* ---------------------------------------------------------------- the doorway */
+
+const DOOR = { width: 480, height: 610, floor: 604, spring: 250 };
+
+const archPath = (half: number) => {
+  const x = DOOR.width / 2;
+  const curve = `A${half * 1.42} ${half * 1.42} 0 0 1`;
+  const tip = DOOR.spring - half * ARCH_RISE;
+  return `M${x - half} ${DOOR.floor}V${DOOR.spring}${curve} ${x} ${tip}${curve} ${x + half} ${DOOR.spring}V${DOOR.floor}`;
+};
+const DOOR_FRAME = archPath(180);
+const DOOR_INNER = archPath(160);
+
+/**
+ * The doorway that closes the front page, in ink: for a way in and nowhere else
+ * (sign in, sign up, joining a class). It draws itself once as it arrives. What
+ * stands in it is ordinary content; only the lines are hidden from a screen
+ * reader. Size it by its height.
+ */
+export function Arch({
+  className = "",
+  children,
+}: Readonly<{ className?: string; children?: ReactNode }>) {
+  return (
+    <div className={`relative aspect-[480/610] ${className}`}>
+      <svg
+        aria-hidden
+        viewBox={`0 0 ${DOOR.width} ${DOOR.height}`}
+        className="absolute inset-0 h-full w-full stroke-ink-900"
+        fill="none"
+      >
+        <path d={DOOR_FRAME} pathLength="1" className="avora-draw" strokeWidth="1.1" />
+        <path d={DOOR_INNER} pathLength="1" className="avora-draw" strokeWidth="0.6" />
+        <path d={`M0 ${DOOR.floor}H${DOOR.width}`} strokeWidth="1" />
+      </svg>
+      <div className="absolute inset-0">{children}</div>
+    </div>
+  );
+}
+
+/* ---------------------------------------------------------------- the Simurgh */
+
+const plumeWidth = (t: number) =>
+  mix(0.3, 1, smooth(t * 1.7)) * (t > 0.9 ? mix(1, 0.3, smooth((t - 0.9) * 10)) : 1);
+
+export type PlumeStyle = {
+  width: number;
+  weight: number;
+  /** How many notches run down its edge. */
+  teeth: number;
+  /** Barbs for each step of the line. */
+  barbs: number;
+  /** Draw only this run of the line, for a plume that passes behind something. */
+  from?: number;
+  to?: number;
+};
+
+/** One of the Simurgh's long tail plumes. The front page draws its plumes with this too. */
+export function plume(c: CanvasRenderingContext2D, line: readonly Point[], style: PlumeStyle) {
+  const steps = line.length - 1;
+  const { from = 0, to = steps } = style;
+  feather(c, line.slice(from, to + 1), style.width, {
+    line: style.weight,
+    barbs: Math.max(4, Math.round((to - from) * style.barbs)),
+    sweep: Math.min(0.4, 3.2 / (to - from)),
+    profile: (u) => {
+      const along = mix(from, to, u) / steps;
+      return plumeWidth(along) * (1 - 0.34 * Math.pow((along * style.teeth) % 1, 1.6));
+    },
+    barbAlpha: 0.6,
+    side: 1,
+    open: true,
+  });
+}
+
+/** Where each plume streams: its angle from the tail, its length, and its bend. */
+const PLUMES = [
+  [-0.14, 410, 1.05],
+  [0.1, 220, 0.5],
+  [0.18, 330, 0.85],
+  [0.38, 240, 0.55],
+  [0.44, 400, 1.05],
+  [0.62, 310, 0.95],
+] as const;
+/** The picture's own units: how big it is, and where the tail leaves the bird. */
+const FLIGHT = { width: 620, height: 740, tail: [245, 408] as Point, tilt: 0.14 };
+
+function drawFlight(c: CanvasRenderingContext2D, scale: number) {
+  const weight = clamp(scale, 0.55, 1.15);
+  const [x, y] = [FLIGHT.tail[0] * scale, FLIGHT.tail[1] * scale];
+  c.lineCap = "round";
+  c.lineJoin = "round";
+  for (const [angle, length, bend] of PLUMES) {
+    plume(c, ray(x, y, angle, length * scale, bend, 90), {
+      width: 12 * scale,
+      weight: weight * 0.85,
+      teeth: length / 14,
+      barbs: 0.9,
+    });
+  }
+  simurgh(c, [x, y], scale, FLIGHT.tilt, 0);
+}
+
+/**
+ * The Simurgh in flight, in ink: the front page's own bird, small and still. For
+ * signing in, the welcome, and when something is truly finished. Never beside a
+ * mark. Size it by its width.
+ */
+export function Simurgh({ className = "" }: Readonly<{ className?: string }>) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const canvas = ref.current;
+    // An old browser or a test DOM: the words stand on their own without it.
+    if (!canvas || typeof ResizeObserver === "undefined") return;
+    // Drawn when it has a size, so a phone that hides it never does the work.
+    const resize = new ResizeObserver(() => {
+      const width = canvas.clientWidth;
+      const c = width > 0 && canvas.getContext("2d");
+      if (!c) return;
+      const ratio = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = width * ratio;
+      canvas.height = ((width * FLIGHT.height) / FLIGHT.width) * ratio;
+      c.setTransform(ratio, 0, 0, ratio, 0, 0);
+      drawFlight(c, width / FLIGHT.width);
+    });
+    resize.observe(canvas);
+    return () => resize.disconnect();
+  }, []);
+  return <canvas ref={ref} aria-hidden className={`block aspect-[620/740] ${className}`} />;
 }
