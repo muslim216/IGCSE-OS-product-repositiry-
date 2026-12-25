@@ -296,7 +296,8 @@ async def test_the_submission_is_held_before_its_marks_are_read(
     assert answer.status_code in (200, 201), answer.text
     held = [i for i, sql in enumerate(statements) if "FOR UPDATE" in sql]
     marks = [i for i, sql in enumerate(statements) if "question_marks" in sql]
-    assert held and "FROM submissions" in statements[held[0]]
+    assert held
+    assert "FROM submissions" in statements[held[0]]
     assert held[0] < marks[0]
 
 

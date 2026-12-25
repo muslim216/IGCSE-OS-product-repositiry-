@@ -193,7 +193,8 @@ async def test_a_question_asked_about_while_the_work_is_returned_is_never_lost(
     async with async_session() as session:
         # Already with the tutor, so asking changes no status the student's
         # request can see before it holds the row.
-        (await session.get(Submission, sid)).status = SubmissionStatus.needs_review
+        waiting = await session.get(Submission, sid)
+        waiting.status = SubmissionStatus.needs_review
         await session.commit()
     seen = await _open(homework_attempt)
     ask = _ask_again(homework_attempt, seen["marks"][0]["question_id"])

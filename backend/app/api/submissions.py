@@ -686,6 +686,29 @@ async def _mistakes_by_mark(db, submission_id: int) -> dict[int, list[MistakeRow
     return grouped
 
 
+def _version(
+    submission: Submission,
+    marks: list[tuple[int, QuestionMark]],
+    open_remarks: dict[int, tuple[int, str | None]],
+) -> str:
+    """The version of the work these (question id, mark) pairs are about to show."""
+    return work_version(
+        submission.id,
+        submission.submitted_at,
+        [
+            MarkState(
+                question_id=question_id,
+                ai_marks=m.ai_marks,
+                ai_feedback=m.ai_feedback,
+                final_marks=m.final_marks,
+                final_feedback=m.final_feedback,
+                open_remark_id=open_remarks[m.id][0] if m.id in open_remarks else None,
+            )
+            for question_id, m in marks
+        ],
+    )
+
+
 async def _mark_rows(db, submission: Submission, parent: Any) -> tuple[list[MarkRow], str]:
     """One row per question, whatever kind of work it is — the review UI is the
     same for homework, a past paper and a mock — and the version of the work
@@ -715,22 +738,7 @@ async def _mark_rows(db, submission: Submission, parent: Any) -> tuple[list[Mark
             .order_by(question.position)
         )
     ).all()
-    version = work_version(
-        submission.id,
-        submission.submitted_at,
-        [
-            MarkState(
-                question_id=q.id,
-                ai_marks=m.ai_marks,
-                ai_feedback=m.ai_feedback,
-                final_marks=m.final_marks,
-                final_feedback=m.final_feedback,
-                open_remark_id=open_remarks[m.id][0] if m.id in open_remarks else None,
-            )
-            for q, m in rows
-            if m is not None
-        ],
-    )
+    version = _version(submission, [(q.id, m) for q, m in rows if m is not None], open_remarks)
     return [
         MarkRow(
             question_id=q.id,
@@ -1006,32 +1014,38 @@ async def _write_marks(db, submission: Submission, body: list[MarkUpdate], user:
                 status.HTTP_422_UNPROCESSABLE_ENTITY,
                 f"Q{question.number}: marks cannot exceed {question.max_marks}",
             )
-        previous = mark.final_marks
-        remark = open_remarks.get(mark.id)
-        if previous is not None and previous != update.final_marks:
-            # Changing a mark that already counted — record who, when, and
-            # what it was. Append-only; nothing edits or deletes these.
-            db.add(
-                MarkOverrideAudit(
-                    question_mark_id=mark.id,
-                    old_marks=previous,
-                    new_marks=update.final_marks,
-                    changed_by_id=user.id,
-                    reason="remark_request" if remark is not None else None,
-                )
-            )
-        mark.final_marks = update.final_marks
-        mark.final_feedback = update.final_feedback
-        mark.overridden = mark.ai_marks is not None and update.final_marks != mark.ai_marks
-        if update.final_marks is not None:
-            # A tutor has now ruled on it, so it leaves the review queue —
-            # whether they changed the number or confirmed the AI's.
-            mark.needs_review = False
-            mark.auto_finalized = False
-        if remark is not None:
-            remark.status = RemarkRequestStatus.resolved
-            remark.resolved_at = datetime.now(timezone.utc)
+        _rule_on(db, mark, update, open_remarks.get(mark.id), user)
     await db.flush()
+
+
+def _rule_on(
+    db, mark: QuestionMark, update: MarkUpdate, remark: RemarkRequest | None, user: User
+) -> None:
+    """The tutor's decision on one question, and the record of it."""
+    previous = mark.final_marks
+    if previous is not None and previous != update.final_marks:
+        # Changing a mark that already counted — record who, when, and
+        # what it was. Append-only; nothing edits or deletes these.
+        db.add(
+            MarkOverrideAudit(
+                question_mark_id=mark.id,
+                old_marks=previous,
+                new_marks=update.final_marks,
+                changed_by_id=user.id,
+                reason="remark_request" if remark is not None else None,
+            )
+        )
+    mark.final_marks = update.final_marks
+    mark.final_feedback = update.final_feedback
+    mark.overridden = mark.ai_marks is not None and update.final_marks != mark.ai_marks
+    if update.final_marks is not None:
+        # A tutor has now ruled on it, so it leaves the review queue —
+        # whether they changed the number or confirmed the AI's.
+        mark.needs_review = False
+        mark.auto_finalized = False
+    if remark is not None:
+        remark.status = RemarkRequestStatus.resolved
+        remark.resolved_at = datetime.now(timezone.utc)
 
 
 @router.patch(
