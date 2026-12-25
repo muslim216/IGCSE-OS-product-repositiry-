@@ -2,6 +2,7 @@
 backfill. Put in a separate file (not tests/test_mistake_tagging.py, per the
 plan) because another agent holds that file for task 4's work concurrently."""
 
+import pytest
 from sqlalchemy import select
 
 from app.db import async_session
@@ -25,6 +26,7 @@ async def _tag_job_payloads() -> list[dict]:
     return [payload for job_type, payload in rows if job_type == "tag_mistakes"]
 
 
+@pytest.mark.usefixtures("marks_count_at_once")
 async def test_settling_a_submissions_marks_queues_the_tagging_job(
     client,
     tutor,
@@ -78,6 +80,7 @@ async def test_finalizing_an_already_auto_finalized_submission_does_not_queue_a_
     assert tag_jobs[0]["submission_id"] == submission_id
 
 
+@pytest.mark.usefixtures("marks_count_at_once")
 async def test_a_finalize_during_a_running_job_queues_again_so_the_tags_match(
     client,
     tutor,

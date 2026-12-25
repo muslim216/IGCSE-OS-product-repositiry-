@@ -386,6 +386,7 @@ async def test_resubmission_is_refused_once_one_question_has_a_final_mark(
     assert sorted(after, key=str) == sorted(finals, key=str)
 
 
+@pytest.mark.usefixtures("marks_count_at_once")
 async def test_a_tutor_rule_that_overrode_the_scheme_is_recorded_and_still_counts(
     client, tutor, student, published_assignment, monkeypatch, fake_ai
 ):

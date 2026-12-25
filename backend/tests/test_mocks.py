@@ -153,6 +153,7 @@ async def test_a_failed_extraction_is_recorded_not_swallowed(
 # --- the pipeline -----------------------------------------------------------
 
 
+@pytest.mark.usefixtures("marks_count_at_once")
 async def test_a_sat_mock_is_marked_and_becomes_mock_evidence(
     client, student, mock_paper, monkeypatch, fake_ai
 ):
