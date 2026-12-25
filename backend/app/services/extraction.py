@@ -121,12 +121,19 @@ async def _awaiting_read(session: AsyncSession, assignment_id: int) -> bool:
     A failed read leaves a retry waiting a minute (`RETRY_BACKOFF_SECONDS`). By
     the time it runs, or its model call answers, the tutor may have typed the
     questions, published them, or had a later read succeed. The list is then
-    theirs, and students may be working from it. The status column is read, not
-    the loaded row, whose copy is as old as the start of the job."""
-    status = await session.scalar(
-        select(Assignment.status).where(Assignment.id == assignment_id).with_for_update()
+    theirs, and students may be working from it. The loaded row is brought up to
+    date, because its copy is as old as the start of the job, and writing back a
+    status it wrongly believes is already there would save nothing."""
+    assignment = await session.scalar(
+        select(Assignment)
+        .where(Assignment.id == assignment_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
     )
-    return status in (AssignmentStatus.extracting, AssignmentStatus.extraction_failed)
+    return assignment is not None and assignment.status in (
+        AssignmentStatus.extracting,
+        AssignmentStatus.extraction_failed,
+    )
 
 
 async def extract_assignment(session: AsyncSession, payload: dict) -> None:

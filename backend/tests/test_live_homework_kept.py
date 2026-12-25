@@ -8,6 +8,7 @@ be working from the result when the old retry runs."""
 import pytest
 from sqlalchemy import select, update
 
+from app.api import assignments as assignments_api
 from app.db import async_session
 from app.models import Assignment, AssignmentQuestion, AssignmentStatus, Job, JobStatus
 from app.services.ai import AITimeoutError
@@ -185,3 +186,100 @@ async def test_published_homework_cannot_be_read_again(client, tutor, failed_rea
 
     assert resp.status_code == 409
     assert (await _state(failed_read))[:2] == (AssignmentStatus.published, ["typed by the tutor"])
+
+
+@pytest.fixture
+def meanwhile(monkeypatch):
+    """Moves the homework to another status just after a route has loaded it, as
+    a finishing read or another tab does."""
+
+    def arrange(status: AssignmentStatus) -> None:
+        load = assignments_api._owned_assignment
+
+        async def then_changes(db, user, assignment_id):
+            # Once: the route loads it again to build its answer.
+            monkeypatch.setattr(assignments_api, "_owned_assignment", load)
+            assignment = await load(db, user, assignment_id)
+            async with async_session() as other:
+                await other.execute(
+                    update(Assignment).where(Assignment.id == assignment_id).values(status=status)
+                )
+                await other.commit()
+            return assignment
+
+        monkeypatch.setattr(assignments_api, "_owned_assignment", then_changes)
+
+    return arrange
+
+
+async def test_trying_again_sees_homework_published_a_moment_ago(
+    client, tutor, failed_read, meanwhile
+):
+    await _type_questions(client, tutor, failed_read)
+    meanwhile(AssignmentStatus.published)
+
+    resp = await client.post(
+        f"{API}/assignments/{failed_read}/retry-extraction", headers=tutor["headers"]
+    )
+
+    assert resp.status_code == 409
+    assert (await _state(failed_read))[:2] == (AssignmentStatus.published, ["typed by the tutor"])
+
+
+async def test_saving_questions_does_not_unpublish_homework_published_a_moment_ago(
+    client, tutor, failed_read, meanwhile
+):
+    meanwhile(AssignmentStatus.published)
+
+    await _type_questions(client, tutor, failed_read)
+
+    assert (await _state(failed_read))[:2] == (AssignmentStatus.published, ["typed by the tutor"])
+
+
+async def test_homework_being_read_again_in_another_tab_is_not_published(
+    client, tutor, failed_read, meanwhile
+):
+    await _type_questions(client, tutor, failed_read)
+    meanwhile(AssignmentStatus.extracting)
+
+    resp = await client.post(f"{API}/assignments/{failed_read}/publish", headers=tutor["headers"])
+
+    assert resp.status_code == 409
+    assert (await _state(failed_read))[0] is AssignmentStatus.extracting
+
+
+async def test_questions_saved_while_a_read_is_queued_are_kept(
+    client, tutor, failed_read, monkeypatch
+):
+    await client.post(f"{API}/assignments/{failed_read}/retry-extraction", headers=tutor["headers"])
+    await _type_questions(client, tutor, failed_read)
+    monkeypatch.setattr(MODEL, _must_not_be_asked)
+
+    assert await process_one_job() is True
+
+    assert (await _state(failed_read))[:2] == (AssignmentStatus.review, ["typed by the tutor"])
+
+
+async def test_a_failure_is_recorded_on_homework_sent_to_be_read_again_meanwhile(
+    client, tutor, failed_read, monkeypatch
+):
+    """The retry loaded the homework as failed. The tutor's press then marks it
+    as being read, and this failure must still be written."""
+
+    async def model(**kwargs):
+        resp = await client.post(
+            f"{API}/assignments/{failed_read}/retry-extraction", headers=tutor["headers"]
+        )
+        assert resp.status_code == 200, resp.text
+        return await _times_out(**kwargs)
+
+    monkeypatch.setattr(MODEL, model)
+    async with async_session() as session:
+        await session.execute(update(Job).values(run_after=None))
+        await session.commit()
+
+    assert await process_one_job() is True
+
+    status, _, error = await _state(failed_read)
+    assert status is AssignmentStatus.extraction_failed
+    assert error

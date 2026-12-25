@@ -592,7 +592,12 @@ async def replace_questions(
         await db.flush()
         for topic_id in set(q.topic_ids) & allowed:
             db.add(QuestionTopic(question_id=question.id, topic_id=topic_id))
-    if assignment.status == AssignmentStatus.extraction_failed and body:
+    # Saved over a read as well as after a failed one: the read finds homework in
+    # review and leaves the tutor's list alone.
+    if (
+        assignment.status in (AssignmentStatus.extracting, AssignmentStatus.extraction_failed)
+        and body
+    ):
         assignment.status = AssignmentStatus.review
     await db.commit()
     return await assignment_detail(assignment_id, db, user)
@@ -603,6 +608,9 @@ async def publish_assignment(
     assignment_id: int, db: DbSession, user: CurrentUser
 ) -> AssignmentDetail:
     assignment = await _owned_assignment(db, user, assignment_id)
+    # Locked and re-read, so "Try reading it again" in another tab can't delete
+    # the questions between the count below and the publish.
+    await db.refresh(assignment, attribute_names=["status"], with_for_update=True)
     if assignment.status not in (AssignmentStatus.review, AssignmentStatus.extraction_failed):
         raise HTTPException(status.HTTP_409_CONFLICT, "Only assignments in review can be published")
     count = await db.scalar(
