@@ -50,6 +50,7 @@ async def test_settling_a_submissions_marks_queues_the_tagging_job(
     assert tag_jobs[0]["submission_id"] == submission_id
 
 
+@pytest.mark.usefixtures("marks_count_at_once")
 async def test_finalizing_an_already_auto_finalized_submission_does_not_queue_a_second_run(
     client,
     tutor,

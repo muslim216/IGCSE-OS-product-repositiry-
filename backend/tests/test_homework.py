@@ -624,6 +624,7 @@ async def test_a_re_mark_replaces_a_stale_conflict_rather_than_keeping_it(
     assert q1["scheme_conflict"] is None
 
 
+@pytest.mark.usefixtures("marks_count_at_once")
 async def test_ai_marking_clamps_marks_and_enforces_mark_scheme_rule(
     client, tutor, student, published_assignment, monkeypatch, fake_ai
 ):
@@ -681,6 +682,7 @@ async def test_ai_marking_clamps_marks_and_enforces_mark_scheme_rule(
     assert q2_mark["needs_review"] is True
 
 
+@pytest.mark.usefixtures("marks_count_at_once")
 async def test_ai_marking_handles_question_missing_from_ai_response(
     client, tutor, student, group, monkeypatch, fake_ai
 ):

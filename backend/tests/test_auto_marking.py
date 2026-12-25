@@ -218,6 +218,7 @@ async def test_auto_finalized_marks_become_readiness_evidence(
         assert (await session.scalar(select(Evidence))) is not None
 
 
+@pytest.mark.usefixtures("marks_count_at_once")
 async def test_a_low_confidence_mark_goes_to_review_even_with_a_scheme(
     client,
     tutor,
@@ -239,6 +240,7 @@ async def test_a_low_confidence_mark_goes_to_review_even_with_a_scheme(
     assert queue[0]["student_name"] == "Sara"
 
 
+@pytest.mark.usefixtures("marks_count_at_once")
 async def test_a_no_scheme_question_is_marked_but_flagged_unsure(
     client,
     tutor,
@@ -347,6 +349,7 @@ async def test_finalize_only_needs_the_unsure_questions_resolved(
     assert final.json()["status"] == "finalized"
 
 
+@pytest.mark.usefixtures("marks_count_at_once")
 async def test_overriding_a_mark_that_already_counted_is_audited(
     client,
     tutor,
@@ -389,6 +392,7 @@ async def test_overriding_a_mark_that_already_counted_is_audited(
     assert entries[0]["reason"] is None
 
 
+@pytest.mark.usefixtures("marks_count_at_once")
 async def test_setting_a_mark_for_the_first_time_is_not_an_override(
     client,
     tutor,

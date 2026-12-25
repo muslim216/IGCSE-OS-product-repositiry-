@@ -11,7 +11,10 @@ from app.workers.jobs import process_one_job
 from tests.conftest import PNG_BYTES
 from tests.factories import register_parent
 from tests.test_auto_marking import _confident_result, assignment_all_scheme  # noqa: F401
+from tests.test_custom_criteria import _second_student
 from tests.test_mocks import _marking_double, mock_paper  # noqa: F401
+from tests.test_past_papers import _log_attempt, past_paper  # noqa: F401
+from tests.test_past_papers import _marking_double as _past_paper_marks
 
 API = "/api/v1"
 
@@ -24,7 +27,7 @@ async def _hand_in(client, url: str, student) -> int:
     )
     assert sent.status_code == 201, sent.text
     assert await process_one_job() is True
-    return sent.json().get("id") or sent.json()["submission_id"]
+    return sent.json()["submission_id"]
 
 
 async def _return(client, tutor, submission_id: int) -> None:
@@ -83,6 +86,59 @@ async def test_a_mock_has_no_total_until_the_tutor_returns_it(
     assert await total() == (None, None)
     await _return(client, tutor, submission_id)
     assert await total() == (5, 6)
+
+
+async def test_a_past_paper_has_no_total_until_the_tutor_returns_it(
+    client,
+    tutor,
+    student,
+    past_paper,  # noqa: F811
+    monkeypatch,
+    fake_ai,
+):
+    monkeypatch.setattr("app.services.marking.structured_complete", _past_paper_marks(fake_ai))
+    logged = await _log_attempt(client, student, past_paper["id"])
+    assert logged.status_code == 201, logged.text
+    assert await process_one_job() is True
+
+    async def result():
+        resp = await client.get(
+            f"{API}/past-papers/{past_paper['id']}/my-attempt", headers=student["headers"]
+        )
+        assert resp.status_code == 200, resp.text
+        return resp.json()["status"], resp.json()["raw_marks"]
+
+    assert await result() == ("being_marked", None)
+    await _return(client, tutor, logged.json()["submission_id"])
+    assert await result() == ("marked", 5)
+
+
+async def test_the_homework_list_shows_a_total_and_a_class_best_only_from_returned_work(
+    client,
+    tutor,
+    student,
+    group,
+    homework,
+    assignment_all_scheme,  # noqa: F811
+):
+    """The best in the class is worked out from other students' marks, so a
+    classmate's work that is still with the tutor must not count in it."""
+    classmate = await _second_student(client, tutor["headers"], group["id"])
+    theirs = await _hand_in(client, f"/assignments/{assignment_all_scheme}", classmate)
+
+    async def listed(who):
+        resp = await client.get(f"{API}/me/assignments", headers=who["headers"])
+        assert resp.status_code == 200, resp.text
+        [item] = resp.json()
+        return item["my_total"], item["highest_in_class"], item["finalized_at"] is not None
+
+    assert await listed(student) == (None, False, False)
+    await _return(client, tutor, homework)
+    # Theirs is marked but not returned: still a class of one.
+    assert await listed(student) == (5, False, True)
+    assert await listed(classmate) == (None, False, False)
+    await _return(client, tutor, theirs)
+    assert await listed(student) == (5, True, True)
 
 
 async def test_returned_marks_cannot_be_saved_over(

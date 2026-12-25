@@ -334,6 +334,7 @@ async def test_a_student_learns_nothing_from_the_mark_scheme_route(
     assert tutor_resp.status_code == 404
 
 
+@pytest.mark.usefixtures("marks_count_at_once")
 async def test_without_a_mark_scheme_nothing_auto_finalizes(
     client,
     tutor,

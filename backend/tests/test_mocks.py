@@ -196,6 +196,7 @@ async def test_a_sat_mock_is_marked_and_becomes_mock_evidence(
         assert {e.source_type for e in evidence} == {EvidenceSource.mock}
 
 
+@pytest.mark.usefixtures("marks_count_at_once")
 async def test_a_mock_with_no_mark_scheme_never_auto_finalizes(
     client, tutor, student, subject, group, monkeypatch, fake_ai
 ):
@@ -231,6 +232,7 @@ async def test_a_mock_with_no_mark_scheme_never_auto_finalizes(
         assert not (await session.scalars(select(Evidence))).all()
 
 
+@pytest.mark.usefixtures("marks_count_at_once")
 async def test_a_typed_mock_answer_is_accepted_and_scanned(
     client, student, mock_paper, monkeypatch, fake_ai
 ):
@@ -520,6 +522,7 @@ async def test_a_student_can_see_and_contest_a_marked_mock(
     assert contest.status_code in (200, 201), contest.text
 
 
+@pytest.mark.usefixtures("marks_count_at_once")
 async def test_contesting_a_mock_mark_does_not_let_the_student_sit_it_again(
     client, tutor, student, subject, group, monkeypatch, fake_ai
 ):
