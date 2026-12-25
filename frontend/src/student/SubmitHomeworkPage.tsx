@@ -45,14 +45,19 @@ function SubmitHomework({ id }: { id: number }) {
   const assignment = assignments.data?.find((a) => a.id === id);
   const title = assignment?.title ?? "Homework";
 
-  const { work, change, clear, unsent, pickerKey } = useUnsentWork("homework", id, () => ({
-    files: [] as File[],
-    typed: "",
-  }));
+  const { work, change, clear, unsent, pickerKey, sendKey, sending } = useUnsentWork(
+    "homework",
+    id,
+    () => ({
+      files: [] as File[],
+      typed: "",
+    }),
+  );
   const [error, setError] = useState<string | null>(null);
 
   const up = useUpload();
   const submit = useMutation({
+    mutationKey: sendKey,
     mutationFn: (sent: typeof work) =>
       up.run(sent.files, (prepared, o) => submitWork(id, prepared, sent.typed, o)),
     onSuccess: (_result, sent) => {
@@ -179,7 +184,7 @@ function SubmitHomework({ id }: { id: number }) {
                   accept="application/pdf,image/*,.heic,.heif"
                   initial={work.files}
                   onFiles={(files) => change({ files })}
-                  disabled={submit.isPending}
+                  disabled={sending}
                   prompt="Choose photos or a PDF"
                   hint="JPG, PNG, HEIC or PDF. Add every page, in order."
                 />
@@ -202,12 +207,7 @@ function SubmitHomework({ id }: { id: number }) {
               </Field>
               <UploadStatus up={up} error={error} />
               {/* Channel-neutral: typed-only work uploads nothing (cubic). */}
-              <Button
-                ref={up.submitRef}
-                type="submit"
-                loading={submit.isPending}
-                disabled={!unsent}
-              >
+              <Button ref={up.submitRef} type="submit" loading={sending} disabled={!unsent}>
                 Submit work
               </Button>
             </form>

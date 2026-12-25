@@ -81,14 +81,19 @@ function SitMock({ id }: { id: number }) {
     return () => clearInterval(t);
   }, []);
 
-  const { work, change, clear, unsent, pickerKey } = useUnsentWork("mock", id, () => ({
-    files: [] as File[],
-    typed: "",
-  }));
+  const { work, change, clear, unsent, pickerKey, sendKey, sending } = useUnsentWork(
+    "mock",
+    id,
+    () => ({
+      files: [] as File[],
+      typed: "",
+    }),
+  );
   const [error, setError] = useState<string | null>(null);
 
   const up = useUpload();
   const submit = useMutation({
+    mutationKey: sendKey,
     mutationFn: (sent: typeof work) =>
       up.run(sent.files, (prepared, o) => sitMock(id, prepared, sent.typed, o)),
     onSuccess: (_result, sent) => {
@@ -241,7 +246,7 @@ function SitMock({ id }: { id: number }) {
                 accept="application/pdf,image/*"
                 initial={work.files}
                 onFiles={(files) => change({ files })}
-                disabled={submit.isPending}
+                disabled={sending}
                 prompt="Choose photos or a PDF"
                 hint="JPG, PNG or PDF. Add every page, in order."
               />
@@ -272,7 +277,7 @@ function SitMock({ id }: { id: number }) {
             <Button
               ref={up.submitRef}
               type="submit"
-              loading={submit.isPending}
+              loading={sending}
               disabled={clock.isPending || submission.isPending || !unsent}
             >
               Hand in

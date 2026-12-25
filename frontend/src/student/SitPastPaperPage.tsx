@@ -35,16 +35,21 @@ function SitPastPaper({ id }: { id: number }) {
 
   // The date, the tick and the minutes are kept with the files: coming back to
   // the pages but not to what was said about them would send the wrong answer.
-  const { work, change, clear, unsent, pickerKey } = useUnsentWork("past-paper", id, () => ({
-    files: [] as File[],
-    attemptedAt: new Date().toISOString().slice(0, 10),
-    timed: true,
-    minutes: "",
-  }));
+  const { work, change, clear, unsent, pickerKey, sendKey, sending } = useUnsentWork(
+    "past-paper",
+    id,
+    () => ({
+      files: [] as File[],
+      attemptedAt: new Date().toISOString().slice(0, 10),
+      timed: true,
+      minutes: "",
+    }),
+  );
   const [error, setError] = useState<string | null>(null);
 
   const up = useUpload();
   const submit = useMutation({
+    mutationKey: sendKey,
     mutationFn: (sent: typeof work) =>
       up.run(sent.files, (prepared, o) =>
         logAttempt(
@@ -178,7 +183,7 @@ function SitPastPaper({ id }: { id: number }) {
                 accept="application/pdf,image/*"
                 initial={work.files}
                 onFiles={(files) => change({ files })}
-                disabled={submit.isPending}
+                disabled={sending}
                 prompt="Choose photos or a PDF"
                 hint="JPG, PNG or PDF. Add every page, in order."
               />
@@ -219,7 +224,7 @@ function SitPastPaper({ id }: { id: number }) {
             </div>
 
             <UploadStatus up={up} error={error} />
-            <Button ref={up.submitRef} type="submit" loading={submit.isPending} disabled={!unsent}>
+            <Button ref={up.submitRef} type="submit" loading={sending} disabled={!unsent}>
               Hand in
             </Button>
           </form>

@@ -2,6 +2,8 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Link, MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, expect, test, vi } from "vitest";
+import App from "../App";
+import { AuthProvider } from "../auth/AuthContext";
 import SitMockPage from "../student/SitMockPage";
 import SitPastPaperPage from "../student/SitPastPaperPage";
 import SubmitHomeworkPage from "../student/SubmitHomeworkPage";
@@ -131,6 +133,58 @@ test("a past paper's photos come back with what was said about them", async () =
   expect(screen.getByRole("checkbox")).not.toBeChecked();
 });
 
+test.each([
+  ["homework", "/student/homework/4", "Submit work"],
+  ["a mock", "/student/mocks/4", "Hand in"],
+  ["a past paper", "/student/past-papers/4", "Hand in"],
+])(
+  "%s sent without leaving the page is gone, however many changes came first",
+  async (_, path, button) => {
+    const sent = stubXhr(() => ({ status: 200, body: NOT_SENT }));
+    start(path);
+    add(await photos(), page("1.pdf"));
+    add(await photos(), page("2.pdf"));
+    add(await photos(), page("3.pdf"));
+
+    await waitFor(() => expect(screen.getByRole("button", { name: button })).toBeEnabled());
+    fireEvent.click(screen.getByRole("button", { name: button }));
+
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0].form.getAll("files").map((f) => (f as File).name)).toEqual([
+      "1.pdf",
+      "2.pdf",
+      "3.pdf",
+    ]);
+    await waitFor(() => expect(screen.queryByText("1.pdf")).not.toBeInTheDocument());
+    expect(screen.getByRole("button", { name: button })).toBeDisabled();
+    go("Away");
+    go("Back to it");
+    await photos();
+    expect(screen.queryByText("1.pdf")).not.toBeInTheDocument();
+  },
+);
+
+test.each([
+  ["homework", "/student/homework/4", "Submit work"],
+  ["a mock", "/student/mocks/4", "Hand in"],
+  ["a past paper", "/student/past-papers/4", "Hand in"],
+])("%s that could not be sent is still there after leaving", async (_, path, button) => {
+  stubXhr(() => ({ status: 500, body: { detail: "Down" } }));
+  start(path);
+  add(await photos(), page("1.pdf"));
+  add(await photos(), page("2.pdf"));
+  await waitFor(() => expect(screen.getByRole("button", { name: button })).toBeEnabled());
+  fireEvent.click(screen.getByRole("button", { name: button }));
+  await screen.findByRole("alert");
+
+  go("Away");
+  go("Back to it");
+
+  await photos();
+  expect(screen.getByText("1.pdf")).toBeInTheDocument();
+  expect(screen.getByText("2.pdf")).toBeInTheDocument();
+});
+
 test("what comes back is what is sent, every page in order", async () => {
   const sent = stubXhr(() => ({ status: 200, body: NOT_SENT }));
   start("/student/homework/4");
@@ -150,6 +204,20 @@ test("what comes back is what is sent, every page in order", async () => {
   go("Back to it");
   await photos();
   expect(screen.queryByText("a.pdf")).not.toBeInTheDocument();
+});
+
+test("half an hour on another screen loses nothing", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  try {
+    start("/student/homework/4");
+    fireEvent.change(await answerBox(), { target: { value: "Isotopes" } });
+    go("Away");
+    act(() => vi.advanceTimersByTime(30 * 60_000));
+    go("Back to it");
+    expect(await answerBox()).toHaveValue("Isotopes");
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 test("one homework's answer is never shown on another", async () => {
@@ -184,6 +252,8 @@ test("coming back while it is still being sent does not leave it looking unsent"
   go("Back to it");
   await photos();
   expect(screen.getByText("1.pdf")).toBeInTheDocument();
+  // Still on its way, so there is nothing to press a second time.
+  expect(screen.getByRole("button", { name: /Submit work/ })).toBeDisabled();
 
   await serverAnswers();
 
@@ -204,15 +274,28 @@ test("words added while it was being sent are kept, because they were not in it"
   expect(await answerBox()).toHaveValue("First and more");
 });
 
-test("reloading asks first, only while something is unsent", async () => {
+test("reloading asks first on any screen, only while something is unsent", async () => {
   const asks = () => !window.dispatchEvent(new Event("beforeunload", { cancelable: true }));
-  start("/student/homework/4");
+  const client = start("/student/homework/4");
+  // The real app, showing a page with nothing to hand in on it.
+  render(
+    <QueryClientProvider client={client}>
+      <AuthProvider>
+        <MemoryRouter initialEntries={["/privacy"]}>
+          <App />
+        </MemoryRouter>
+      </AuthProvider>
+    </QueryClientProvider>,
+  );
   const box = await answerBox();
   expect(asks()).toBe(false);
 
   fireEvent.change(box, { target: { value: "Isotopes" } });
   expect(asks()).toBe(true);
+  go("Away");
+  expect(asks()).toBe(true);
 
-  fireEvent.change(box, { target: { value: " " } });
+  go("Back to it");
+  fireEvent.change(await answerBox(), { target: { value: " " } });
   expect(asks()).toBe(false);
 });

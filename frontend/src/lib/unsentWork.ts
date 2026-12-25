@@ -1,11 +1,27 @@
 import { useEffect, useState } from "react";
-import { useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { useIsMutating, useQueryClient, type QueryClient } from "@tanstack/react-query";
 
 const UNSENT = "unsent-work";
 
+type Work = { files: File[]; typed?: string };
+
 /** Anything the student would have to do again. A date or a tick is not. */
-function hasWork(work: { files: File[]; typed?: string }) {
-  return work.files.length > 0 || Boolean(work.typed?.trim());
+function hasWork(work: Work | undefined) {
+  return work !== undefined && (work.files.length > 0 || Boolean(work.typed?.trim()));
+}
+
+/** Asks before a reload or a closed tab loses kept work, whichever screen the
+    student is on by then. Once, in `App`. */
+export function useAskBeforeLosingWork() {
+  const queryClient = useQueryClient();
+  useEffect(() => {
+    const ask = (e: BeforeUnloadEvent) => {
+      const kept = queryClient.getQueriesData<Work>({ queryKey: [UNSENT] });
+      if (kept.some(([, work]) => hasWork(work))) e.preventDefault();
+    };
+    window.addEventListener("beforeunload", ask);
+    return () => window.removeEventListener("beforeunload", ask);
+  }, [queryClient]);
 }
 
 /**
@@ -15,12 +31,13 @@ function hasWork(work: { files: File[]; typed?: string }) {
  * Kept beside the query cache rather than in the browser's storage: signing in
  * or out empties that cache (`AuthContext`), so on a shared phone the next
  * person never sees it, and nothing a child wrote is left on the device. The
- * cost is that reloading the page loses it, so the browser asks first.
+ * cost is that reloading loses it, so the browser asks first
+ * (`useAskBeforeLosingWork`).
  *
  * `kind` and `id` must not change while the page is up: key the page by its id,
  * or one piece of homework's answers would be shown on another.
  */
-export function useUnsentWork<T extends { files: File[]; typed?: string }>(
+export function useUnsentWork<T extends Work>(
   kind: "homework" | "past-paper" | "mock",
   id: number,
   empty: () => T,
@@ -35,8 +52,9 @@ export function useUnsentWork<T extends { files: File[]; typed?: string }>(
     const next = { ...work, ...part };
     setWork(next);
     // Never dropped for being unused: five minutes on another screen, the
-    // cache's own limit, is not a reason to lose an answer.
-    queryClient.setQueryDefaults([UNSENT], { gcTime: Infinity });
+    // cache's own limit, is not a reason to lose an answer. And kept as the very
+    // object given, not a merged copy, which is how `clear` knows it again.
+    queryClient.setQueryDefaults([UNSENT], { gcTime: Infinity, structuralSharing: false });
     queryClient.setQueryData([UNSENT, kind, id], next);
   }
 
@@ -63,15 +81,12 @@ export function useUnsentWork<T extends { files: File[]; typed?: string }>(
     [queryClient, kind, id],
   );
 
-  const unsent = hasWork(work);
-  useEffect(() => {
-    if (!unsent) return;
-    const ask = (e: BeforeUnloadEvent) => e.preventDefault();
-    window.addEventListener("beforeunload", ask);
-    return () => window.removeEventListener("beforeunload", ask);
-  }, [unsent]);
+  // Asked of every page for this work, not only this one: a student who left
+  // while it was going and came back must not send it a second time.
+  const sendKey = [UNSENT, kind, id];
+  const sending = useIsMutating({ mutationKey: sendKey, exact: true }) > 0;
 
-  return { work, change, clear, unsent, pickerKey: sent };
+  return { work, change, clear, unsent: hasWork(work), pickerKey: sent, sendKey, sending };
 }
 
 function keptWork<T>(queryClient: QueryClient, kind: string, id: number) {
