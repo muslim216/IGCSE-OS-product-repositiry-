@@ -540,6 +540,7 @@ async def test_marks_become_per_topic_past_paper_evidence(
         assert all(e.source_type == EvidenceSource.past_paper for e in evidence)
 
 
+@pytest.mark.usefixtures("marks_count_at_once")
 async def test_an_unsure_question_sends_the_attempt_to_the_review_queue(
     client,
     tutor,
