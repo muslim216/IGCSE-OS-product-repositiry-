@@ -83,9 +83,17 @@ async def test_a_mock_has_no_total_until_the_tutor_returns_it(
         assert resp.status_code == 200, resp.text
         return resp.json()["raw_marks"], resp.json()["max_marks"]
 
+    async def on_the_tutors_list():
+        resp = await client.get(f"{API}/mocks/{mock_paper['id']}/results", headers=tutor["headers"])
+        assert resp.status_code == 200, resp.text
+        [row] = [r for r in resp.json() if r["submission_id"] == submission_id]
+        return row["marks_awarded"], row["marks_available"]
+
     assert await total() == (None, None)
+    assert await on_the_tutors_list() == (None, None)
     await _return(client, tutor, submission_id)
     assert await total() == (5, 6)
+    assert await on_the_tutors_list() == (5, 6)
 
 
 async def test_a_past_paper_has_no_total_until_the_tutor_returns_it(
@@ -132,8 +140,16 @@ async def test_the_homework_list_shows_a_total_and_a_class_best_only_from_return
         [item] = resp.json()
         return item["my_total"], item["highest_in_class"], item["finalized_at"] is not None
 
+    async def on_the_tutors_list():
+        resp = await client.get(
+            f"{API}/assignments/{assignment_all_scheme}/submissions", headers=tutor["headers"]
+        )
+        return {row["id"]: row["total_final"] for row in resp.json()}
+
     assert await listed(student) == (None, False, False)
+    assert await on_the_tutors_list() == {homework: None, theirs: None}
     await _return(client, tutor, homework)
+    assert await on_the_tutors_list() == {homework: 5, theirs: None}
     # Theirs is marked but not returned: still a class of one.
     assert await listed(student) == (5, False, True)
     assert await listed(classmate) == (None, False, False)
