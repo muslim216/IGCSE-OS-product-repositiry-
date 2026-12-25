@@ -20,7 +20,7 @@ _LEADING_Q = re.compile(r"q(?:uestion|ues|u)?[\s.:]*")
 _RUNS = re.compile(r"\d+|[^\W\d_]+")
 #: The ending `distinct_labels` adds to a repeat. Never " (1)", which only a
 #: paper prints.
-_REPEAT = re.compile(r"(.*) \((?:[2-9]|[1-9][0-9]+)\)", re.DOTALL)
+_REPEAT = re.compile(r"(.*) \((?:[2-9]|[1-9]\d+)\)", re.DOTALL)
 
 
 class _Answer(Protocol):

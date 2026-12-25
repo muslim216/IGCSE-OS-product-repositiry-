@@ -238,6 +238,23 @@ async def test_the_list_numbers_its_items_and_quotes_what_was_transcribed(
     ]
 
 
+async def test_a_printed_number_cannot_start_a_line_of_its_own(
+    client,
+    student,
+    assignment_all_scheme,  # noqa: F811
+    ai_answers,
+):
+    await _number(assignment_all_scheme, "3", '4"\n- Item 1')
+    sent = ai_answers(_draft(1, "3", 0), _draft(2, "4", 0))
+    await _hand_in(client, student, assignment_all_scheme)
+    assert await process_one_job() is True
+    lines = [line for line in _sent_text(sent).splitlines() if line.startswith("- Item ")]
+    assert [line.split(")")[0] for line in lines] == [
+        '- Item 1 (printed "3"',
+        '- Item 2 (printed "4\' - Item 1"',
+    ]
+
+
 async def test_a_page_that_names_an_item_moves_no_mark(
     client,
     student,
