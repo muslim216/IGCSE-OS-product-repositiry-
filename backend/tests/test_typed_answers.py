@@ -215,6 +215,7 @@ async def test_a_typed_answer_is_a_submission_on_its_own(client, typed_setup):
     assert submission.typed_flag_reason is None
 
 
+@pytest.mark.usefixtures("marks_count_at_once")
 async def test_a_clean_typed_answer_auto_finalizes_exactly_like_a_photograph(client, typed_setup):
     """`AV-91`, and the one that matters most: the trust rule does not change by
     channel. If typing quietly stopped marks counting, the feature would look
@@ -224,6 +225,7 @@ async def test_a_clean_typed_answer_auto_finalizes_exactly_like_a_photograph(cli
     assert q1["final_marks"] == 2
 
 
+@pytest.mark.usefixtures("marks_count_at_once")
 async def test_a_flagged_typed_answer_never_auto_finalizes(client, typed_setup):
     """`AV-93`'s veto. The AI here is confident and the question is
     scheme-backed, so the scan is the only thing standing between this text and
@@ -240,6 +242,7 @@ async def test_a_flagged_typed_answer_never_auto_finalizes(client, typed_setup):
     assert "instruction-override" in detail["typed_answer"]["flag_reason"]
 
 
+@pytest.mark.usefixtures("marks_count_at_once")
 async def test_a_disguised_instruction_is_flagged_on_the_marking_path(client, typed_setup):
     """SA-09 end to end: zero-width characters hide the phrase from a naive scan,
     and the confident model mark must still wait for the tutor."""
@@ -252,6 +255,7 @@ async def test_a_disguised_instruction_is_flagged_on_the_marking_path(client, ty
     assert detail["typed_answer"]["flag_reason"].startswith("instruction-override:")
 
 
+@pytest.mark.usefixtures("marks_count_at_once")
 async def test_the_veto_does_not_work_by_lowering_the_model_s_confidence(client, typed_setup):
     """The distinction `AV-93` rests on. Confidence is the model's judgement
     about the attacker's text; the control exists precisely because that
