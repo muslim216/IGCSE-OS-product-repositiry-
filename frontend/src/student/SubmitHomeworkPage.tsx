@@ -29,7 +29,7 @@ export default function SubmitHomeworkPage() {
   return <SubmitHomework key={assignmentId} id={Number(assignmentId)} />;
 }
 
-function SubmitHomework({ id }: { id: number }) {
+function SubmitHomework({ id }: Readonly<{ id: number }>) {
   const queryClient = useQueryClient();
 
   const markingRefetch = useMarkingRefetchInterval(id);

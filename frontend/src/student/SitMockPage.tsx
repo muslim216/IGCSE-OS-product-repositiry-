@@ -37,7 +37,7 @@ export default function SitMockPage() {
   return <SitMock key={mockId} id={Number(mockId)} />;
 }
 
-function SitMock({ id }: { id: number }) {
+function SitMock({ id }: Readonly<{ id: number }>) {
   const queryClient = useQueryClient();
 
   const mock = useQuery({ queryKey: ["mock", id], queryFn: () => getMock(id) });

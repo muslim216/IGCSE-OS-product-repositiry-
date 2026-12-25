@@ -2,7 +2,13 @@ import { useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, Clock } from "lucide-react";
-import { getPastPaper, logAttempt, myAttempt, pastPaperPaperPath } from "../api/pastPapers";
+import {
+  getPastPaper,
+  logAttempt,
+  myAttempt,
+  pastPaperPaperPath,
+  type PastPaperAttempt,
+} from "../api/pastPapers";
 import { AuthFileLink } from "../components/AuthFile";
 import { ApiError } from "../api/client";
 import { Button, Field, FileInput, Input, UploadStatus } from "../components/controls";
@@ -22,7 +28,7 @@ export default function SitPastPaperPage() {
   return <SitPastPaper key={pastPaperId} id={Number(pastPaperId)} />;
 }
 
-function SitPastPaper({ id }: { id: number }) {
+function SitPastPaper({ id }: Readonly<{ id: number }>) {
   const queryClient = useQueryClient();
 
   const paper = useQuery({ queryKey: ["past-paper", id], queryFn: () => getPastPaper(id) });
@@ -121,44 +127,7 @@ function SitPastPaper({ id }: { id: number }) {
       />
 
       {a?.status === "marked" ? (
-        <SectionCard>
-          <h2 className="flex items-center gap-2 font-display text-lg text-ink-900">
-            <CheckCircle2 aria-hidden className="h-5 w-5 text-ok-700" />
-            Your result
-          </h2>
-          {/* An absent total is words, never "null / null" or a zero (PROD-2). */}
-          {a.raw_marks != null && a.max_marks != null ? (
-            <p className="mt-2 text-ink-700">
-              <span className="font-display text-2xl tabular-nums text-ink-900">{a.raw_marks}</span>{" "}
-              out of <span className="tabular-nums">{a.max_marks}</span> marks
-            </p>
-          ) : (
-            <p className="mt-2 text-sm text-ink-500">Your total isn&apos;t ready yet.</p>
-          )}
-          {/* Everything on this line is the student's own account — the
-              platform did not observe the date, the conditions or the time
-              taken — so it is labelled as theirs (PROD-8, UX-20). */}
-          <p className="mt-2 text-sm text-ink-500">
-            What you told us: {a.attempted_at ? `sat ${formatCalendarDate(a.attempted_at)}, ` : ""}
-            {a.timed ? "under timed conditions" : "untimed"}
-            {a.time_taken_minutes ? `, took ${a.time_taken_minutes} minutes` : ""}.
-          </p>
-          {/* Where the result goes, not where its detail is: a student has no
-              per-question view of a past paper — the attempt carries only its
-              total — and Progress shows grades and topics, not marks. The
-              result does feed Progress: the averaging grade, and the
-              prediction's past-paper factor. */}
-          <p className="mt-3 text-sm text-ink-500">
-            This result counts towards your{" "}
-            <Link
-              to="/student/progress"
-              className="font-medium text-brand-600 hover:text-brand-700"
-            >
-              progress
-            </Link>
-            .
-          </p>
-        </SectionCard>
+        <PaperResult attempt={a} />
       ) : a?.status === "being_marked" ? (
         <output className="flex gap-3 rounded-xl border border-line bg-warn-100 p-4 text-sm text-warn-700">
           <Clock aria-hidden className="mt-0.5 h-4 w-4 shrink-0" />
@@ -231,5 +200,48 @@ function SitPastPaper({ id }: { id: number }) {
         </SectionCard>
       )}
     </div>
+  );
+}
+
+function PaperResult({ attempt }: Readonly<{ attempt: PastPaperAttempt }>) {
+  return (
+    <SectionCard>
+      <h2 className="flex items-center gap-2 font-display text-lg text-ink-900">
+        <CheckCircle2 aria-hidden className="h-5 w-5 text-ok-700" />
+        Your result
+      </h2>
+      {/* An absent total is words, never "null / null" or a zero (PROD-2). */}
+      {attempt.raw_marks != null && attempt.max_marks != null ? (
+        <p className="mt-2 text-ink-700">
+          <span className="font-display text-2xl tabular-nums text-ink-900">
+            {attempt.raw_marks}
+          </span>{" "}
+          out of <span className="tabular-nums">{attempt.max_marks}</span> marks
+        </p>
+      ) : (
+        <p className="mt-2 text-sm text-ink-500">Your total isn&apos;t ready yet.</p>
+      )}
+      {/* Everything on this line is the student's own account — the
+              platform did not observe the date, the conditions or the time
+              taken — so it is labelled as theirs (PROD-8, UX-20). */}
+      <p className="mt-2 text-sm text-ink-500">
+        What you told us:{" "}
+        {attempt.attempted_at ? `sat ${formatCalendarDate(attempt.attempted_at)}, ` : ""}
+        {attempt.timed ? "under timed conditions" : "untimed"}
+        {attempt.time_taken_minutes ? `, took ${attempt.time_taken_minutes} minutes` : ""}.
+      </p>
+      {/* Where the result goes, not where its detail is: a student has no
+              per-question view of a past paper — the attempt carries only its
+              total — and Progress shows grades and topics, not marks. The
+              result does feed Progress: the averaging grade, and the
+              prediction's past-paper factor. */}
+      <p className="mt-3 text-sm text-ink-500">
+        This result counts towards your{" "}
+        <Link to="/student/progress" className="font-medium text-brand-600 hover:text-brand-700">
+          progress
+        </Link>
+        .
+      </p>
+    </SectionCard>
   );
 }
