@@ -29,6 +29,7 @@ from sqlalchemy.orm import selectinload
 from app.config import get_settings
 from app.db import release_connection
 from app.models import (
+    SETTLED_STATUSES,
     AiFeature,
     AssignmentQuestion,
     Classified,
@@ -114,10 +115,16 @@ async def mark_submission(session: AsyncSession, payload: dict) -> None:
     if submission is None or submission.status == SubmissionStatus.finalized:
         return
     marking_attempt = submission.submitted_at
+    settled_before = submission.status in SETTLED_STATUSES
     try:
         await _run_marking(session, submission)
         submission.ai_error = None
     except Exception as exc:
+        # `_settle_submission` marks the work settled and only then records the
+        # evidence. Failing there is this job's own failure, not settled work.
+        settled_here = (
+            session.is_active and not settled_before and submission.status in SETTLED_STATUSES
+        )
         if not session.is_active:
             # A failed flush (a constraint, say) leaves the transaction unusable
             # until it is rolled back; without this the check below would raise
@@ -129,6 +136,16 @@ async def mark_submission(session: AsyncSession, payload: dict) -> None:
             # tutor a failure for work still being marked, and raising would
             # retry this job into marking the new pages a second time.
             _log_replaced(submission_id, marking_attempt, exc)
+            return
+        if not settled_here and await _is_settled(session, submission_id):
+            # The tutor returned the work while this job ran, or another job for
+            # the same pages finished it. The marks stand; `ai_failed` would take
+            # them back from the student, and a retry has nothing left to mark.
+            logger.warning(
+                "marking: submission %s was settled during marking; failure discarded",
+                submission_id,
+                exc_info=exc,
+            )
             return
         submission.status = SubmissionStatus.ai_failed
         submission.ai_error = safe_job_error(exc)
@@ -784,6 +801,13 @@ async def _still_the_same_attempt(
         select(Submission.submitted_at).where(Submission.id == submission_id).with_for_update()
     )
     return current is not None and current == marking_attempt
+
+
+async def _is_settled(session: AsyncSession, submission_id: int) -> bool:
+    """Read from the database, not from the row this job loaded before the model
+    call. Asked under the lock `_still_the_same_attempt` takes."""
+    status = await session.scalar(select(Submission.status).where(Submission.id == submission_id))
+    return status in SETTLED_STATUSES
 
 
 async def _settle_submission(

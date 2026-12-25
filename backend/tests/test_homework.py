@@ -16,6 +16,7 @@ from app.services.marking import _run_marking
 from app.services.work import parent_of
 from app.workers.jobs import process_one_job
 from tests.conftest import PDF_BYTES, PNG_BYTES, fake_extraction
+from tests.factories import as_opened
 
 
 async def fake_marking(session, submission):
@@ -230,6 +231,7 @@ async def test_full_marking_lifecycle(client, tutor, student, published_assignme
     # Tutor accepts Q1's AI mark, overrides nothing, and marks Q2 manually.
     save = await client.put(
         f"/api/v1/submissions/{sid}/marks",
+        params=await as_opened(client, tutor["headers"], sid),
         json=[
             {
                 "question_id": marks[0]["question_id"],
@@ -246,7 +248,11 @@ async def test_full_marking_lifecycle(client, tutor, student, published_assignme
     )
     assert save.status_code == 200, save.text
 
-    final = await client.post(f"/api/v1/submissions/{sid}/finalize", headers=tutor["headers"])
+    final = await client.post(
+        f"/api/v1/submissions/{sid}/finalize",
+        params=await as_opened(client, tutor["headers"], sid),
+        headers=tutor["headers"],
+    )
     assert final.status_code == 200
     assert final.json()["status"] == "finalized"
 
@@ -273,7 +279,11 @@ async def test_finalize_requires_all_marks(
     await process_one_job()
     subs = await client.get(f"/api/v1/assignments/{aid}/submissions", headers=tutor["headers"])
     sid = subs.json()[0]["id"]
-    resp = await client.post(f"/api/v1/submissions/{sid}/finalize", headers=tutor["headers"])
+    resp = await client.post(
+        f"/api/v1/submissions/{sid}/finalize",
+        params=await as_opened(client, tutor["headers"], sid),
+        headers=tutor["headers"],
+    )
     assert resp.status_code == 422
     assert "missing" in resp.json()["detail"].lower()
 
@@ -300,11 +310,16 @@ async def test_marking_fails_gracefully_without_api_key(
     marks = detail.json()["marks"]
     save = await client.put(
         f"/api/v1/submissions/{sid}/marks",
+        params=await as_opened(client, tutor["headers"], sid),
         json=[{"question_id": m["question_id"], "final_marks": 1} for m in marks],
         headers=tutor["headers"],
     )
     assert save.status_code == 200
-    final = await client.post(f"/api/v1/submissions/{sid}/finalize", headers=tutor["headers"])
+    final = await client.post(
+        f"/api/v1/submissions/{sid}/finalize",
+        params=await as_opened(client, tutor["headers"], sid),
+        headers=tutor["headers"],
+    )
     assert final.status_code == 200
 
 
@@ -493,6 +508,7 @@ async def test_the_student_is_never_told_their_mark_departed_from_the_scheme(
     marks = theirs.json()["marks"]
     await client.put(
         f"/api/v1/submissions/{sid}/marks",
+        params=await as_opened(client, tutor["headers"], sid),
         json=[
             {"question_id": m["question_id"], "final_marks": m["max_marks"], "final_feedback": "ok"}
             for m in marks
@@ -500,7 +516,11 @@ async def test_the_student_is_never_told_their_mark_departed_from_the_scheme(
         headers=tutor["headers"],
     )
     assert (
-        await client.post(f"/api/v1/submissions/{sid}/finalize", headers=tutor["headers"])
+        await client.post(
+            f"/api/v1/submissions/{sid}/finalize",
+            params=await as_opened(client, tutor["headers"], sid),
+            headers=tutor["headers"],
+        )
     ).status_code == 200
 
     mine = await client.get(f"/api/v1/assignments/{aid}/my-submission", headers=student["headers"])

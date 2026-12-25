@@ -3300,6 +3300,10 @@ export interface paths {
          * @description Set or change marks as the tutor. Works on an auto-finalized submission
          *     too — the tutor keeps override authority over any mark at any time — and
          *     every change to an already-set mark is written to the append-only audit.
+         *
+         *     `409`, with a sentence for the tutor and nothing written, unless `version` is
+         *     still the version of the work: marks go on the work the tutor opened. The
+         *     answer carries the next version, for the finalize that follows.
          */
         put: operations["save_marks_api_v1_submissions__submission_id__marks_put"];
         post?: never;
@@ -3353,7 +3357,8 @@ export interface paths {
          * Finalize Submission
          * @description Sign off a submission. Only the questions the AI wasn't sure about (and
          *     any open remark requests) need the tutor's attention — confidently
-         *     auto-marked questions already carry a final mark.
+         *     auto-marked questions already carry a final mark. `409` unless `version` is
+         *     still the version of the work, as for `save_marks`.
          */
         post: operations["finalize_submission_api_v1_submissions__submission_id__finalize_post"];
         delete?: never;
@@ -7794,6 +7799,8 @@ export interface components {
              * Format: date-time
              */
             submitted_at: string;
+            /** Version */
+            version: string;
             /** Measured Minutes */
             measured_minutes?: number | null;
             /** Submitted Late */
@@ -14842,7 +14849,10 @@ export interface operations {
     };
     save_marks_api_v1_submissions__submission_id__marks_put: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description `version` from the submission these marks were decided on. */
+                version?: string | null;
+            };
             header?: never;
             path: {
                 submission_id: number;
@@ -14913,7 +14923,10 @@ export interface operations {
     };
     finalize_submission_api_v1_submissions__submission_id__finalize_post: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description `version` from the submission these marks were decided on. */
+                version?: string | null;
+            };
             header?: never;
             path: {
                 submission_id: number;

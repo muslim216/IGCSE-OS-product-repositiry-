@@ -24,6 +24,7 @@ from app.models import (
 from app.services.attempts import attempt_is_locked
 from app.workers.jobs import process_one_job
 from tests.conftest import PNG_BYTES, fake_extraction
+from tests.factories import as_opened
 
 
 @pytest.fixture
@@ -205,10 +206,15 @@ async def test_auto_finalized_marks_become_readiness_evidence(
     unsure = next(m for m in detail["marks"] if m["needs_review"])
     await client.put(
         f"/api/v1/submissions/{sid}/marks",
+        params=await as_opened(client, tutor["headers"], sid),
         json=[{"question_id": unsure["question_id"], "final_marks": 3}],
         headers=tutor["headers"],
     )
-    final = await client.post(f"/api/v1/submissions/{sid}/finalize", headers=tutor["headers"])
+    final = await client.post(
+        f"/api/v1/submissions/{sid}/finalize",
+        params=await as_opened(client, tutor["headers"], sid),
+        headers=tutor["headers"],
+    )
     assert final.status_code == 200, final.text
 
     async with async_session() as session:
@@ -335,10 +341,15 @@ async def test_finalize_only_needs_the_unsure_questions_resolved(
     # Only the unsure one is submitted — the confident one already has a mark.
     await client.put(
         f"/api/v1/submissions/{sid}/marks",
+        params=await as_opened(client, tutor["headers"], sid),
         json=[{"question_id": unsure["question_id"], "final_marks": 2}],
         headers=tutor["headers"],
     )
-    final = await client.post(f"/api/v1/submissions/{sid}/finalize", headers=tutor["headers"])
+    final = await client.post(
+        f"/api/v1/submissions/{sid}/finalize",
+        params=await as_opened(client, tutor["headers"], sid),
+        headers=tutor["headers"],
+    )
     assert final.status_code == 200, final.text
     assert final.json()["status"] == "finalized"
 
@@ -367,6 +378,7 @@ async def test_overriding_a_mark_that_already_counted_is_audited(
 
     resp = await client.put(
         f"/api/v1/submissions/{sid}/marks",
+        params=await as_opened(client, tutor["headers"], sid),
         json=[{"question_id": q1["question_id"], "final_marks": 1}],
         headers=tutor["headers"],
     )
@@ -431,6 +443,7 @@ async def test_setting_a_mark_for_the_first_time_is_not_an_override(
     unsure = next(m for m in marks if m["needs_review"])
     await client.put(
         f"/api/v1/submissions/{sid}/marks",
+        params=await as_opened(client, tutor["headers"], sid),
         json=[{"question_id": unsure["question_id"], "final_marks": 3}],
         headers=tutor["headers"],
     )
@@ -507,6 +520,7 @@ async def test_resolving_a_remark_request_closes_and_audits_it(
 
     resp = await client.put(
         f"/api/v1/submissions/{sid}/marks",
+        params=await as_opened(client, tutor["headers"], sid),
         json=[{"question_id": question_id, "final_marks": 1}],
         headers=tutor["headers"],
     )
@@ -948,7 +962,11 @@ async def test_with_auto_finalize_off_one_finalize_accepts_the_ai_marks(
     ).json()[0]["id"]
 
     # The tutor agrees with every mark: one press, no edits.
-    final = await client.post(f"/api/v1/submissions/{sid}/finalize", headers=tutor["headers"])
+    final = await client.post(
+        f"/api/v1/submissions/{sid}/finalize",
+        params=await as_opened(client, tutor["headers"], sid),
+        headers=tutor["headers"],
+    )
     assert final.status_code == 200, final.text
     assert final.json()["status"] == "finalized"
 

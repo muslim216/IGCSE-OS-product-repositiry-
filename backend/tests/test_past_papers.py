@@ -36,7 +36,7 @@ from app.services.submission_kind import PAST_PAPER, kind_of
 from app.services.work import create_work, parent_of
 from app.workers.jobs import JOB_STALL_SECONDS, process_one_job
 from tests.conftest import PDF_BYTES, PNG_BYTES
-from tests.factories import make_mistake_category, make_past_paper, subject_defaults
+from tests.factories import as_opened, make_mistake_category, make_past_paper, subject_defaults
 from tests.test_admin_org_scope import _admin_headers
 
 
@@ -731,6 +731,7 @@ async def test_a_tutor_can_review_and_finalize_a_past_paper_attempt(
 
     save = await client.put(
         f"/api/v1/submissions/{sid}/marks",
+        params=await as_opened(client, tutor["headers"], sid),
         json=[
             {"question_id": marks[0]["question_id"], "final_marks": 2},
             {"question_id": marks[1]["question_id"], "final_marks": 4},
@@ -738,7 +739,11 @@ async def test_a_tutor_can_review_and_finalize_a_past_paper_attempt(
         headers=tutor["headers"],
     )
     assert save.status_code == 200, save.text
-    final = await client.post(f"/api/v1/submissions/{sid}/finalize", headers=tutor["headers"])
+    final = await client.post(
+        f"/api/v1/submissions/{sid}/finalize",
+        params=await as_opened(client, tutor["headers"], sid),
+        headers=tutor["headers"],
+    )
     assert final.status_code == 200, final.text
 
     async with async_session() as session:

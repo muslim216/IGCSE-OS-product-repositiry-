@@ -269,11 +269,17 @@ export function submitWork(
 export const listSubmissions = (assignmentId: number) =>
   api<SubmissionSummary[]>(`/api/v1/assignments/${assignmentId}/submissions`);
 export const getSubmission = (id: number) => api<SubmissionDetail>(`/api/v1/submissions/${id}`);
-export const saveMarks = (
-  id: number,
-  marks: { question_id: number; final_marks: number | null; final_feedback: string | null }[],
-) =>
-  api<SubmissionDetail>(`/api/v1/submissions/${id}/marks`, {
+/** One question's mark on its way to the server (`FE-4`). */
+export type MarkUpdate = components["schemas"]["MarkUpdate"];
+
+/** Says which state of the work a write was decided on; the server answers 409
+    when it has changed since. Undefined only while a server that does not send
+    versions yet is still up, and is then left out. */
+const asOf = (version: string | undefined) =>
+  version === undefined ? "" : `?version=${encodeURIComponent(version)}`;
+
+export const saveMarks = (id: number, marks: MarkUpdate[], version: string | undefined) =>
+  api<SubmissionDetail>(`/api/v1/submissions/${id}/marks${asOf(version)}`, {
     method: "PUT",
     body: JSON.stringify(marks),
   });
@@ -290,8 +296,8 @@ export const reviseMistake = (
     body: JSON.stringify(revision),
   });
 
-export const finalizeSubmission = (id: number) =>
-  api<SubmissionDetail>(`/api/v1/submissions/${id}/finalize`, { method: "POST" });
+export const finalizeSubmission = (id: number, version: string | undefined) =>
+  api<SubmissionDetail>(`/api/v1/submissions/${id}/finalize${asOf(version)}`, { method: "POST" });
 
 /** Send work the AI couldn't mark back to the AI. Only an `ai_failed` attempt
     is accepted; anything else, or one being marked right now, is a 409 with a

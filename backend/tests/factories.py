@@ -561,3 +561,11 @@ async def set_boundaries(subject_id: int, bounds: list[dict] | None = None) -> N
             NINE_TO_ONE_BOUNDS if bounds is None else bounds,
         )
         await session.commit()
+
+
+async def as_opened(client, headers, submission_id: int) -> dict:
+    """The query a tutor's page sends with marks and with Return: the version of
+    the work it was just given."""
+    opened = await client.get(f"/api/v1/submissions/{submission_id}", headers=headers)
+    assert opened.status_code == 200, opened.text
+    return {"version": opened.json()["version"]}

@@ -9748,7 +9748,7 @@
           "submissions"
         ],
         "summary": "Save Marks",
-        "description": "Set or change marks as the tutor. Works on an auto-finalized submission\ntoo \u2014 the tutor keeps override authority over any mark at any time \u2014 and\nevery change to an already-set mark is written to the append-only audit.",
+        "description": "Set or change marks as the tutor. Works on an auto-finalized submission\ntoo \u2014 the tutor keeps override authority over any mark at any time \u2014 and\nevery change to an already-set mark is written to the append-only audit.\n\n`409`, with a sentence for the tutor and nothing written, unless `version` is\nstill the version of the work: marks go on the work the tutor opened. The\nanswer carries the next version, for the finalize that follows.",
         "operationId": "save_marks_api_v1_submissions__submission_id__marks_put",
         "security": [
           {
@@ -9764,6 +9764,24 @@
               "type": "integer",
               "title": "Submission Id"
             }
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`version` from the submission these marks were decided on.",
+              "title": "Version"
+            },
+            "description": "`version` from the submission these marks were decided on."
           }
         ],
         "requestBody": {
@@ -9877,7 +9895,7 @@
           "submissions"
         ],
         "summary": "Finalize Submission",
-        "description": "Sign off a submission. Only the questions the AI wasn't sure about (and\nany open remark requests) need the tutor's attention \u2014 confidently\nauto-marked questions already carry a final mark.",
+        "description": "Sign off a submission. Only the questions the AI wasn't sure about (and\nany open remark requests) need the tutor's attention \u2014 confidently\nauto-marked questions already carry a final mark. `409` unless `version` is\nstill the version of the work, as for `save_marks`.",
         "operationId": "finalize_submission_api_v1_submissions__submission_id__finalize_post",
         "security": [
           {
@@ -9893,6 +9911,24 @@
               "type": "integer",
               "title": "Submission Id"
             }
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`version` from the submission these marks were decided on.",
+              "title": "Version"
+            },
+            "description": "`version` from the submission these marks were decided on."
           }
         ],
         "responses": {
@@ -22623,6 +22659,10 @@
             "format": "date-time",
             "title": "Submitted At"
           },
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
           "measured_minutes": {
             "anyOf": [
               {
@@ -22700,6 +22740,7 @@
           "status",
           "ai_error",
           "submitted_at",
+          "version",
           "files",
           "subject_id",
           "marks",

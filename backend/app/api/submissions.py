@@ -1,7 +1,10 @@
+import contextlib
+import logging
+from collections.abc import AsyncIterator
 from datetime import datetime, timezone
 from typing import Annotated, Any
 
-from fastapi import APIRouter, File, Form, HTTPException, Response, UploadFile, status
+from fastapi import APIRouter, File, Form, HTTPException, Query, Response, UploadFile, status
 from sqlalchemy import func, or_, select
 from sqlalchemy.exc import DBAPIError, IntegrityError, OperationalError
 from sqlalchemy.orm import selectinload
@@ -82,6 +85,9 @@ from app.services.mistake_revision import RevisionRejected, revise_mistake
 from app.services.readiness_v2_ai import enqueue_readiness_v2_debounced
 from app.services.submission_kind import HOMEWORK, MOCK, PAST_PAPER, kind_of
 from app.services.work import parent_of
+from app.services.work_version import MarkState, work_version
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(tags=["submissions"])
 
@@ -103,6 +109,18 @@ PUBLIC_STATUS: dict[SubmissionStatus, str] = {
     SubmissionStatus.auto_finalized: "marked",
     SubmissionStatus.finalized: "marked",
 }
+
+
+#: `SubmissionDetail.version` as the tutor's page was given it. Optional in the
+#: signature so a page loaded before this existed gets a sentence it can show
+#: rather than a validation error.
+OpenedVersion = Annotated[
+    str | None, Query(description="`version` from the submission these marks were decided on.")
+]
+
+WORK_CHANGED = "This work has changed since you opened it. Check it again before you return it."
+PAGE_OUT_OF_DATE = "This page is out of date. Reload it, then check the marks."
+WORK_BUSY = "This work is being changed by something else right now. Try again in a moment."
 
 
 async def _tutor_owns(db, user: User, submission: Submission) -> bool:
@@ -148,6 +166,47 @@ async def _tutor_submission(db, user: User, submission_id: int) -> Submission:
     if not await _tutor_owns(db, user, submission):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Submission not found")
     return submission
+
+
+async def _held_and_reread(db, submission_id: int) -> Submission:
+    """The submission, locked until this request ends and read again.
+
+    The same single row a new hand-in and the marking job lock
+    (`attempts.open_attempt`, `marking._still_the_same_attempt`), so one of them
+    waits for the other. `populate_existing`: the ownership check has already
+    loaded this row, and a lock is worth nothing if what we then read is that
+    earlier copy.
+    """
+    submission = await db.get(
+        Submission,
+        submission_id,
+        options=[selectinload(Submission.files)],
+        with_for_update=True,
+        populate_existing=True,
+    )
+    if submission is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Submission not found")
+    return submission
+
+
+async def _work_as_opened(
+    db, user: User, submission_id: int, version: str | None
+) -> tuple[Submission, list[MarkRow]]:
+    """The submission, held, and its marks, if they are still what the tutor was
+    looking at when they decided. Whose it is comes first, so that a `409` is
+    only ever said to someone who may see the work (`API-7`), and nothing is
+    written before the last check has passed."""
+    await _tutor_submission(db, user, submission_id)
+    submission = await _held_and_reread(db, submission_id)
+    # Its own check, not part of the version: returning work changes no mark.
+    if submission.status == SubmissionStatus.finalized:
+        raise HTTPException(status.HTTP_409_CONFLICT, "This submission is already finalized")
+    marks, current = await _mark_rows(db, submission, await parent_of(db, submission))
+    if version is None:
+        raise HTTPException(status.HTTP_409_CONFLICT, PAGE_OUT_OF_DATE)
+    if version != current:
+        raise HTTPException(status.HTTP_409_CONFLICT, WORK_CHANGED)
+    return submission, marks
 
 
 @router.post(
@@ -550,11 +609,12 @@ async def list_submissions(
     return out
 
 
-async def _open_remarks(db, submission_id: int) -> dict[int, str | None]:
-    """question_mark_id -> the student's stated reason, for requests still open."""
+async def _open_remarks(db, submission_id: int) -> dict[int, tuple[int, str | None]]:
+    """question_mark_id -> (request id, the student's stated reason), for requests
+    still open."""
     rows = (
         await db.execute(
-            select(RemarkRequest.question_mark_id, RemarkRequest.reason)
+            select(RemarkRequest.question_mark_id, RemarkRequest.id, RemarkRequest.reason)
             .join(QuestionMark, QuestionMark.id == RemarkRequest.question_mark_id)
             .where(
                 QuestionMark.submission_id == submission_id,
@@ -562,7 +622,7 @@ async def _open_remarks(db, submission_id: int) -> dict[int, str | None]:
             )
         )
     ).all()
-    return dict(rows)
+    return {mark_id: (request_id, reason) for mark_id, request_id, reason in rows}
 
 
 async def _bare_question_count(db, kind, parent: Any) -> int:
@@ -626,9 +686,11 @@ async def _mistakes_by_mark(db, submission_id: int) -> dict[int, list[MistakeRow
     return grouped
 
 
-async def _mark_rows(db, submission: Submission, parent: Any) -> list[MarkRow]:
+async def _mark_rows(db, submission: Submission, parent: Any) -> tuple[list[MarkRow], str]:
     """One row per question, whatever kind of work it is — the review UI is the
-    same for homework, a past paper and a mock.
+    same for homework, a past paper and a mock — and the version of the work
+    those rows show. Both from one read, so the version can never name marks the
+    caller was not given.
 
     The parent is passed in rather than loaded here: every caller has already
     loaded it, to decide whether this tutor may see the submission at all.
@@ -653,6 +715,22 @@ async def _mark_rows(db, submission: Submission, parent: Any) -> list[MarkRow]:
             .order_by(question.position)
         )
     ).all()
+    version = work_version(
+        submission.id,
+        submission.submitted_at,
+        [
+            MarkState(
+                question_id=q.id,
+                ai_marks=m.ai_marks,
+                ai_feedback=m.ai_feedback,
+                final_marks=m.final_marks,
+                final_feedback=m.final_feedback,
+                open_remark_id=open_remarks[m.id][0] if m.id in open_remarks else None,
+            )
+            for q, m in rows
+            if m is not None
+        ],
+    )
     return [
         MarkRow(
             question_id=q.id,
@@ -671,11 +749,11 @@ async def _mark_rows(db, submission: Submission, parent: Any) -> list[MarkRow]:
             needs_review=m.needs_review if m else False,
             auto_finalized=m.auto_finalized if m else False,
             remark_requested=m.id in open_remarks if m else False,
-            remark_reason=open_remarks.get(m.id) if m else None,
+            remark_reason=open_remarks[m.id][1] if m and m.id in open_remarks else None,
             mistakes=mistakes.get(m.id, []) if m else [],
         )
         for q, m in rows
-    ]
+    ], version
 
 
 @router.get("/submissions/review-queue", response_model=list[ReviewQueueItem])
@@ -776,7 +854,11 @@ async def review_queue(db: DbSession, user: TutorUser) -> list[ReviewQueueItem]:
 async def submission_detail(
     submission_id: int, db: DbSession, user: CurrentUser
 ) -> SubmissionDetail:
-    submission = await _tutor_submission(db, user, submission_id)
+    return await _detail(db, user, await _tutor_submission(db, user, submission_id))
+
+
+async def _detail(db, user: User, submission: Submission) -> SubmissionDetail:
+    """The review page's view of a submission this tutor may see."""
     student = await db.get(User, submission.student_id)
     # One parent load for both the title and the id. The response still names
     # the kind-specific id the frontend routes on, so the contract is unchanged
@@ -789,7 +871,7 @@ async def submission_detail(
         title = parent.title
     else:
         title = parent.title
-    mark_rows = await _mark_rows(db, submission, parent)
+    mark_rows, version = await _mark_rows(db, submission, parent)
     return SubmissionDetail(
         id=submission.id,
         assignment_id=parent.id if kind is HOMEWORK else None,
@@ -801,6 +883,7 @@ async def submission_detail(
         status=submission.status.value,
         ai_error=submission.ai_error,
         submitted_at=submission.submitted_at,
+        version=version,
         measured_minutes=submission.measured_minutes,
         # Only a mock has a time to be late for, and only one that was
         # actually timed. The column is NOT NULL and defaults false for every
@@ -850,14 +933,32 @@ async def submission_file(
 
 @router.put("/submissions/{submission_id}/marks", response_model=SubmissionDetail)
 async def save_marks(
-    submission_id: int, body: list[MarkUpdate], db: DbSession, user: CurrentUser
+    submission_id: int,
+    body: list[MarkUpdate],
+    db: DbSession,
+    user: CurrentUser,
+    version: OpenedVersion = None,
 ) -> SubmissionDetail:
     """Set or change marks as the tutor. Works on an auto-finalized submission
     too — the tutor keeps override authority over any mark at any time — and
-    every change to an already-set mark is written to the append-only audit."""
-    submission = await _tutor_submission(db, user, submission_id)
-    if submission.status == SubmissionStatus.finalized:
-        raise HTTPException(status.HTTP_409_CONFLICT, "This submission is already finalized")
+    every change to an already-set mark is written to the append-only audit.
+
+    `409`, with a sentence for the tutor and nothing written, unless `version` is
+    still the version of the work: marks go on the work the tutor opened. The
+    answer carries the next version, for the finalize that follows."""
+    async with _clash_is_a_sentence(db, submission_id):
+        submission, _ = await _work_as_opened(db, user, submission_id, version)
+        await _write_marks(db, submission, body, user)
+        await _refresh_review_state(db, submission)
+        # Built while the work is still held. Read after the commit, it could
+        # carry marks that arrived in between, under a version that says the
+        # tutor has seen them.
+        saved = await _detail(db, user, submission)
+        await db.commit()
+    return saved
+
+
+async def _write_marks(db, submission: Submission, body: list[MarkUpdate], user: User) -> None:
     open_remarks = {
         r.question_mark_id: r
         for r in (
@@ -931,9 +1032,6 @@ async def save_marks(
             remark.status = RemarkRequestStatus.resolved
             remark.resolved_at = datetime.now(timezone.utc)
     await db.flush()
-    await _refresh_review_state(db, submission)
-    await db.commit()
-    return await submission_detail(submission_id, db, user)
 
 
 @router.patch(
@@ -1031,15 +1129,20 @@ async def _refresh_review_state(db, submission: Submission) -> None:
 
 @router.post("/submissions/{submission_id}/finalize", response_model=SubmissionDetail)
 async def finalize_submission(
-    submission_id: int, db: DbSession, user: CurrentUser
+    submission_id: int, db: DbSession, user: CurrentUser, version: OpenedVersion = None
 ) -> SubmissionDetail:
     """Sign off a submission. Only the questions the AI wasn't sure about (and
     any open remark requests) need the tutor's attention — confidently
-    auto-marked questions already carry a final mark."""
-    submission = await _tutor_submission(db, user, submission_id)
-    if submission.status == SubmissionStatus.finalized:
-        raise HTTPException(status.HTTP_409_CONFLICT, "This submission is already finalized")
-    marks = await _mark_rows(db, submission, await parent_of(db, submission))
+    auto-marked questions already carry a final mark. `409` unless `version` is
+    still the version of the work, as for `save_marks`."""
+    async with _clash_is_a_sentence(db, submission_id):
+        submission, marks = await _work_as_opened(db, user, submission_id, version)
+        await _sign_off(db, submission, marks, user)
+        await db.commit()
+    return await submission_detail(submission_id, db, user)
+
+
+async def _sign_off(db, submission: Submission, marks: list[MarkRow], user: User) -> None:
     if not marks:
         # A paper the AI could not read has no questions, so nothing below would
         # be missing: the student would be told it is marked, and could no
@@ -1077,8 +1180,6 @@ async def finalize_submission(
 
     # Finalized marks become readiness evidence; recompute in the background.
     await record_marks_as_evidence(db, submission, await _subject_id(db, submission))
-    await db.commit()
-    return await submission_detail(submission_id, db, user)
 
 
 @router.get(
@@ -1137,6 +1238,24 @@ async def request_remark(
     submission = await db.get(Submission, submission_id)
     if submission is None or submission.student_id != user.id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Submission not found")
+    async with _clash_is_a_sentence(db, submission_id):
+        # Held and read again, so a request made as the tutor returns the work
+        # lands before that or after it, and either way brings the work back.
+        submission = await _held_and_reread(db, submission_id)
+        request = await _add_remark_request(db, submission, question_id, body.reason, user)
+        await db.commit()
+    return RemarkRequestOut(
+        id=request.id,
+        question_id=question_id,
+        status=request.status.value,
+        reason=request.reason,
+        created_at=request.created_at,
+    )
+
+
+async def _add_remark_request(
+    db, submission: Submission, question_id: int, reason: str | None, user: User
+) -> RemarkRequest:
     mark = await db.scalar(
         select(QuestionMark).where(
             QuestionMark.submission_id == submission.id,
@@ -1161,18 +1280,11 @@ async def request_remark(
         )
         raise HTTPException(status.HTTP_409_CONFLICT, detail)
 
-    request = RemarkRequest(question_mark_id=mark.id, requested_by_id=user.id, reason=body.reason)
+    request = RemarkRequest(question_mark_id=mark.id, requested_by_id=user.id, reason=reason)
     db.add(request)
     # Put the submission back in front of the tutor.
     submission.status = SubmissionStatus.needs_review
-    await db.commit()
-    return RemarkRequestOut(
-        id=request.id,
-        question_id=question_id,
-        status=request.status.value,
-        reason=request.reason,
-        created_at=request.created_at,
-    )
+    return request
 
 
 #: Postgres states that mean "retry": deadlock detected, serialization failure,
@@ -1181,12 +1293,35 @@ _RETRYABLE_SQLSTATES = {"40P01", "40001", "55P03"}
 
 
 def _is_retryable(exc: DBAPIError) -> bool:
-    """Whether a database error raised by the redo is a clash with another writer
+    """Whether a database error raised by a write here is a clash with another writer
     rather than a fault. The asyncpg adapter does not always translate a deadlock
     into `OperationalError`, so the SQLSTATE is read as well."""
     if isinstance(exc, (IntegrityError, OperationalError)):
         return True
     return getattr(exc.orig, "sqlstate", None) in _RETRYABLE_SQLSTATES
+
+
+@contextlib.asynccontextmanager
+async def _clash_is_a_sentence(db, submission_id: int) -> AsyncIterator[None]:
+    """Turn a clash with another writer into a `409` the reader can act on.
+
+    A child's data being deleted takes the marks before the submission, the other
+    way round from the routes here, so the two can each wait on the other until
+    the database refuses one. Nothing was written; trying again finds the work, or
+    finds it gone. Anything else is a real fault and keeps its `500`.
+    """
+    try:
+        yield
+    except DBAPIError as exc:
+        await db.rollback()
+        if not _is_retryable(exc):
+            raise
+        # The error's name only: its text carries the statement's values, which
+        # here are a child's marks and feedback.
+        logger.warning(
+            "submission %s: gave way to another writer (%s)", submission_id, type(exc.orig).__name__
+        )
+        raise HTTPException(status.HTTP_409_CONFLICT, WORK_BUSY) from exc
 
 
 @router.post("/submissions/{submission_id}/retry-marking")
