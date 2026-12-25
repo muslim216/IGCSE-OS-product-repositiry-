@@ -161,7 +161,10 @@ export default function SubmitHomeworkPage() {
           {v.status === "submitted" && (
             <output className="flex gap-3 rounded-xl border border-line bg-ok-100 p-4 text-sm text-ok-700">
               <CheckCircle2 aria-hidden className="mt-0.5 h-4 w-4 shrink-0" />
-              <span>Submitted. You can upload again before it&apos;s marked if you need to.</span>
+              <span>
+                Submitted. You can send it again before it&apos;s marked. That replaces everything
+                you sent, so add every page.
+              </span>
             </output>
           )}
           <SectionCard>
@@ -172,6 +175,7 @@ export default function SubmitHomeworkPage() {
                   multiple
                   accept="application/pdf,image/*,.heic,.heif"
                   onFiles={setFiles}
+                  disabled={submit.isPending}
                   prompt="Choose photos or a PDF"
                   hint="JPG, PNG, HEIC or PDF. Add every page, in order."
                 />

@@ -84,6 +84,31 @@ test("a failed upload keeps the files so the retry needs no re-picking", async (
   expect(sent[1].form.getAll("files")).toHaveLength(1);
 });
 
+test("pages can't be added or taken out while they are being sent", async () => {
+  stubFetch();
+  // Never answers, so the hand-in stays on its way.
+  vi.stubGlobal(
+    "XMLHttpRequest",
+    class {
+      upload = {};
+      open = vi.fn();
+      setRequestHeader = vi.fn();
+      send = vi.fn();
+      abort = vi.fn();
+    },
+  );
+  renderPage();
+
+  const input = await screen.findByLabelText("Photos or a scan of your answers");
+  const pdf = new File(["%PDF-1.4"], "answers.pdf", { type: "application/pdf" });
+  fireEvent.change(input, { target: { files: [pdf] } });
+  expect(input).toBeEnabled();
+  fireEvent.click(screen.getByRole("button", { name: "Submit work" }));
+
+  await waitFor(() => expect(input).toBeDisabled());
+  expect(screen.getByRole("button", { name: "Remove file 1, answers.pdf" })).toBeDisabled();
+});
+
 test("progress shows as an accessible bar with a percentage, and can be cancelled", () => {
   const onCancel = vi.fn();
   render(<UploadProgress phase="sending" percent={42} onCancel={onCancel} />);

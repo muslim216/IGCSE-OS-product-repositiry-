@@ -237,6 +237,7 @@ export default function SitMockPage() {
                 multiple
                 accept="application/pdf,image/*"
                 onFiles={setFiles}
+                disabled={submit.isPending}
                 prompt="Choose photos or a PDF"
                 hint="JPG, PNG or PDF. Add every page, in order."
               />
