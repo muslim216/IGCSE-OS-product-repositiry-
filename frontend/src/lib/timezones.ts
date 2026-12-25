@@ -59,6 +59,24 @@ export function dayKeyIn(instant: Date, timeZone?: string | null): string {
   }
 }
 
+/** The clock time of an instant in `timeZone`, 24-hour like every other time in
+ *  the app: "17:00". Falls back to the browser's zone as `dayKeyIn` does. */
+export function timeIn(instant: Date, timeZone?: string | null): string {
+  const options: Intl.DateTimeFormatOptions = {
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  };
+  try {
+    return new Intl.DateTimeFormat("en-GB", {
+      ...options,
+      timeZone: timeZone ?? undefined,
+    }).format(instant);
+  } catch {
+    return new Intl.DateTimeFormat("en-GB", options).format(instant);
+  }
+}
+
 /** Whole calendar days from today to `dueAt`, counted in `timeZone`.
  *
  * By midnight boundaries rather than elapsed milliseconds, so "due today" and

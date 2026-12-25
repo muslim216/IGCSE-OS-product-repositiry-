@@ -91,7 +91,7 @@ function StudentDetail() {
   if (readiness.isLoading) return <PageSkeleton label="Loading the student" />;
   const back = groupId
     ? { to: `/tutor/groups/${groupId}/students`, label: "Back to class" }
-    : { to: "/tutor/classes", label: "All classes" };
+    : { to: "/tutor/students", label: "Students" };
   if (readiness.isError && readiness.error instanceof ApiError && readiness.error.status === 404) {
     return (
       <NotFoundState

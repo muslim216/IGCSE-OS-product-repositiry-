@@ -459,3 +459,12 @@ test("summary direction is the shared mark, and absent when there is no trend", 
   expect(within(s.getByTestId("summary-subject-None")).queryByRole("img")).toBeNull();
   expect(summary().textContent).not.toMatch(/going up|steady|going down/);
 });
+
+test("the way back from a student opened from Students is Students", async () => {
+  stub();
+  renderPage();
+  expect(await screen.findByRole("link", { name: "Students" })).toHaveAttribute(
+    "href",
+    "/tutor/students",
+  );
+});

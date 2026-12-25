@@ -160,3 +160,17 @@ test("and stops once every hand-in is settled, failed or waiting on the tutor", 
     vi.useRealTimers();
   }
 });
+
+test("the due day and time are at the top, and no date is said as no date", async () => {
+  vi.stubEnv("TZ", "UTC");
+  stub({ ...ASSIGNMENT, due_at: "2099-12-27T14:00:00Z" });
+  renderPage();
+  expect(await screen.findByText("Due Sun 27 Dec 2099 at 14:00")).toBeInTheDocument();
+  vi.unstubAllEnvs();
+});
+
+test("homework with no due date says that", async () => {
+  stub(ASSIGNMENT);
+  renderPage();
+  expect(await screen.findByText("No due date")).toBeInTheDocument();
+});

@@ -744,7 +744,7 @@ test("retagging does not discard marks the tutor has typed but not saved", async
   );
   renderPage();
 
-  const feedback = (await screen.findAllByPlaceholderText("Feedback for the student"))[1];
+  const feedback = (await screen.findAllByLabelText(/^Feedback the student reads/))[1];
   fireEvent.change(feedback, { target: { value: "Show your working" } });
 
   const picker = await screen.findByLabelText("Type of mistake");
@@ -995,4 +995,51 @@ test("the number box keeps a typed mark to a whole number the question can give"
   expect(box).toHaveValue(8);
   fireEvent.change(box, { target: { value: "" } });
   expect(box).toHaveValue(null);
+});
+
+test("returning marks says so, by name, until the tutor changes something", async () => {
+  stubSubmission([mark({ question_id: 1, final_marks: 1 })], []);
+  renderPage();
+  fireEvent.click(await screen.findByRole("button", { name: "Return marks" }));
+  const said = await screen.findByText("Marks returned to Sara. They can see them now.");
+  expect(said).toBeInTheDocument();
+
+  fireEvent.change(screen.getByLabelText(/^Feedback the student reads/), {
+    target: { value: "Better" },
+  });
+  expect(screen.queryByText(/^Marks returned to/)).not.toBeInTheDocument();
+});
+
+test("moving on to the next piece still says whose marks went back", async () => {
+  stubSubmission([mark({ question_id: 1, final_marks: 1 })], [1, 2]);
+  renderPage("/tutor/submissions/1?queue=review");
+  fireEvent.click(await screen.findByRole("button", { name: "Return and next" }));
+  expect(await screen.findByText("Reviewing 2 of 2")).toBeInTheDocument();
+  expect(screen.getByText("Marks returned to Sara. They can see them now.")).toBeInTheDocument();
+});
+
+test("a refused return does not say the marks went back", async () => {
+  stubSubmission([mark({ question_id: 1, final_marks: 1 })], []);
+  renderPage();
+  const button = await screen.findByRole("button", { name: "Return marks" });
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => new Response(JSON.stringify({ detail: "No" }), { status: 409 })),
+  );
+  fireEvent.click(button);
+  expect(await screen.findByRole("alert")).toBeInTheDocument();
+  expect(screen.queryByText(/^Marks returned to/)).not.toBeInTheDocument();
+});
+
+test("returned work no longer asks the tutor to check a question", async () => {
+  const unsure = mark({ question_id: 1, ai_confidence: "low" });
+  stubSubmission([unsure], []);
+  const { unmount } = renderPage();
+  expect(await screen.findByText("Not sure: check this one")).toBeInTheDocument();
+  unmount();
+
+  stubSubmission([unsure], [], "finalized");
+  renderPage();
+  await screen.findByLabelText(/^Feedback the student reads/);
+  expect(screen.queryByText("Not sure: check this one")).not.toBeInTheDocument();
 });

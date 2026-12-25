@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useNavigate } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, expect, test, vi } from "vitest";
 import AssignmentCreatePage from "../tutor/AssignmentCreatePage";
@@ -96,14 +96,25 @@ function stub({ classifieds = [] as (typeof CLASSIFIED)[], holdPatch = false } =
   return { calls, releasePatch: () => releasePatch() };
 }
 
-function renderPage() {
+function SetHomework() {
+  const navigate = useNavigate();
+  return (
+    <>
+      <p>Assignment page</p>
+      <button onClick={() => navigate(-1)}>Back</button>
+    </>
+  );
+}
+
+function renderPage(entry = "/tutor/groups/3/homework/new") {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={["/tutor/groups/3/homework/new"]}>
+      <MemoryRouter initialEntries={["/tutor/groups/3/homework", entry]}>
         <Routes>
           <Route path="/tutor/groups/:groupId/homework/new" element={<AssignmentCreatePage />} />
-          <Route path="/tutor/assignments/:id" element={<p>Assignment page</p>} />
+          <Route path="/tutor/groups/:groupId/homework" element={<p>Homework list</p>} />
+          <Route path="/tutor/assignments/:id" element={<SetHomework />} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -278,4 +289,47 @@ test("the title is optional only when a reused paper already has one", async () 
   dropFile();
   expect(screen.getByRole("textbox", { name: /^Title/ })).toBeRequired();
   expect(screen.getByRole("textbox", { name: /^Title/ })).not.toHaveValue("");
+});
+
+test("Back after setting homework goes past the empty form", async () => {
+  stub();
+  renderPage();
+  dropFile();
+  fireEvent.click(await screen.findByRole("button", { name: "Set homework" }));
+  await screen.findByText("Assignment page");
+
+  fireEvent.click(screen.getByRole("button", { name: "Back" }));
+  expect(await screen.findByText("Homework list")).toBeInTheDocument();
+});
+
+test("coming from a chapter on Today files the paper under it, unless the tutor says otherwise", async () => {
+  const { calls } = stub();
+  const { unmount } = renderPage(`/tutor/groups/3/homework/new?chapter=${CHAPTERS[1].id}`);
+  dropFile();
+  await openDetails();
+  expect(await screen.findByLabelText(/Chapter this paper belongs to/)).toHaveValue(
+    String(CHAPTERS[1].id),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Set homework" }));
+  await waitFor(() => expect(calls).toHaveLength(1));
+  expect(calls[0].body).toMatchObject({ chapter_id: String(CHAPTERS[1].id) });
+  unmount();
+
+  renderPage(`/tutor/groups/3/homework/new?chapter=${CHAPTERS[1].id}`);
+  dropFile();
+  await openDetails();
+  const picker = await screen.findByLabelText(/Chapter this paper belongs to/);
+  fireEvent.change(picker, { target: { value: "" } });
+  expect(picker).toHaveValue("");
+});
+
+test("a chapter this subject does not have is not sent", async () => {
+  const { calls } = stub();
+  renderPage("/tutor/groups/3/homework/new?chapter=9999");
+  dropFile();
+  await openDetails();
+  expect(await screen.findByLabelText(/Chapter this paper belongs to/)).toHaveValue("");
+  fireEvent.click(screen.getByRole("button", { name: "Set homework" }));
+  await waitFor(() => expect(calls).toHaveLength(1));
+  expect(calls[0].body).toMatchObject({ chapter_id: null });
 });
