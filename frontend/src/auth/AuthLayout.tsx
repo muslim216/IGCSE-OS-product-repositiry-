@@ -28,6 +28,8 @@ export function AuthLayout({
   joining?: boolean;
 }) {
   useDocumentTitle(documentTitle);
+  // With no line in it, the panel is only a picture: nothing to announce.
+  const Panel = joining ? "div" : "aside";
   return (
     <div className="grid min-h-screen bg-canvas lg:grid-cols-[1fr_minmax(0,34rem)] 2xl:grid-cols-2">
       <div className="flex flex-col px-6 py-6 sm:px-10">
@@ -48,7 +50,7 @@ export function AuthLayout({
           </Link>
         </p>
       </div>
-      <aside className="sticky top-0 hidden h-screen min-h-[36rem] items-center justify-center self-start pr-10 lg:flex 2xl:pr-0">
+      <Panel className="sticky top-0 hidden h-screen min-h-[36rem] items-center justify-center self-start pr-10 lg:flex 2xl:pr-0">
         <Arch className="h-[min(40rem,calc(100vh-5rem))] min-h-[32rem]">
           <Simurgh
             className={`absolute left-[26%] w-[48%] ${joining ? "top-[30%]" : "top-[18%]"}`}
@@ -59,7 +61,7 @@ export function AuthLayout({
             </p>
           )}
         </Arch>
-      </aside>
+      </Panel>
     </div>
   );
 }

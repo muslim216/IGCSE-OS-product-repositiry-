@@ -20,11 +20,11 @@ test("the panel is one line about the whole practice, and nothing about marking 
   expect(panel.textContent).not.toMatch(/\bmark|\bAI\b/i);
 });
 
-test("a student or parent on an invitation is not told about running a practice", () => {
-  show(true);
-  const panel = screen.getByRole("complementary");
-  expect(panel).toHaveTextContent(/^$/);
-  expect(panel.querySelector("canvas")).toBeInTheDocument();
+test("a student or parent on an invitation sees only the picture, and nothing is announced", () => {
+  const { container } = show(true);
+  expect(container.querySelector("canvas")).toBeInTheDocument();
+  expect(screen.queryByText(/your practice/)).not.toBeInTheDocument();
+  expect(screen.queryByRole("complementary")).not.toBeInTheDocument();
 });
 
 test("the doorway and the bird are hidden from a screen reader", () => {
