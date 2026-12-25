@@ -205,6 +205,9 @@ export function Field({
  * "Choose File · No file chosen". The real input stays in the DOM (visually
  * hidden, still focusable through the label) so keyboard and screen-reader use
  * is unchanged.
+ *
+ * With `multiple` each choice adds to the last. A phone's camera gives one photo
+ * at a time, so replacing the choice would hand in only the last page.
  */
 export function FileInput({
   accept,
@@ -228,43 +231,99 @@ export function FileInput({
   disabled?: boolean;
 }) {
   const ref = useRef<HTMLInputElement>(null);
-  const [names, setNames] = useState<string[]>([]);
+  const [files, setFiles] = useState<File[]>([]);
   const fallbackId = useId();
   const inputId = id ?? fallbackId;
+
+  function update(next: File[]) {
+    setFiles(next);
+    onFiles(next);
+  }
+
+  function choose(input: HTMLInputElement) {
+    const chosen = Array.from(input.files ?? []);
+    if (!multiple) {
+      update(chosen);
+      return;
+    }
+    // Emptied so a page taken out can be chosen again: the browser reports no
+    // change when the same file is picked twice in a row.
+    input.value = "";
+    const added = chosen.filter((f) => !files.some((g) => sameFile(f, g)));
+    if (added.length > 0) update([...files, ...added]);
+  }
+
+  function remove(file: File) {
+    update(files.filter((f) => f !== file));
+    // The button that had focus has gone.
+    ref.current?.focus();
+  }
+
+  const picked = multiple ? "Add another file" : files[0]?.name;
   return (
-    <label
-      htmlFor={inputId}
-      className={`avora-control flex min-h-10 cursor-pointer items-center gap-3 rounded-md border border-dashed bg-surface px-3 py-2 text-sm transition-colors hover:bg-brand-50 focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-brand-600 ${disabled ? "pointer-events-none opacity-50" : ""}`}
-    >
-      <Upload aria-hidden className="h-4 w-4 shrink-0 text-brand-600" />
-      <span className="min-w-0 flex-1">
-        <span className="block truncate font-medium text-ink-900">
-          {names.length === 0
-            ? prompt
-            : names.length === 1
-              ? names[0]
-              : `${names.length} files selected`}
+    <div className="space-y-2">
+      <label
+        htmlFor={inputId}
+        className={`avora-control flex min-h-10 cursor-pointer items-center gap-3 rounded-md border border-dashed bg-surface px-3 py-2 text-sm transition-colors hover:bg-brand-50 focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-brand-600 ${disabled ? "pointer-events-none opacity-50" : ""}`}
+      >
+        <Upload aria-hidden className="h-4 w-4 shrink-0 text-brand-600" />
+        <span className="min-w-0 flex-1">
+          <span className="block truncate font-medium text-ink-900">
+            {files.length === 0 ? prompt : picked}
+          </span>
+          {hint && <span className="block text-xs text-ink-500">{hint}</span>}
         </span>
-        {hint && <span className="block text-xs text-ink-500">{hint}</span>}
-      </span>
-      <input
-        ref={ref}
-        id={inputId}
-        type="file"
-        accept={accept}
-        multiple={multiple}
-        disabled={disabled}
-        aria-describedby={describedBy}
-        aria-invalid={invalid}
-        className="sr-only"
-        onChange={(e) => {
-          const files = Array.from(e.target.files ?? []);
-          setNames(files.map((f) => f.name));
-          onFiles(files);
-        }}
-      />
-    </label>
+        <input
+          ref={ref}
+          id={inputId}
+          type="file"
+          accept={accept}
+          multiple={multiple}
+          disabled={disabled}
+          aria-describedby={describedBy}
+          aria-invalid={invalid}
+          className="sr-only"
+          onChange={(e) => choose(e.target)}
+        />
+      </label>
+      {multiple && (
+        <>
+          {/* Mounted before the first file, or its text is often not read out. */}
+          <output className="block text-sm text-ink-700 empty:sr-only">
+            {files.length > 0 && `${files.length} ${files.length === 1 ? "file" : "files"} added`}
+          </output>
+          {files.length > 0 && (
+            <ol className="divide-y divide-line rounded-md border border-line bg-surface">
+              {files.map((file, i) => (
+                <li
+                  key={`${file.name}-${file.size}-${file.lastModified}`}
+                  className="flex items-center gap-3 py-1 pl-3 pr-1 text-sm"
+                >
+                  <span className="tabular-nums text-ink-500">{i + 1}</span>
+                  <span className="min-w-0 flex-1 truncate text-ink-900">{file.name}</span>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    disabled={disabled}
+                    aria-label={`Remove file ${i + 1}, ${file.name}`}
+                    onClick={() => remove(file)}
+                  >
+                    Remove
+                  </Button>
+                </li>
+              ))}
+            </ol>
+          )}
+        </>
+      )}
+    </div>
   );
+}
+
+/** The same photo picked twice. Names alone would not do: a phone's camera calls
+    every photo "image.jpg". */
+function sameFile(a: File, b: File): boolean {
+  return a.name === b.name && a.size === b.size && a.lastModified === b.lastModified;
 }
 
 /** The bar and Cancel for one upload. No number until the browser reports one,
