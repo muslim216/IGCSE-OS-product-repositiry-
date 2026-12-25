@@ -1,5 +1,4 @@
-import { existsSync, mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { defineConfig, devices } from "@playwright/test";
 
@@ -8,8 +7,10 @@ import { defineConfig, devices } from "@playwright/test";
  * worker, and a real database. Only the AI provider is a stand-in
  * (backend/tests/fake_ai_server.py).
  *
- * CI gives DATABASE_URL a Postgres. Without one, a run gets its own SQLite file,
- * which is enough to work on a journey but not to trust it.
+ * CI gives E2E_DATABASE_URL an empty Postgres. Without it, a run gets its own
+ * SQLite file, which is enough to work on a journey but not to trust it. It is
+ * not DATABASE_URL on purpose: a shell pointing at a real database must not have
+ * test accounts written into it.
  */
 const API = 8123;
 const AI = 8124;
@@ -17,8 +18,10 @@ const WEB = 5199;
 
 const backend = resolve(import.meta.dirname, "../backend");
 const venvPython = join(backend, ".venv/bin/python");
-const python = existsSync(venvPython) ? venvPython : "python";
-const scratch = mkdtempSync(join(tmpdir(), "avora-e2e-"));
+const python = existsSync(venvPython) ? `"${venvPython}"` : "python";
+// The API runs from here, not from backend/, so it never reads a developer's
+// backend/.env: real provider or messaging keys must not reach a test run.
+const scratch = resolve(import.meta.dirname, "e2e-results/server");
 
 export default defineConfig({
   testDir: "./e2e",
@@ -30,6 +33,8 @@ export default defineConfig({
   retries: 0,
   forbidOnly: Boolean(process.env.CI),
   timeout: 120_000,
+  // Under the CI job's own limit, so a hang still leaves its traces behind.
+  globalTimeout: 10 * 60_000,
   expect: { timeout: 20_000 },
   reporter: [["list"], ["json", { outputFile: "e2e-results/results.json" }]],
   outputDir: "e2e-results/traces",
@@ -49,12 +54,17 @@ export default defineConfig({
       url: `http://127.0.0.1:${AI}`,
     },
     {
-      command: `${python} -m alembic upgrade head && ${python} -m uvicorn app.main:app --port ${API}`,
+      command: [
+        `rm -rf "${scratch}" && mkdir -p "${scratch}"`,
+        `${python} -m alembic upgrade head`,
+        `cd "${scratch}"`,
+        `${python} -m uvicorn app.main:app --port ${API}`,
+      ].join(" && "),
       cwd: backend,
       url: `http://127.0.0.1:${API}/api/v1/health`,
       timeout: 120_000,
       env: {
-        DATABASE_URL: process.env.DATABASE_URL ?? `sqlite+aiosqlite:///${scratch}/e2e.db`,
+        DATABASE_URL: process.env.E2E_DATABASE_URL ?? `sqlite+aiosqlite:///${scratch}/e2e.db`,
         UPLOAD_DIR: join(scratch, "uploads"),
         JWT_SECRET: "e2e-only-secret-not-used-to-sign-anything-real",
         REFRESH_COOKIE_SECURE: "false",

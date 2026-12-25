@@ -1,4 +1,10 @@
-import { expect, type APIRequestContext, type Browser, type Page } from "@playwright/test";
+import {
+  expect,
+  type APIRequestContext,
+  type Browser,
+  type Locator,
+  type Page,
+} from "@playwright/test";
 
 export const PASSWORD = "journey-password-1";
 
@@ -91,4 +97,25 @@ export async function photos(browser: Browser, names: string[]) {
   }
   await page.close();
   return files;
+}
+
+/** What the server sent for one request the page makes while `act` runs. */
+export async function answerTo(
+  page: Page,
+  path: RegExp,
+  act: () => Promise<unknown>,
+): Promise<unknown> {
+  const [response] = await Promise.all([
+    page.waitForResponse((r) => path.test(new URL(r.url()).pathname) && r.ok()),
+    act(),
+  ]);
+  return response.json();
+}
+
+/** The picture a person is looking at, so two pages can be told apart. */
+export function pictureBytes(picture: Locator): Promise<string> {
+  return picture.evaluate(async (img: HTMLImageElement) => {
+    const bytes = new Uint8Array(await (await fetch(img.src)).arrayBuffer());
+    return bytes.join();
+  });
 }

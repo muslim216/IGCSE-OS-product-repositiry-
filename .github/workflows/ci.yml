@@ -813,7 +813,7 @@ jobs:
           --health-timeout 3s
           --health-retries 10
     env:
-      DATABASE_URL: postgresql+asyncpg://igcse:igcse@localhost:5432/igcse_journeys
+      E2E_DATABASE_URL: postgresql+asyncpg://igcse:igcse@localhost:5432/igcse_journeys
     steps:
       - uses: actions/checkout@v7
 
@@ -840,8 +840,8 @@ jobs:
       - name: Install frontend and browser
         working-directory: frontend
         run: |
-          npm ci
-          npx playwright install --with-deps chromium
+          npm ci --ignore-scripts
+          ./node_modules/.bin/playwright install --with-deps chromium
 
       - name: Run the journeys
         working-directory: frontend
@@ -851,8 +851,10 @@ jobs:
       # one step by step. Test data only, but not kept longer than it is useful.
       - name: Keep the results
         if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: browser-journeys
-          path: frontend/e2e-results
+          path: |
+            frontend/e2e-results/results.json
+            frontend/e2e-results/traces
           retention-days: 14

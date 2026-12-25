@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { makeClassroom, photos, signIn } from "./setup";
+import { answerTo, makeClassroom, photos, pictureBytes, signIn } from "./setup";
 
 test("homework goes out, comes back in, and is returned with the tutor's marks", async ({
   browser,
@@ -37,7 +37,7 @@ test("homework goes out, comes back in, and is returned with the tutor's marks",
     await student.getByLabel("Photos or a scan of your answers").setInputFiles(pages);
     await expect(student.getByText("3 files selected")).toBeVisible();
     await student.getByRole("button", { name: "Submit work" }).click();
-    await expect(student.getByText(/^Submitted\.|Your work is in/)).toBeVisible();
+    await expect(student.getByText(/^(Submitted\.|Your work is in)/)).toBeVisible();
   });
 
   await test.step("all three pages and the suggested marks reach the tutor", async () => {
@@ -46,16 +46,20 @@ test("homework goes out, comes back in, and is returned with the tutor's marks",
     const review = tutor.getByRole("link", { name: `Review ${room.studentName}'s work` });
     await expect(async () => {
       await tutor.reload();
-      await expect(review).toBeVisible({ timeout: 2_000 });
+      await expect(review).toBeVisible({ timeout: 10_000 });
     }).toPass({ timeout: 60_000 });
     await review.click();
+    const pictures = new Set<string>();
     for (const n of [1, 2, 3]) {
       const page = tutor.getByRole("figure").nth(n - 1);
       await expect(page).toContainText(`answers-${n}`);
       const picture = page.getByRole("img", { name: `Page ${n} of 3 of the student's work` });
       await expect(picture).toHaveJSProperty("complete", true);
       await expect(picture).not.toHaveJSProperty("naturalWidth", 0);
+      pictures.add(await pictureBytes(picture));
     }
+    // Three different pages, not one page shown three times.
+    expect(pictures.size).toBe(3);
     await expect(tutor.getByRole("figure")).toHaveCount(3);
     // What the AI was sent: the paper, the mark scheme and the three pages.
     await expect(tutor.getByText("Read from 5 different pictures")).toHaveCount(2);
@@ -66,11 +70,17 @@ test("homework goes out, comes back in, and is returned with the tutor's marks",
   });
 
   await test.step("the student is shown no marks before they are returned", async () => {
-    await student.reload();
-    await expect(student.getByText(/^Submitted\.|Your work is in/)).toBeVisible();
+    // The page hides marks until the work is returned, so what matters is that
+    // the server has not sent them: a student can read an answer it hides.
+    const sent = await answerTo(student, /\/my-submission$/, () => student.reload());
+    expect(sent).toMatchObject({ marks: [], total: null });
+    await expect(student.getByText(/^(Submitted\.|Your work is in)/)).toBeVisible();
     await expect(student.getByText("You scored")).toHaveCount(0);
     await expect(student.getByText("Right method, wrong total.")).toHaveCount(0);
-    await student.goto("/student/homework");
+    const listed = await answerTo(student, /\/me\/assignments$/, () =>
+      student.goto("/student/homework"),
+    );
+    expect(listed).toMatchObject([{ my_total: null }]);
     const row = student.getByRole("link", { name: /Atomic structure/ });
     await expect(row).toContainText(/Submitted|Being marked/);
     await expect(row).not.toContainText("/7");
@@ -91,5 +101,6 @@ test("homework goes out, comes back in, and is returned with the tutor's marks",
     await expect(student.getByText("You scored")).toContainText("You scored 5 out of 7 marks");
     await expect(student.getByText("3 / 4 marks")).toBeVisible();
     await expect(student.getByText("2 / 3 marks")).toBeVisible();
+    await expect(student.getByText("Right method, wrong total.")).toBeVisible();
   });
 });
