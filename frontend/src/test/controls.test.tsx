@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { expect, test, vi } from "vitest";
+import { expect, test, vi, type Mock } from "vitest";
 import { Field, FileInput, Input, Select, Textarea } from "../components/controls";
 
 /* The shared form controls. Their classes are the contract — Tailwind can only
@@ -93,6 +93,15 @@ function choose(input: HTMLElement, ...files: File[]) {
   fireEvent.change(input, { target: { files } });
 }
 
+/** The files last handed to the form are these very ones, in this order. Checked
+    one by one with `toBe`: jsdom keeps a File's name and content out of sight,
+    so `toEqual` calls any two photos equal. */
+function expectSent(onFiles: Mock, ...files: File[]) {
+  const sent = onFiles.mock.lastCall?.[0] as File[];
+  expect(sent).toHaveLength(files.length);
+  files.forEach((file, i) => expect(sent[i]).toBe(file));
+}
+
 test("pages added one at a time are all kept, in the order they were added", () => {
   const onFiles = vi.fn();
   render(
@@ -106,7 +115,7 @@ test("pages added one at a time are all kept, in the order they were added", () 
   choose(input, one);
   choose(input, two, three);
 
-  expect(onFiles).toHaveBeenLastCalledWith([one, two, three]);
+  expectSent(onFiles, one, two, three);
   expect(screen.getAllByRole("listitem").map((li) => li.textContent)).toEqual([
     expect.stringContaining("3.jpg"),
     expect.stringContaining("1.jpg"),
@@ -128,7 +137,7 @@ test("a page can be taken out, and focus is not lost with its button", () => {
 
   fireEvent.click(screen.getByRole("button", { name: "Remove file 1, 1.jpg" }));
 
-  expect(onFiles).toHaveBeenLastCalledWith([two]);
+  expectSent(onFiles, two);
   expect(screen.queryByText("1.jpg")).not.toBeInTheDocument();
   expect(input).toHaveFocus();
 });
@@ -150,7 +159,12 @@ test("closing the picker without choosing keeps the pages, and the same page is 
   // The browser hands over a new File each time, even for the same photo.
   choose(input, page("1.jpg"));
   expect(screen.getAllByRole("listitem")).toHaveLength(1);
-  expect(onFiles).toHaveBeenLastCalledWith([one]);
+  expectSent(onFiles, one);
+
+  // Nor twice within one choice.
+  const two = page("2.jpg");
+  choose(input, two, page("2.jpg"));
+  expectSent(onFiles, one, two);
 });
 
 test("two different photos with the same name are both kept", () => {
@@ -164,11 +178,13 @@ test("two different photos with the same name are both kept", () => {
   const input = screen.getByLabelText("Your answers");
   const first = page("image.jpg", "page 1", 1);
   const second = page("image.jpg", "page 2", 2);
+  const bigger = page("image.jpg", "page 3, larger", 2);
   choose(input, first);
   choose(input, second);
+  choose(input, bigger);
 
-  expect(onFiles).toHaveBeenLastCalledWith([first, second]);
-  expect(screen.getAllByRole("listitem")).toHaveLength(2);
+  expectSent(onFiles, first, second, bigger);
+  expect(screen.getAllByRole("listitem")).toHaveLength(3);
 });
 
 test("a picker for one file still replaces its choice", () => {
@@ -183,7 +199,7 @@ test("a picker for one file still replaces its choice", () => {
   choose(input, page("first.jpg"));
   choose(input, second);
 
-  expect(onFiles).toHaveBeenLastCalledWith([second]);
+  expectSent(onFiles, second);
   expect(screen.getByText("second.jpg")).toBeInTheDocument();
   expect(screen.queryByRole("listitem")).not.toBeInTheDocument();
 });

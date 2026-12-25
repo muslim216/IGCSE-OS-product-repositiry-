@@ -249,8 +249,11 @@ export function FileInput({
     // Emptied so a page taken out can be chosen again: the browser reports no
     // change when the same file is picked twice in a row.
     input.value = "";
-    const added = chosen.filter((f) => !files.some((g) => sameFile(f, g)));
-    if (added.length > 0) update([...files, ...added]);
+    const next = [...files];
+    for (const file of chosen) {
+      if (!next.some((kept) => sameFile(file, kept))) next.push(file);
+    }
+    if (next.length > files.length) update(next);
   }
 
   function remove(file: File) {
@@ -297,13 +300,13 @@ export function FileInput({
               {files.map((file, i) => (
                 <li
                   key={`${file.name}-${file.size}-${file.lastModified}`}
-                  className="flex items-center gap-3 py-1 pl-3 pr-1 text-sm"
+                  className="flex items-center gap-3 pl-3 text-sm"
                 >
                   <span className="tabular-nums text-ink-500">{i + 1}</span>
                   <span className="min-w-0 flex-1 truncate text-ink-900">{file.name}</span>
                   <Button
                     variant="ghost"
-                    size="sm"
+                    size="lg"
                     disabled={disabled}
                     aria-label={`Remove file ${i + 1}, ${file.name}`}
                     onClick={() => remove(file)}
