@@ -66,8 +66,7 @@ export default function MockEntryPage() {
       </Link>
       <h2 className="mt-2 text-xl text-ink-900">Record mock or test marks</h2>
       <p className="mt-1 text-sm text-ink-500">
-        Enter each student's overall mark. These count as strong evidence in readiness. Leave a
-        student blank if they didn't sit it.
+        Enter each student's mark. Leave a student blank if they didn't sit it.
       </p>
 
       <form onSubmit={onSubmit} className="mt-6 space-y-6">

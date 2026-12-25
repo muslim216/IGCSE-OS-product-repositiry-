@@ -138,7 +138,7 @@ test("a failed paper's advice never claims removing it takes it away from studen
     },
   ]);
   renderPage(<TutorPastPapersPage />);
-  expect(await screen.findByText(/Students still see this one/)).toBeInTheDocument();
+  expect(await screen.findByText(/Students can still sit it/)).toBeInTheDocument();
   expect(screen.queryByText(/Remove it and upload it again/)).not.toBeInTheDocument();
 });
 
@@ -234,7 +234,7 @@ test("a paper that couldn't be read names its file and offers both fixes", async
   expect(screen.getByRole("button", { name: /^Try again/ })).toBeInTheDocument();
   expect(screen.getByRole("button", { name: /^Upload a clearer copy/ })).toBeInTheDocument();
   // Students are told about, not left out of, the explanation.
-  expect(screen.getByText(/marked once it's read/)).toBeInTheDocument();
+  expect(screen.getByText(/marked once the paper is read/)).toBeInTheDocument();
 });
 
 test("a paper that was read offers no fix", async () => {
@@ -307,8 +307,10 @@ test("removing an unreadable paper says its answers can't be marked, not that no
   renderPage(<TutorPastPapersPage />);
   // Named by its file: several unread rows would otherwise all be "Untitled paper".
   fireEvent.click(await screen.findByRole("button", { name: "Remove 0620_w26_qp_21.pdf" }));
-  expect(await screen.findByText(/nothing they send for it can be marked/)).toBeInTheDocument();
-  expect(screen.queryByText(/is unaffected/)).not.toBeInTheDocument();
+  expect(
+    await screen.findByText(/their work on it can't be marked until the paper is read/),
+  ).toBeInTheDocument();
+  expect(screen.queryByText(/nothing changes for anyone/)).not.toBeInTheDocument();
 });
 
 test("a read paper shows which topics each question's marks count towards", async () => {

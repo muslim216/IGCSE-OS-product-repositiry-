@@ -41,11 +41,11 @@ const CONFIDENCE_STYLE: Record<string, string> = {
 };
 
 const CONFIDENCE_LABEL: Record<string, string> = {
-  high: "AI confident",
-  medium: "AI confident",
-  low: "AI unsure — hard to read",
-  unsure: "No mark scheme — your call",
-  tutor_only: "No mark scheme — your call",
+  high: "Avora is sure",
+  medium: "Avora is fairly sure",
+  low: "Not sure: check this one",
+  unsure: "No mark scheme: your call",
+  tutor_only: "No mark scheme: your call",
 };
 
 /** The submission's state, as the header badge says it. */
@@ -53,13 +53,13 @@ const STATUS_BADGE: Record<string, { label: string; classes: string }> = {
   submitted: { label: "Waiting to be marked", classes: "text-ink-700" },
   marking: { label: "Being marked", classes: "text-ink-700" },
   ai_marked: { label: "Marked, not returned yet", classes: "bg-warn-100 text-warn-700" },
-  ai_failed: { label: "AI couldn't mark this", classes: "bg-risk-100 text-risk-600" },
-  needs_review: { label: "Needs your review", classes: "bg-warn-100 text-warn-700" },
+  ai_failed: { label: "Avora couldn't mark this", classes: "bg-risk-100 text-risk-600" },
+  needs_review: { label: "Marks to check", classes: "bg-warn-100 text-warn-700" },
   auto_finalized: { label: "Marked automatically", classes: "bg-ok-100 text-ok-700" },
   finalized: { label: "Returned", classes: "bg-ok-100 text-ok-700" },
 };
 
-/** What the tutor can do about work the AI couldn't mark. */
+/** What the tutor can do about work Avora couldn't mark. */
 function failedMarkingNextStep({
   marks,
   can_retry,
@@ -68,7 +68,7 @@ function failedMarkingNextStep({
     return "No questions have been read for it yet, so check the paper first.";
   }
   if (can_retry) {
-    return "Mark each question yourself below, or send it back to the AI to try again.";
+    return "Mark each question yourself below, or try again.";
   }
   return "Mark each question yourself below.";
 }
@@ -453,7 +453,7 @@ export default function SubmissionReviewPage() {
       <NotFoundState
         title="We couldn't find that submission"
         body="It may have been removed, or the link may be wrong."
-        back={{ to: "/tutor/review", label: "Review queue" }}
+        back={{ to: "/tutor/review", label: "Work to check" }}
       />
     );
   }
@@ -476,7 +476,7 @@ export default function SubmissionReviewPage() {
      `assignment_id ? … : past-papers` test sent every mock to the past-papers
      library (API-20, one layer up). */
   const back = inQueue
-    ? { to: "/tutor/review", label: "Review queue" }
+    ? { to: "/tutor/review", label: "Work to check" }
     : s.assignment_id
       ? { to: `/tutor/assignments/${s.assignment_id}`, label: s.assignment_title }
       : s.mock_id
@@ -563,7 +563,7 @@ export default function SubmissionReviewPage() {
         {s.ai_error && (
           <div className="rounded-xl border border-line bg-warn-100 px-4 py-3 text-sm text-ink-900">
             <p>
-              <span className="font-medium">The AI couldn't mark this work.</span>{" "}
+              <span className="font-medium">Avora couldn't mark this work.</span>{" "}
               {failedMarkingNextStep(s)}
             </p>
             {/* The server's call: a colleague may open this work and mark it,
@@ -601,8 +601,7 @@ export default function SubmissionReviewPage() {
       <output ref={retryStatus} tabIndex={-1} className="block empty:hidden">
         {retriedThis && (
           <span className="block rounded-md bg-ok-100 px-3 py-2 text-sm text-ok-700">
-            Sent back to the AI. It usually finishes within a few minutes; reload this page then to
-            see the marks.
+            Trying again. It usually takes a few minutes. Reload this page then to see the marks.
           </span>
         )}
       </output>
@@ -785,7 +784,7 @@ function MarkPicker({
         <span className="text-sm text-ink-500">/ {mark.max_marks}</span>
         {mark.ai_marks !== null && value !== mark.ai_marks && !disabled && (
           <Button variant="secondary" size="sm" onClick={() => onPick(mark.ai_marks)}>
-            Use the AI's mark ({mark.ai_marks}/{mark.max_marks})
+            Use Avora's mark ({mark.ai_marks}/{mark.max_marks})
           </Button>
         )}
       </div>
@@ -796,7 +795,7 @@ function MarkPicker({
         <span className="sr-only">Question {mark.number}: </span>
         Marks out of {mark.max_marks}
         {mark.ai_marks !== null && (
-          <span className="font-normal text-ink-500"> · the AI gave {mark.ai_marks}</span>
+          <span className="font-normal text-ink-500"> · Avora gave {mark.ai_marks}</span>
         )}
       </legend>
       <div className="mt-2 flex flex-wrap gap-2">
@@ -897,7 +896,7 @@ function MistakeTag({
             hairline, under the 3:1 a control's edge needs. */}
         <select
           className="avora-control rounded border bg-surface px-2 py-1 text-sm disabled:opacity-50"
-          aria-label="Mistake category"
+          aria-label="Type of mistake"
           value={mistake.category_id}
           disabled={revise.isPending || !canPickCategory}
           onChange={(e) =>
@@ -950,12 +949,12 @@ function MistakeTag({
         // downstream reads this, so if the tutor is not shown it, nobody ever
         // sees it.
         <p className="mt-2 rounded border border-warn-700 bg-warn-100 p-2 text-sm text-ink-900">
-          <span className="font-medium">Flagged while tagging.</span> {mistake.note}
+          <span className="font-medium">Check this one.</span> {mistake.note}
         </p>
       )}
       {categoryState === "none" && (
         <p className="mt-2 text-xs text-ink-500">
-          Set up mistake categories for this subject to change the category.
+          Set up your types of mistake for this subject to change this.
         </p>
       )}
       {categoryState === "error" && (
@@ -963,7 +962,7 @@ function MistakeTag({
         // the tutor's own setup, and would send them to fix something that is
         // not broken.
         <p className="mt-2 text-xs text-ink-500">
-          Your mistake categories didn't load, so the category can't be changed right now.
+          Your types of mistake didn't load, so this can't be changed right now.
         </p>
       )}
       {revise.isError && (
@@ -1052,7 +1051,7 @@ function QuestionCard({
 
       {mark.ai_transcription && (
         <div className="mt-2 rounded bg-surface-muted p-2 text-sm text-ink-700">
-          <span className="font-medium text-ink-500">AI read:</span> {mark.ai_transcription}
+          <span className="font-medium text-ink-500">Avora read:</span> {mark.ai_transcription}
         </div>
       )}
 

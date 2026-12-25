@@ -233,7 +233,7 @@ test("the mock page lists the questions with their topics and warns about unlink
   renderMock();
   expect(await screen.findByText("Atomic structure", { exact: false })).toBeInTheDocument();
   expect(screen.getByText(/1 question isn't linked to a topic/)).toBeInTheDocument();
-  expect(screen.getByText(/can't be edited/)).toBeInTheDocument();
+  expect(screen.getByText(/If a question was misread/)).toBeInTheDocument();
   expect(screen.getByText(/No topic/)).toBeInTheDocument();
 });
 
@@ -340,7 +340,7 @@ test("the results table shows a mark only once it is final, and never a 0 for a 
   expect(
     within(rowOf("Bo")).getByText("Sitting it now", { selector: "td:nth-child(2)" }),
   ).toBeInTheDocument();
-  expect(within(rowOf("Cy")).getByText("Being marked by the AI")).toBeInTheDocument();
+  expect(within(rowOf("Cy")).getByText("Being marked")).toBeInTheDocument();
   expect(within(rowOf("Di")).getByText("Waiting for your review")).toBeInTheDocument();
   expect(within(rowOf("Ed")).getByText("42/60")).toBeInTheDocument();
   expect(within(rowOf("Ed")).getByText("Late")).toBeInTheDocument();
@@ -407,7 +407,7 @@ test("the results poll while a student is mid-mock and stop when none is", async
     },
   });
   renderMock();
-  expect(await screen.findByText("Being marked by the AI")).toBeInTheDocument();
+  expect(await screen.findByText("Being marked")).toBeInTheDocument();
   await vi.advanceTimersByTimeAsync(15100);
   expect(await screen.findByText("Waiting for your review")).toBeInTheDocument();
   const after = reads;
@@ -463,14 +463,14 @@ test("a mark scheme is sent when chosen, the hint changes, and success is announ
   fireEvent.change(inputs[1], {
     target: { files: [new File(["y"], "scheme.pdf", { type: "application/pdf" })] },
   });
-  expect(screen.queryByText(/every one waits for you to check/)).not.toBeInTheDocument();
+  expect(screen.getByText(/Marked to your scheme\./)).toBeInTheDocument();
   const add = screen.getByRole("button", { name: "Add mock" });
   await waitFor(() => expect(add).toBeEnabled());
   fireEvent.click(add);
   await waitFor(() => expect(calls.some((c) => c.method === "POST")).toBe(true));
   const form = calls.find((c) => c.method === "POST")!.body as FormData;
   expect((form.get("mark_scheme") as File).name).toBe("scheme.pdf");
-  expect(await screen.findByRole("status")).toHaveTextContent("Added. The AI is reading it.");
+  expect(await screen.findByRole("status")).toHaveTextContent("Added. Avora is reading it.");
   // Editing a field starts a fresh attempt.
   fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Next" } });
   expect(screen.queryByRole("status")).not.toBeInTheDocument();
@@ -515,7 +515,7 @@ test("the detail page polls while the paper is read, then stops", async () => {
     await screen.findByText("Reading the paper…", { selector: "p.text-ink-500" }),
   ).toBeInTheDocument();
   await vi.advanceTimersByTimeAsync(3100);
-  expect(await screen.findByText(/can't be edited/)).toBeInTheDocument();
+  expect(await screen.findByText(/If a question was misread/)).toBeInTheDocument();
   const after = reads;
   await vi.advanceTimersByTimeAsync(10000);
   expect(reads).toBe(after);

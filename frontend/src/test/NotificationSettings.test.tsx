@@ -117,7 +117,7 @@ test("a parent's number is saved against the parent, and an opt-out is said plai
     "PUT /students/4/contacts": () => contact(),
   });
   mount(<StudentContacts studentId={4} />);
-  expect(await screen.findByText(/Opted out — they asked us to stop/)).toBeInTheDocument();
+  expect(await screen.findByText(/Stopped: they asked for no messages/)).toBeInTheDocument();
   const email = screen.getByLabelText("Email for Mona");
   fireEvent.change(email, { target: { value: "mona@example.com" } });
   fireEvent.submit(email.closest("form")!);

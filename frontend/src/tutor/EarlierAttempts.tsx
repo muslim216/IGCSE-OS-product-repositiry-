@@ -12,13 +12,13 @@ import { formatDate } from "../lib/dates";
 function earlierAttemptLine(redo: AttemptRedo): string {
   const { previous_final_marks: got, previous_max_marks: max } = redo;
   if (got === null || max === null) {
-    return "Earlier attempt was not fully marked — no longer counts";
+    return "Earlier attempt, not fully marked. It no longer counts.";
   }
   const { previous_questions_marked: marked, previous_question_count: total } = redo;
   if (marked < total) {
-    return `Earlier attempt: ${got} of ${max} on the ${marked} of ${total} questions marked — no longer counts`;
+    return `Earlier attempt: ${got} of ${max} on the ${marked} of ${total} questions marked. It no longer counts.`;
   }
-  return `Earlier attempt: ${got} of ${max} — no longer counts`;
+  return `Earlier attempt: ${got} of ${max}. It no longer counts.`;
 }
 
 /**
@@ -49,8 +49,7 @@ export function EarlierAttempts({ studentId }: Readonly<{ studentId: number }>) 
           Attempts set aside
         </h2>
         <p className="mt-1 max-w-prose text-sm text-ink-500">
-          Work you let this student hand in again. The earlier marks are kept on record and do not
-          count toward readiness.
+          Work you let this student hand in again. The earlier marks are kept, but don't count.
         </p>
         <ul className="mt-4 divide-y divide-line">
           {redos.data.map((redo) => (

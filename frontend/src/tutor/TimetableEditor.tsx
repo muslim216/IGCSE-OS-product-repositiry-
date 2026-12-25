@@ -125,7 +125,7 @@ export default function TimetableEditor({
         <SectionCard>
           <EmptyState
             title="No lessons scheduled"
-            hint="Add the weekly slots below and students see them on their dashboard."
+            hint="Add the weekly lessons below. Students see them on their home page."
           />
         </SectionCard>
       )}

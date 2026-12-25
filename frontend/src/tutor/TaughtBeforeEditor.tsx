@@ -382,9 +382,7 @@ export default function TaughtBeforeEditor({
   return (
     <div>
       <p className="max-w-2xl text-sm text-ink-500">
-        Topics ticked here count as already taught, so coverage starts correct and the teaching plan
-        drafts from what is left. Topics taught in a recorded lesson are ticked for you. Tick
-        anything else the class covered before Avora.
+        Tick what this class covered before Avora. Your plan starts from the rest.
       </p>
       <p role="status" className="mt-2 text-sm text-ink-700">
         {summary}
@@ -397,7 +395,7 @@ export default function TaughtBeforeEditor({
 
       {groups.length === 0 ? (
         <p className="mt-4 text-sm text-ink-500">
-          There is no syllabus tree for this subject yet, so there is nothing to tick.{" "}
+          This subject has no syllabus yet, so there is nothing to tick.{" "}
           <Link
             to={subjectSetupPath("syllabus", subjectId)}
             className="text-brand-600 hover:underline"
@@ -447,7 +445,7 @@ export default function TaughtBeforeEditor({
 
           {actions(false)}
           <p id={helpId} className="mt-2 text-xs text-ink-500">
-            Starting fresh saves that nothing was taught before Avora and clears your ticks.
+            Starting fresh clears your ticks.
           </p>
         </>
       )}

@@ -14,7 +14,7 @@ export function friendlyError(err: unknown, fallback = "Something went wrong. Tr
   // Refused before sending: the message already names the file and the limit.
   if (err instanceof UploadRefused) return err.message;
   if (isAbort(err)) {
-    return "Upload cancelled. Your files are still here — press the button to send them again.";
+    return "Upload cancelled. Your files are still here. Press the button to send them again.";
   }
   if (err instanceof ApiError) {
     // Turned away under load (`CAP-16`): a moment's wait fixes it. Matched on

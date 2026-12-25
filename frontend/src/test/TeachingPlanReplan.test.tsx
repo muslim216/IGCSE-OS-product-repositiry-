@@ -127,7 +127,7 @@ test("a class with unrecorded lessons gets a plain banner and a Re-plan button",
 test("a plan with no progress block shows no banner", async () => {
   stub({ accepted: plan(), progress: null });
   renderView();
-  await screen.findByText("Live plan");
+  await screen.findByText("Your plan");
   expect(screen.queryByText(/haven't been recorded/)).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Re-plan" })).not.toBeInTheDocument();
 });
@@ -135,7 +135,7 @@ test("a plan with no progress block shows no banner", async () => {
 test("no gap, no banner; no accepted plan, no banner", async () => {
   stub({ accepted: plan(), progress: progress(0) });
   renderView();
-  await screen.findByText("Live plan");
+  await screen.findByText("Your plan");
   expect(screen.queryByRole("button", { name: "Re-plan" })).not.toBeInTheDocument();
 });
 
@@ -237,7 +237,7 @@ test("an unknown reflow status renders nothing", async () => {
     accepted: plan({ outcome: outcome({ status: "mystery", at: "2026-10-01T12:00:00Z" }) }),
   });
   renderView();
-  await screen.findByText("Live plan");
+  await screen.findByText("Your plan");
   // The reflow note's words; the status line's "The syllabus finishes" is not one.
   expect(screen.queryByText(/syllabus chang/)).not.toBeInTheDocument();
   expect(spoken()).toEqual([]);

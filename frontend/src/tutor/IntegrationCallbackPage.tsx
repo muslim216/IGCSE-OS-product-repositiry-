@@ -35,7 +35,7 @@ export default function IntegrationCallbackPage() {
     !isProvider(provider)
       ? "That isn't a connection we know about."
       : denied
-        ? `${label} said no — nothing was connected. You can try again from Settings.`
+        ? `${label} said no, so nothing was connected. You can try again from Settings.`
         : !code || !state
           ? `${label} didn't send back what we need. Try connecting again from Settings.`
           : sessionStorage.getItem(stateKey(provider)) !== state

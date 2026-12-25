@@ -97,7 +97,7 @@ function planPosition(plan: PlanFacts): string {
 
 function PlanRows({ plan }: { plan: PlanFacts | null | undefined }) {
   if (!plan) {
-    return <Row label="Teaching plan">No accepted plan for this class</Row>;
+    return <Row label="Teaching plan">No teaching plan in use for this class</Row>;
   }
   const next = chapterName(plan.next_chapter);
   return (
@@ -131,7 +131,7 @@ function TutorClass({ c }: { c: TutorClassFacts }) {
   return (
     <ClassCard title={c.group_name} subtitle={c.subject_name}>
       <PlanRows plan={c.plan} />
-      <Row label="Learners">
+      <Row label="Students">
         {measured.length > 0 ? (
           <span className="flex flex-wrap justify-end gap-x-3 gap-y-1">
             {measured.map((v) => (
