@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
-import { useIsMutating, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { useMutationState, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { friendlyError } from "./errors";
+import { isAbort } from "./uploadRefused";
 
 const UNSENT = "unsent-work";
 
@@ -83,9 +85,36 @@ export function useUnsentWork<T extends Work>(
   // The page holds everything still meanwhile, so what is cleared at the end is
   // exactly what was sent.
   const sendKey = [UNSENT, kind, id];
-  const sending = useIsMutating({ mutationKey: sendKey, exact: true }) > 0;
+  const lastSend = useMutationState({
+    filters: { mutationKey: sendKey, exact: true },
+    select: (send) => send.state,
+  }).at(-1);
+  const sending = lastSend?.status === "pending";
+  // Read from the same place, so a send that fails after the student has left is
+  // still explained on the page they come back to.
+  const failure = lastSend?.status === "error" ? lastSend.error : null;
 
-  return { work, change, clear, unsent: hasWork(work), pickerKey: cleared, sendKey, sending };
+  return {
+    work,
+    change,
+    clear,
+    unsent: hasWork(work),
+    pickerKey: cleared,
+    sendKey,
+    sending,
+    failure,
+  };
+}
+
+/** What to say about a send that did not arrive, or null. A cancel on this page
+    is already explained by `UploadStatus`; one from an earlier visit means the
+    student left while their photos were still going. */
+export function sendProblem(failure: Error | null, cancelledHere: boolean, fallback: string) {
+  if (!failure) return null;
+  if (!isAbort(failure)) return friendlyError(failure, fallback);
+  return cancelledHere
+    ? null
+    : "This wasn't sent, because you left the page while it was going. Press the button to send it.";
 }
 
 function keptWork<T>(queryClient: QueryClient, kind: string, id: number) {

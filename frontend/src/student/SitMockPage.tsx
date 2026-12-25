@@ -8,12 +8,10 @@ import { ApiError } from "../api/client";
 import { useMyTimezone } from "../auth/AuthContext";
 import { Button, Field, FileInput, Textarea, UploadStatus } from "../components/controls";
 import { useFocusSubmitOnFailure, useUpload } from "../lib/photoUpload";
-import { isAbort } from "../lib/uploadRefused";
 import { ErrorState, NotFoundState, PageHeader, PageSkeleton } from "../components/page";
 import { SectionCard } from "../components/ui";
 import { formatDateTime } from "../lib/dates";
-import { friendlyError } from "../lib/errors";
-import { useUnsentWork } from "../lib/unsentWork";
+import { sendProblem, useUnsentWork } from "../lib/unsentWork";
 
 const BACK = { to: "/student/mocks", label: "Mocks" };
 
@@ -84,7 +82,7 @@ function SitMock({ id }: Readonly<{ id: number }>) {
     return () => clearInterval(t);
   }, []);
 
-  const { work, change, clear, unsent, pickerKey, sendKey, sending } = useUnsentWork(
+  const { work, change, clear, unsent, pickerKey, sendKey, sending, failure } = useUnsentWork(
     "mock",
     id,
     () => ({
@@ -92,7 +90,6 @@ function SitMock({ id }: Readonly<{ id: number }>) {
       typed: "",
     }),
   );
-  const [error, setError] = useState<string | null>(null);
 
   const up = useUpload();
   const submit = useMutation({
@@ -103,16 +100,18 @@ function SitMock({ id }: Readonly<{ id: number }>) {
       clear();
       queryClient.invalidateQueries({ queryKey: ["my-mock-submission", id] });
     },
-    onError: (err) =>
-      setError(
-        isAbort(err) ? null : friendlyError(err, "Your answers couldn't be handed in. Try again."),
-      ),
+    // It may have arrived even so, when only the answer was lost.
+    onError: () => queryClient.invalidateQueries({ queryKey: ["my-mock-submission", id] }),
   });
+  const error = sendProblem(
+    failure,
+    up.cancelled,
+    "Your answers couldn't be handed in. Try again.",
+  );
   useFocusSubmitOnFailure(up, submit.isPending);
 
   function onSubmit(e: FormEvent) {
     e.preventDefault();
-    setError(null);
     if (unsent) submit.mutate(work);
   }
 

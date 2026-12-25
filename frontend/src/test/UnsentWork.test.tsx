@@ -65,8 +65,8 @@ const page = (name: string) => new File([name], name, { type: "application/pdf" 
 const add = (input: HTMLElement, ...files: File[]) =>
   fireEvent.change(input, { target: { files } });
 
-/** An upload that has left the phone and is waiting for the server. */
-function slowServer() {
+/** An upload that has left the phone, all of it or half, and is waiting. */
+function slowServer({ status = 200, sent = 1 } = {}) {
   let answerNow = () => {};
   vi.stubGlobal(
     "XMLHttpRequest",
@@ -75,14 +75,17 @@ function slowServer() {
       status = 0;
       responseText = "";
       onload?: () => void;
+      onabort?: () => void;
       open = vi.fn();
       setRequestHeader = vi.fn();
-      abort = vi.fn();
+      abort() {
+        this.onabort?.();
+      }
       send() {
-        this.upload.onprogress?.({ lengthComputable: true, loaded: 1, total: 1 });
-        this.upload.onload?.();
+        this.upload.onprogress?.({ lengthComputable: true, loaded: sent, total: 1 });
+        if (sent === 1) this.upload.onload?.();
         answerNow = () => {
-          this.status = 200;
+          this.status = status;
           this.responseText = JSON.stringify(NOT_SENT);
           this.onload?.();
         };
@@ -183,6 +186,45 @@ test.each([
   await photos();
   expect(screen.getByText("1.pdf")).toBeInTheDocument();
   expect(screen.getByText("2.pdf")).toBeInTheDocument();
+  expect(screen.getByRole("alert")).toHaveTextContent("Something went wrong on our side");
+});
+
+test.each([
+  ["homework", "/student/homework/4", "Submit work"],
+  ["a mock", "/student/mocks/4", "Hand in"],
+  ["a past paper", "/student/past-papers/4", "Hand in"],
+])("%s that fails after leaving says so on the way back", async (_, path, button) => {
+  const serverAnswers = slowServer({ status: 500 });
+  start(path);
+  add(await photos(), page("1.pdf"));
+  await waitFor(() => expect(screen.getByRole("button", { name: button })).toBeEnabled());
+  fireEvent.click(screen.getByRole("button", { name: button }));
+  await waitFor(() => expect(screen.getAllByText("Processing").length).toBeGreaterThan(0));
+  go("Away");
+  await serverAnswers();
+  go("Back to it");
+
+  expect(await screen.findByRole("alert")).toHaveTextContent("Something went wrong on our side");
+  expect(screen.getByText("1.pdf")).toBeInTheDocument();
+  // Sending again takes the old message away at once.
+  fireEvent.click(screen.getByRole("button", { name: button }));
+  await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
+});
+
+test("leaving half-way through sending says it was not sent, and why", async () => {
+  slowServer({ sent: 0.5 });
+  start("/student/homework/4");
+  add(await photos(), page("1.pdf"));
+  fireEvent.click(screen.getByRole("button", { name: "Submit work" }));
+  await waitFor(() => expect(screen.getAllByText(/50/).length).toBeGreaterThan(0));
+  go("Away");
+  go("Back to it");
+
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "This wasn't sent, because you left the page while it was going.",
+  );
+  expect(screen.getByText("1.pdf")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Submit work" })).toBeEnabled();
 });
 
 test("what comes back is what is sent, every page in order", async () => {
