@@ -1,6 +1,7 @@
-"""WS2: the auto-marking trust model — confident scheme-backed marks count
-without a tutor, everything else queues for review, overrides are audited, and
-a student can contest any mark that counted."""
+"""WS2: the auto-marking trust model — a confident scheme-backed mark is
+pre-filled and waits for the tutor's sign-off, or counts by itself where
+`marks_count_at_once` turns that on. Everything else queues for review,
+overrides are audited, and a student can contest any mark that counted."""
 
 import pytest
 from sqlalchemy import select
