@@ -10,7 +10,6 @@ from app.db import async_session
 from app.models import (
     AiFeature,
     AiUsageEvent,
-    AttemptRedo,
     Base,
     DataExport,
     DataExportStatus,
@@ -494,43 +493,6 @@ async def test_a_parent_copy_of_a_redone_attempt_leaves_out_the_tutors_mark_chan
         assert "override_audit" not in mark
     assert "override_audit" not in raw_kept
     assert all("remark_request" in mark for mark in kept[0]["record"]["marks"])
-    # The rest of the record is still there.
-    first, original = kept[0]["record"]["marks"][0], full[0]["record"]["marks"][0]
-    assert {k: v for k, v in original.items() if k != "override_audit"} == first
-    assert kept[0]["record"]["submission"] == full[0]["record"]["submission"]
     # The stored record is untouched.
     assert (await _only_redo()).record == stored
     assert stored["marks"][0]["override_audit"] == carried.audit
-
-
-async def test_a_parent_copy_builds_from_a_redo_record_of_an_unexpected_shape(homework_attempt):
-    a = homework_attempt
-    assert (await _redo(a)).status_code == 201
-    shapes = [
-        {},
-        {"marks": None},
-        {"marks": []},
-        {"marks": [1, "x", None, {"id": 3}, {"id": 4, "override_audit": [{"reason": "r"}]}]},
-        [],
-        "text",
-    ]
-    async with async_session() as session:
-        base = await session.scalar(select(AttemptRedo))
-        for shape in shapes:
-            session.add(
-                AttemptRedo(
-                    organization_id=base.organization_id,
-                    work_id=base.work_id,
-                    student_id=base.student_id,
-                    allowed_by_id=base.allowed_by_id,
-                    previous_submission_id=base.previous_submission_id,
-                    record=shape,
-                )
-            )
-        await session.commit()
-        student = await session.get(User, base.student_id)
-        data, _ = await data_export.collect(session, student, "parent")
-    records = [r["record"] for r in data["tables"]["attempt_redos"]]
-    assert len(records) == 1 + len(shapes)
-    odd = next(r for r in records if isinstance(r, dict) and len(r.get("marks") or []) == 5)
-    assert odd["marks"] == [1, "x", None, {"id": 3}, {"id": 4}]

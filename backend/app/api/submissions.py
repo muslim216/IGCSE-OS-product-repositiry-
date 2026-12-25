@@ -16,6 +16,7 @@ from app.api.deps import (
 )
 from app.api.file_responses import FILE_RESPONSES, proxied_file
 from app.models import (
+    PUBLIC_STATUS,
     SETTLED_STATUSES,
     AssessableWork,
     Assignment,
@@ -84,25 +85,6 @@ from app.services.submission_kind import HOMEWORK, MOCK, PAST_PAPER, kind_of
 from app.services.work import parent_of
 
 router = APIRouter(tags=["submissions"])
-
-# What a student is told about a submission's state. Lifecycle only: they never
-# see the AI's drafts or its uncertainty, so `needs_review` — which is a queue
-# position for the tutor, not a fact about the work — reads as "being marked"
-# like every other in-flight state.
-#
-# Module level because two endpoints now map it. It was inline in _student_view
-# while that was the only reader; the student home reads the whole list at once
-# and cannot afford _student_view's per-assignment queries, so it derives the
-# same values in bulk — from this one table rather than a second copy of it.
-PUBLIC_STATUS: dict[SubmissionStatus, str] = {
-    SubmissionStatus.submitted: "submitted",
-    SubmissionStatus.marking: "being_marked",
-    SubmissionStatus.ai_marked: "being_marked",
-    SubmissionStatus.ai_failed: "being_marked",
-    SubmissionStatus.needs_review: "being_marked",
-    SubmissionStatus.auto_finalized: "marked",
-    SubmissionStatus.finalized: "marked",
-}
 
 
 async def _tutor_owns(db, user: User, submission: Submission) -> bool:

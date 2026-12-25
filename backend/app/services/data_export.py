@@ -1,7 +1,8 @@
 """A child's data as a ZIP (launch audit P-3, part 2 of 3).
 
 `data.json` holds every row Avora keeps about one student; `files/<submission_id>/`
-holds every page they handed in. The ZIP is built on disk, never in memory
+holds every page they handed in. A parent's copy holds what the family can see on
+screen, plus their own words. The ZIP is built on disk, never in memory
 (`BE-13`), uploaded under a server-generated key (`SEC-16`), and deleted seven
 days after it is ready.
 
@@ -9,7 +10,8 @@ What is collected is a list, not a scan, so a new table is a decision rather tha
 an accident: `EXPORTED` names every table that goes in and `NOT_EXPORTED` names
 every table that holds a student key and stays out, each with its reason.
 `tests/test_data_export.py` fails on a table with a student key in neither, which
-is how the next one gets noticed.
+is how the next one gets noticed. The same goes for a parent's copy: every
+exported table is in exactly one of the three `PARENT_` sets below.
 """
 
 import asyncio
@@ -30,6 +32,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import object_mapper
 
 from app.models import (
+    PUBLIC_STATUS,
+    SETTLED_STATUSES,
     AiUsageEvent,
     AssessmentScore,
     AttemptRedo,
@@ -75,6 +79,9 @@ from app.models import (
     WeeklySend,
 )
 from app.services import storage
+from app.services.attempt_redo_record import questions_by_mark
+from app.services.evidence import COUNTS_FOR_READINESS
+from app.services.submission_kind import SubmissionKind, kind_of
 from app.workers.jobs import enqueue
 
 log = logging.getLogger(__name__)
@@ -98,8 +105,8 @@ class ExportLimitReached(Exception):
 #: parameters, and years of marks on one child can pass that.
 ID_CHUNK = 5000
 
-#: What a parent's copy leaves out: the tutor's private working material. The
-#: tutor's and an admin's copy hold everything.
+#: What a parent's copy leaves out: the tutor's working material, and anything
+#: no family screen shows. The tutor's and an admin's copy hold everything.
 PARENT_EXCLUDED: frozenset[str] = frozenset(
     {
         "tutor_notes",
@@ -107,15 +114,105 @@ PARENT_EXCLUDED: frozenset[str] = frozenset(
         "tutor_observations",
         "lesson_observations",
         "mark_override_audit",
+        "mistakes",
+        "mistake_topics",
         "mistake_revision_audit",
+        "custom_criterion_score_audit",
         "ai_usage_events",
     }
 )
 
-#: Fields a parent's copy leaves out of each mark inside an `attempt_redos`
-#: record. A redo moves the tutor's mark-change rows into the record, so the
-#: record holds what `mark_override_audit` (above) is kept from a parent.
-PARENT_EXCLUDED_IN_REDO: tuple[str, ...] = ("override_audit",)
+#: In a parent's copy only for work the tutor has returned (`SETTLED_STATUSES`).
+PARENT_SETTLED_ONLY: frozenset[str] = frozenset({"question_marks"})
+
+#: In a parent's copy whatever state the work is in. `PARENT_COLUMNS`,
+#: `_for_parent` and the row filters in `collect` still trim some of them.
+PARENT_WHOLE: frozenset[str] = frozenset(
+    {
+        "student_profiles",
+        "student_subjects",
+        "lesson_attendance",
+        "submissions",
+        "submission_files",
+        "remark_requests",
+        "attempt_redos",
+        "evidence",
+        "assessment_scores",
+        "past_paper_attempts",
+        "factor_evaluations",
+        "readiness_snapshots",
+        "reports",
+        "narratives",
+        "custom_criterion_scores",
+        "mock_openings",
+        "group_members",
+        "group_removals",
+        "parent_links",
+        "parent_link_removals",
+        "meeting_participants",
+        "notifications",
+        "contact_points",
+        "notification_preferences",
+        "dismissed_prompts",
+        "weekly_sends",
+    }
+)
+
+#: A parent's copy of these tables keeps these columns only, so a new column
+#: stays out until it is added here. A mark keeps what the student's own page
+#: shows (`StudentMarkRow`) and the ids that say which question it is.
+PARENT_COLUMNS: dict[str, tuple[str, ...]] = {
+    "question_marks": (
+        "id",
+        "submission_id",
+        "question_id",
+        "mock_question_id",
+        "past_paper_question_id",
+        "final_marks",
+        "final_feedback",
+    ),
+    "submissions": (
+        "id",
+        "work_id",
+        "student_id",
+        "timed",
+        "time_taken_minutes",
+        "measured_minutes",
+        "submitted_late",
+        "attempted_at",
+        "status",
+        "typed_answer",
+        "submitted_at",
+        "finalized_at",
+        "created_at",
+    ),
+    "readiness_snapshots": (
+        "id",
+        "evaluation_run_id",
+        "student_id",
+        "subject_id",
+        "status",
+        "score",
+        "predicted_grade",
+        "weak_topics",
+        "rationale",
+        "recommended_revision",
+        "created_at",
+    ),
+}
+
+#: What a parent's copy keeps of an `attempt_redos` record (its shape is
+#: `services/attempt_redo_record.py`), and what it adds when the attempt had
+#: been returned.
+_REDO_KEEPS = ("version", "kind", "work", "submission", "files", "marks", "mock_opening")
+_REDO_KEEPS_RETURNED = ("evidence", "past_paper_attempt")
+
+#: Of each mark inside such a record: the family's own request, and which
+#: question it is about.
+_REDO_MARK_KEEPS = ("question", "remark_request")
+
+_RETURNED = tuple(status.value for status in SETTLED_STATUSES)
+_WORDING = {status.value: wording for status, wording in PUBLIC_STATUS.items()}
 
 #: Columns left out of every copy. A storage key is an internal address; the
 #: page itself is in files/. `suggested_student_id` names a *different*
@@ -256,17 +353,79 @@ def _convert(objects: dict[str, list[object]]) -> dict[str, list[dict]]:
     return {name: [_row(o) for o in found] for name, found in objects.items()}
 
 
-def _strip_redo_records(tables: dict[str, list[dict]]) -> None:
-    """Drop `PARENT_EXCLUDED_IN_REDO` from each mark of each redo record, in
-    the plain dicts only (the stored record is never touched). Any other shape
-    is left as it is."""
-    for redo in tables.get("attempt_redos", []):
-        record = redo.get("record")
-        marks = record.get("marks") if isinstance(record, dict) else None
-        for mark in marks if isinstance(marks, list) else []:
-            if isinstance(mark, dict):
-                for key in PARENT_EXCLUDED_IN_REDO:
-                    mark.pop(key, None)
+def _keep(row: dict, names: tuple[str, ...]) -> dict:
+    return {name: value for name, value in row.items() if name in names}
+
+
+def _submission_for_parent(row: dict) -> dict:
+    """The columns decided for a parent, with the state in the words the
+    student is shown (`PUBLIC_STATUS`)."""
+    kept = _keep(row, (*PARENT_COLUMNS["submissions"], "self_declared"))
+    if "status" in kept:
+        kept["status"] = _WORDING.get(kept["status"])
+    return kept
+
+
+def _redo_for_parent(redo: dict) -> dict:
+    """An attempt the tutor set aside, trimmed as the live tables are. Marks,
+    and all that is worked out from them, stay only when the attempt had been
+    returned; the typed answer and any re-mark request always do, because this
+    record is the only copy. Anything of an unknown shape is left out."""
+    record = redo["record"] if isinstance(redo["record"], dict) else {}
+    submission = record.get("submission")
+    submission = submission if isinstance(submission, dict) else {}
+    returned = submission.get("status") in _RETURNED
+    kept = _keep(record, _REDO_KEEPS + (_REDO_KEEPS_RETURNED if returned else ()))
+    if "submission" in kept:
+        kept["submission"] = _submission_for_parent(submission)
+    if "marks" in kept:
+        names = _REDO_MARK_KEEPS + (PARENT_COLUMNS["question_marks"] if returned else ())
+        marks = kept["marks"] if isinstance(kept["marks"], list) else []
+        kept["marks"] = [
+            _keep(mark, names)
+            for mark in marks
+            if isinstance(mark, dict) and (returned or mark.get("remark_request"))
+        ]
+    totals = () if returned else ("previous_final_marks", "previous_max_marks")
+    return {**{k: v for k, v in redo.items() if k not in totals}, "record": kept}
+
+
+def _for_parent(tables: dict[str, list[dict]], asked_about: dict[int, dict]) -> None:
+    """Trim the plain dicts to what a parent's copy keeps; the stored rows are
+    never touched. `asked_about` says where each contested mark is, because the
+    mark itself may not be in the file."""
+    for name in ("question_marks", "readiness_snapshots"):
+        tables[name] = [_keep(row, PARENT_COLUMNS[name]) for row in tables[name]]
+    tables["submissions"] = [_submission_for_parent(row) for row in tables["submissions"]]
+    tables["attempt_redos"] = [_redo_for_parent(row) for row in tables["attempt_redos"]]
+    tables["remark_requests"] = [
+        {**row, **asked_about[row["question_mark_id"]]} for row in tables["remark_requests"]
+    ]
+
+
+async def _asked_about(
+    session: AsyncSession,
+    submissions: list[Submission],
+    marks: list[QuestionMark],
+    remarks: list[RemarkRequest],
+) -> dict[int, dict]:
+    """The submission and question number behind each contested mark, by mark id."""
+    contested = {remark.question_mark_id for remark in remarks}
+    kinds = {submission.id: kind_of(submission) for submission in submissions}
+    by_kind: dict[SubmissionKind, list[QuestionMark]] = {}
+    for mark in marks:
+        if mark.id in contested:
+            by_kind.setdefault(kinds[mark.submission_id], []).append(mark)
+    found: dict[int, dict] = {}
+    for kind, asked in by_kind.items():
+        questions = await questions_by_mark(session, kind, asked)
+        for mark in asked:
+            question = questions[mark.id]
+            found[mark.id] = {
+                "submission_id": mark.submission_id,
+                "question_number": question.number if question is not None else None,
+            }
+    return found
 
 
 async def _rows(
@@ -304,31 +463,40 @@ async def collect(
     requester may have them (`SEC-7`); nothing here takes an id from a request.
     """
     parent = audience == "parent"
-    objects: dict[str, list[object]] = {}
+    # A parent sees only the reports written for parents and finished, and the
+    # evidence the family's screens show.
+    parent_rows: dict[type, tuple] = {
+        Report: (Report.audience == ReportAudience.parent, Report.status == ReportStatus.ready),
+        Evidence: (COUNTS_FOR_READINESS,),
+    }
+    objects: dict[str, list] = {}
     for model, column in _BY_STUDENT:
         name = model.__tablename__  # type: ignore[attr-defined]
         if parent and name in PARENT_EXCLUDED:
             continue
-        # A parent sees only the reports written for parents and finished.
-        extra = (
-            (Report.audience == ReportAudience.parent, Report.status == ReportStatus.ready)
-            if parent and model is Report
-            else ()
-        )
+        extra = parent_rows.get(model, ()) if parent else ()
         objects[name] = await _rows(session, model, column, student.id, *extra)
 
-    submission_ids = [s.id for s in objects["submissions"]]  # type: ignore[attr-defined]
-    files = await _rows_in(session, SubmissionFile, "submission_id", submission_ids)
-    marks = await _rows_in(session, QuestionMark, "submission_id", submission_ids)
-    mark_ids = [m.id for m in marks]  # type: ignore[attr-defined]
-    mistake_ids = [m.id for m in objects["mistakes"]]  # type: ignore[attr-defined]
+    submissions = objects["submissions"]
+    files = await _rows_in(session, SubmissionFile, "submission_id", [s.id for s in submissions])
+    marks: list = await _rows_in(
+        session, QuestionMark, "submission_id", [s.id for s in submissions]
+    )
+    mark_ids = [m.id for m in marks]
+    # Read by every mark, returned or not: a request is the family's own words.
+    remarks: list = await _rows_in(session, RemarkRequest, "question_mark_id", mark_ids)
     objects["submission_files"] = files
     objects["question_marks"] = marks
-    objects["remark_requests"] = await _rows_in(
-        session, RemarkRequest, "question_mark_id", mark_ids
-    )
-    objects["mistake_topics"] = await _rows_in(session, MistakeTopic, "mistake_id", mistake_ids)
-    if not parent:
+    objects["remark_requests"] = remarks
+    asked_about: dict[int, dict] = {}
+    if parent:
+        returned = {s.id for s in submissions if s.status in SETTLED_STATUSES}
+        for name in PARENT_SETTLED_ONLY:
+            objects[name] = [row for row in objects[name] if row.submission_id in returned]
+        asked_about = await _asked_about(session, submissions, marks, remarks)
+    else:
+        mistake_ids = [m.id for m in objects["mistakes"]]
+        objects["mistake_topics"] = await _rows_in(session, MistakeTopic, "mistake_id", mistake_ids)
         objects["mark_override_audit"] = await _rows_in(
             session, MarkOverrideAudit, "question_mark_id", mark_ids
         )
@@ -341,8 +509,14 @@ async def collect(
         for f in files
     ]
     tables = await asyncio.to_thread(_convert, objects)
+    notes = [
+        "Rows are as Avora stores them. Fields under `self_declared` were typed in "
+        "by the student or their parent and Avora cannot check them.",
+        "Pages handed in are in the files/ folder, under the submission they belong to.",
+    ]
     if parent:
-        _strip_redo_records(tables)
+        await asyncio.to_thread(_for_parent, tables, asked_about)
+        notes.append("Marks your tutor has not returned yet are not in this file.")
     profile = {
         key: _plain(getattr(student, key))
         for key in ("id", "name", "email", "username", "role", "time_zone", "created_at")
@@ -353,11 +527,7 @@ async def collect(
             "student_id": student.id,
             "audience": audience,
             "generated_at": datetime.now(timezone.utc).isoformat(),
-            "notes": [
-                "Rows are as Avora stores them. Fields under `self_declared` were typed in "
-                "by the student or their parent and Avora cannot check them.",
-                "Pages handed in are in the files/ folder, under the submission they belong to.",
-            ],
+            "notes": notes,
         },
         "profile": profile,
         "tables": tables,
