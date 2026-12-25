@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { Link, MemoryRouter, Route, Routes } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import SubmissionReviewPage from "../tutor/SubmissionReviewPage";
@@ -14,6 +14,7 @@ const FIRST_PAGES = "2026-06-01T10:00:00Z";
 const NEW_PAGES = "2026-06-01T11:00:00Z";
 const CHANGED = "This work has changed since you opened it. Check it again before you return it.";
 const NEW_MARKS = "This work changed while you had it open. Check the marks, then return.";
+const BUSY = "This work is being changed by something else right now. Try again in a moment.";
 const RETURNED = "Marks returned to Sara. They can see them now.";
 
 interface Sent {
@@ -38,6 +39,8 @@ let writes: { verb: string; path: string; version: string | null; body: Sent[] |
 /** Runs once a write is stored and before its answer is sent. */
 let afterWrite: (verb: string) => void | Promise<void>;
 let sendsVersion: boolean;
+/** Another writer holds the work for a moment. */
+let busy: boolean;
 
 function mark(overrides: Partial<MarkRow> & { question_id: number }): MarkRow {
   return {
@@ -121,6 +124,7 @@ function save(w: Work, rows: Sent[]) {
 }
 
 function refusal(w: Work, verb: string, version: string | null): [number, string] | null {
+  if (busy) return [409, BUSY];
   if (w.status === "finalized") return [409, "This submission is already finalized"];
   if (sendsVersion && version !== versionOf(w)) return [409, CHANGED];
   if (verb !== "POST") return null;
@@ -137,6 +141,7 @@ beforeEach(() => {
   writes = [];
   afterWrite = () => {};
   sendsVersion = true;
+  busy = false;
   vi.stubGlobal(
     "fetch",
     vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -180,6 +185,7 @@ function renderPage(entry = "/tutor/submissions/1") {
   return render(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[entry]}>
+        <Link to="/tutor/submissions/2?queue=review">Omar&apos;s work</Link>
         <Routes>
           <Route path="/tutor/submissions/:submissionId" element={<SubmissionReviewPage />} />
           <Route path="/tutor/review" element={<p>Work to check</p>} />
@@ -317,9 +323,61 @@ test("new pages drop the marks entered for the old ones, and say that", async ()
   expect(screen.getByRole("alert")).toHaveTextContent("The marks you entered were for the old");
   press("Save draft");
   await waitFor(() => expect(works[1].marks[0].final_marks).toBe(4));
-  await waitFor(() => expect(screen.getByRole("button", { name: "Save draft" })).toBeEnabled());
+  await waitFor(() => expect(closingAsks()).toBe(false));
   expect(screen.getByRole("alert")).toHaveTextContent("Sara sent new pages.");
   expect(screen.getByRole("button", { name: "Return marks" })).toBeDisabled();
+});
+
+test("new pages after a saved draft say the saved marks were for the old ones", async () => {
+  addWork(1, "Sara", [mark({ question_id: 1 })]);
+  renderPage();
+  await screen.findByText("Sara-first.pdf");
+  fireEvent.click(pick(1, 2));
+  press("Save draft");
+  await waitFor(() => expect(closingAsks()).toBe(false));
+
+  change(1, { submitted_at: NEW_PAGES, marks: [mark({ question_id: 1 })] });
+  await refetch();
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "Sara sent new pages. The marks you entered were for the old ones.",
+  );
+
+  // Said once: the next new pages took nothing of the tutor's with them.
+  press("Got it");
+  change(1, { submitted_at: "2026-06-01T12:00:00Z" });
+  await refetch();
+  expect(await screen.findByRole("alert")).toHaveTextContent(/^Sara sent new pages\.$/);
+});
+
+test("a save that lands after moving on says nothing about the next student", async () => {
+  addWork(1, "Sara", [mark({ question_id: 1, max_marks: 20, final_marks: 18 })]);
+  addWork(2, "Omar", [mark({ question_id: 1 })]);
+  vi.stubGlobal("confirm", () => true);
+  let land = () => {};
+  afterWrite = () => new Promise((done) => (land = done));
+  renderPage("/tutor/submissions/1?queue=review");
+  type(await screen.findByRole("spinbutton", { name: "Marks" }), "");
+  press("Save draft");
+  await waitFor(() => expect(puts()).toHaveLength(1));
+  fireEvent.click(screen.getByRole("link", { name: "Omar's work" }));
+  await screen.findByText("Omar-first.pdf");
+  await act(async () => {
+    land();
+    await drawn();
+  });
+
+  change(2, { submitted_at: NEW_PAGES });
+  await refetch(2);
+  expect(await screen.findByRole("alert")).toHaveTextContent(/^Omar sent new pages\.$/);
+});
+
+test("with nothing changed there is no draft to save", async () => {
+  addWork(1, "Sara", [mark({ question_id: 1, final_marks: 2 })]);
+  renderPage();
+  await screen.findByText("2/5");
+  expect(screen.getByRole("button", { name: "Save draft" })).toBeDisabled();
+  fireEvent.click(pick(1, 3));
+  expect(screen.getByRole("button", { name: "Save draft" })).toBeEnabled();
 });
 
 test("marks for the new pages, after Got it, are announced in their turn", async () => {
@@ -484,7 +542,7 @@ test("the tutor's own save is not announced as new marks", async () => {
   fireEvent.click(pick(1, 5));
   press("Save draft");
   await waitFor(() => expect(works[1].marks[0].final_marks).toBe(5));
-  await waitFor(() => expect(screen.getByRole("button", { name: "Save draft" })).toBeEnabled());
+  await waitFor(() => expect(screen.getByRole("button", { name: "Return marks" })).toBeEnabled());
   await refetch();
   expect([...said]).toEqual([]);
   expect(screen.getByText("5/5")).toBeInTheDocument();
@@ -502,7 +560,7 @@ test("a read that shows the tutor's save before its answer arrives is not news e
   await waitFor(() => expect(works[1].marks[0].final_marks).toBe(5));
   await refetch();
   answer();
-  await waitFor(() => expect(screen.getByRole("button", { name: "Save draft" })).toBeEnabled());
+  await waitFor(() => expect(screen.getByRole("button", { name: "Return marks" })).toBeEnabled());
   expect([...said]).toEqual([]);
 });
 
@@ -522,7 +580,7 @@ test("a slow read that began before the save does not undo it on screen", async 
   fireEvent.click(pick(1, 5));
   press("Save draft");
   await waitFor(() => expect(works[1].marks[0].final_marks).toBe(5));
-  await waitFor(() => expect(screen.getByRole("button", { name: "Save draft" })).toBeEnabled());
+  await waitFor(() => expect(screen.getByRole("button", { name: "Return marks" })).toBeEnabled());
   await act(async () => {
     land();
     await drawn();
@@ -669,6 +727,19 @@ test("a refused save keeps the tutor's marks when only Avora's came in", async (
   expect(closingAsks()).toBe(true);
   press("Save draft");
   await waitFor(() => expect(works[1].marks[0].final_marks).toBe(5));
+});
+
+test("work that is only busy is said in the server's words, whatever else is up", async () => {
+  addWork(1, "Sara", [mark({ question_id: 1, final_marks: 2 })]);
+  renderPage();
+  await screen.findByText("2/5");
+  change(1, { marks: [mark({ question_id: 1, final_marks: 3 })] });
+  await refetch();
+  await screen.findByText(NEW_MARKS);
+  busy = true;
+  press("Return marks");
+  expect(await screen.findByText(BUSY)).toBeInTheDocument();
+  expect(works[1].status).toBe("needs_review");
 });
 
 test("a refusal the page cannot explain is shown in the server's words", async () => {

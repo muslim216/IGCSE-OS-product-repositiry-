@@ -142,9 +142,9 @@ async def mark_submission(session: AsyncSession, payload: dict) -> None:
             # the same pages finished it. The marks stand; `ai_failed` would take
             # them back from the student, and a retry has nothing left to mark.
             logger.warning(
-                "marking: submission %s was settled during marking; failure discarded",
+                "marking: submission %s was settled during marking; failure discarded (%s)",
                 submission_id,
-                exc_info=exc,
+                type(exc).__name__,  # its text can carry a child's marks
             )
             return
         submission.status = SubmissionStatus.ai_failed

@@ -283,6 +283,17 @@ jobs:
             exit 1
           fi
 
+      # Two people at one piece of work: marks must land on the pages the tutor
+      # opened, whoever is first. They skip without Postgres, like the test above.
+      - name: Marks race tests must actually run
+        run: |
+          set -euo pipefail
+          python -m pytest tests/test_marks_races.py -v -ra | tee /tmp/marks-races.log
+          if grep -qE "SKIPPED|skipped|no tests ran" /tmp/marks-races.log; then
+            echo "::error::the marks race tests skipped or were not collected — they must run on Postgres"
+            exit 1
+          fi
+
       # The two-requests-at-once syllabus test is the only proof that the
       # workspace lock holds, and it skips itself without Postgres (SQLite drops
       # FOR UPDATE). A skip here would be a green tick for a lock nobody tested,

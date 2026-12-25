@@ -347,6 +347,10 @@ export default function SubmissionReviewPage() {
     setAllEdits({});
   }
 
+  // The hand-in the tutor's marks were last saved on, so that new pages can say
+  // what became of them.
+  const [savedOn, setSavedOn] = useState<string | null>(null);
+
   const [error, setError] = useState<{ text: string; changed: boolean } | null>(null);
   // Marks chosen here and not stored yet. Leaving would lose them without a word,
   // so the tutor is asked first, as any form would: the browser asks on closing
@@ -388,6 +392,7 @@ export default function SubmissionReviewPage() {
       tutor, so what follows is judged against it. */
   const store = async (from: Seen, rows: MarkUpdate[]) => {
     const updated = await saveMarks(from.id, rows, from.version);
+    setSavedOn(handInKey(from));
     await showAnswer(updated);
     setSeen((prev) => (prev?.id === updated.id ? { ...prev, version: updated.version } : prev));
     // What was sent is saved now. A cleared mark is kept: with none saved the
@@ -409,8 +414,14 @@ export default function SubmissionReviewPage() {
   };
 
   const refused = async (err: unknown, from: Seen) => {
-    const changed = err instanceof ApiError && err.status === 409;
-    if (changed) await queryClient.invalidateQueries({ queryKey: ["submission", from.id] });
+    let changed = false;
+    if (err instanceof ApiError && err.status === 409) {
+      const key = ["submission", from.id];
+      await queryClient.invalidateQueries({ queryKey: key });
+      // Work that is only busy for a moment is refused too, and has not changed:
+      // the notice would say nothing about it, so the server's words must.
+      changed = queryClient.getQueryData<SubmissionDetail>(key)?.version !== from.version;
+    }
     if (from.id === id) setError({ text: friendlyError(err), changed });
   };
 
@@ -527,9 +538,12 @@ export default function SubmissionReviewPage() {
   const newPages = work && seen?.id === work.id && seen.submitted_at !== work.submitted_at;
   const newMarks =
     work && !newPages && !busy && !finalized && seen?.version && seen.version !== work.version;
-  const dropped = Object.entries(allEdits).some(
-    ([key, old]) => newPages && key !== handInKey(work) && Object.keys(old).length > 0,
-  );
+  const dropped =
+    newPages &&
+    (savedOn === handInKey(seen) ||
+      Object.entries(allEdits).some(
+        ([key, old]) => key !== handInKey(work) && Object.keys(old).length > 0,
+      ));
   let notice: string | null = null;
   if (newPages) {
     notice = `${work.student_name} sent new pages.`;
@@ -570,6 +584,7 @@ export default function SubmissionReviewPage() {
     );
   }
   const s = submission.data;
+  const toSave = changedMarks(s.marks, edits);
   const status = STATUS_BADGE[s.status];
 
   /* In a queue the way back returns to the queue, not the assignment: six
@@ -853,10 +868,9 @@ export default function SubmissionReviewPage() {
               <Button
                 variant="secondary"
                 loading={save.isPending}
-                disabled={busy}
+                disabled={busy || toSave.length === 0}
                 onClick={() => {
-                  const rows = changedMarks(s.marks, edits);
-                  if (rows.length > 0 && startSending()) save.mutate({ from: s, rows });
+                  if (startSending()) save.mutate({ from: s, rows: toSave });
                 }}
               >
                 Save draft
