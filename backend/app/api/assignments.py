@@ -43,6 +43,7 @@ from app.schemas.homework import (
 )
 from app.schemas.tutor_lists import TutorHomeworkList
 from app.services.assignments import create_from_upload
+from app.services.extraction import run_now
 from app.services.notifications.triggers import announce_homework_set
 from app.services.tutor_lists import tutor_homework
 from app.services.work import create_work
@@ -530,6 +531,13 @@ async def replace_questions(
 ) -> AssignmentDetail:
     """Bulk-replace the question list while the tutor reviews the extraction."""
     assignment = await _owned_assignment(db, user, assignment_id)
+    # Hold the assignment row for the rest of the transaction. Without it a
+    # submission committed between the count below and the delete/insert would
+    # leave that student's QuestionMark rows pointing at questions this request
+    # then deletes — exactly what the count is there to prevent. Its status is
+    # read again with it: a read of the paper may have just published this
+    # homework, and it must not go back to a draft below.
+    await db.refresh(assignment, attribute_names=["status"], with_for_update=True)
     if assignment.status == AssignmentStatus.closed:
         raise HTTPException(status.HTTP_409_CONFLICT, "This homework is closed")
     if not body and assignment.status == AssignmentStatus.published:
@@ -539,11 +547,6 @@ async def replace_questions(
             status.HTTP_422_UNPROCESSABLE_ENTITY,
             "Published homework must keep at least one question",
         )
-    # Hold the assignment row for the rest of the transaction. Without it a
-    # submission committed between the count below and the delete/insert would
-    # leave that student's QuestionMark rows pointing at questions this request
-    # then deletes — exactly what the count is there to prevent.
-    await db.execute(select(Assignment.id).where(Assignment.id == assignment.id).with_for_update())
     # Publishing alone no longer freezes the questions — extraction publishes
     # automatically, so that would permanently lock every assignment. The real
     # invariant is marked work: once a student has submitted, QuestionMark rows
@@ -627,6 +630,9 @@ async def retry_extraction(
         raise HTTPException(
             status.HTTP_409_CONFLICT, "This assignment has no classified to re-extract"
         )
+    # Locked and re-read, so a read that is publishing this homework right now
+    # finishes first and is seen: its questions must not be deleted below.
+    await db.refresh(assignment, attribute_names=["status"], with_for_update=True)
     if assignment.status not in (AssignmentStatus.extraction_failed, AssignmentStatus.review):
         raise HTTPException(
             status.HTTP_409_CONFLICT, "Extraction can only be retried before publishing"
@@ -640,6 +646,8 @@ async def retry_extraction(
         await db.delete(q)
     assignment.status = AssignmentStatus.extracting
     assignment.extraction_error = None
-    await enqueue(db, "extract_assignment", {"assignment_id": assignment.id})
+    # Brings forward the failed read's own retry if it is still waiting, so the
+    # paper is not read, and paid for, twice.
+    await run_now(db, "extract_assignment", [{"assignment_id": assignment.id}])
     await db.commit()
     return await assignment_detail(assignment_id, db, user)

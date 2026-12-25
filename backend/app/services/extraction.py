@@ -114,6 +114,21 @@ async def _clear_questions(session: AsyncSession, assignment_id: int) -> None:
     )
 
 
+async def _awaiting_read(session: AsyncSession, assignment_id: int) -> bool:
+    """Whether this homework still wants the list a read would give it, holding
+    its row for the rest of the transaction.
+
+    A failed read leaves a retry waiting a minute (`RETRY_BACKOFF_SECONDS`). By
+    the time it runs, or its model call answers, the tutor may have typed the
+    questions, published them, or had a later read succeed. The list is then
+    theirs, and students may be working from it. The status column is read, not
+    the loaded row, whose copy is as old as the start of the job."""
+    status = await session.scalar(
+        select(Assignment.status).where(Assignment.id == assignment_id).with_for_update()
+    )
+    return status in (AssignmentStatus.extracting, AssignmentStatus.extraction_failed)
+
+
 async def extract_assignment(session: AsyncSession, payload: dict) -> None:
     assignment_id = payload["assignment_id"]
     assignment = await session.get(Assignment, assignment_id)
@@ -126,14 +141,18 @@ async def extract_assignment(session: AsyncSession, payload: dict) -> None:
     if assignment.classified_id is None:
         assignment.status = AssignmentStatus.review
         return
+    if not await _awaiting_read(session, assignment.id):
+        return
     # Idempotency: extraction replaces the assignment's question list rather
     # than appending to it, so a worker retry (or a tutor-triggered
     # re-extraction) can't leave the assignment with two copies of every
-    # question. Extraction only ever runs on an unpublished assignment, so no
+    # question. The check above keeps this to an unpublished assignment, so no
     # QuestionMark rows reference these questions yet.
     await _clear_questions(session, assignment.id)
     try:
         await _run_extraction(session, assignment)
+        if not await _awaiting_read(session, assignment.id):
+            return
         # Publish straight away so students aren't blocked on the tutor coming
         # back for a second pass. _run_extraction raises when no questions were
         # found, so a published assignment always has at least one question —
@@ -141,8 +160,11 @@ async def extract_assignment(session: AsyncSession, payload: dict) -> None:
         assignment.status = AssignmentStatus.published
         assignment.extraction_error = None
     except Exception as exc:
-        assignment.status = AssignmentStatus.extraction_failed
-        assignment.extraction_error = safe_job_error(exc)
+        # Homework that moved on while the model was reading keeps its state:
+        # this read's failure is no longer about anything the tutor can see.
+        if await _awaiting_read(session, assignment.id):
+            assignment.status = AssignmentStatus.extraction_failed
+            assignment.extraction_error = safe_job_error(exc)
         await session.commit()
         raise
     # Reached only when the assignment was published just above: this is the
@@ -215,18 +237,13 @@ async def _run_extraction(session: AsyncSession, assignment: Assignment) -> None
     # Two reads of one assignment can be in flight together once the worker
     # runs several jobs at once (a retry queued after a failure, and a tutor's
     # retry). The assignment row is locked here, after the call, so they write
-    # one at a time, and the second finds the first's list and keeps it rather
-    # than adding a second copy of every question (`CAP-2`).
-    await session.execute(
-        select(Assignment.id).where(Assignment.id == assignment.id).with_for_update()
-    )
-    if await session.scalar(
-        select(AssignmentQuestion.id)
-        .where(AssignmentQuestion.assignment_id == assignment.id)
-        .limit(1)
-    ):
-        log.info("assignment %s was read by another job meanwhile; keeping its list", assignment.id)
+    # one at a time, and the second finds the first's published and keeps it
+    # rather than adding a second copy of every question (`CAP-2`).
+    if not await _awaiting_read(session, assignment.id):
+        log.info("assignment %s was settled while it was being read; keeping it", assignment.id)
         return
+    # What an earlier read that failed part-way through writing left behind.
+    await _clear_questions(session, assignment.id)
 
     topic_by_code = {t.code: t for t in topics}
     for position, q in enumerate(result.questions):
