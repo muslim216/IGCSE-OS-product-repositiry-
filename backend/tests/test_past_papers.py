@@ -334,6 +334,7 @@ async def test_a_student_learns_nothing_from_the_mark_scheme_route(
     assert tutor_resp.status_code == 404
 
 
+@pytest.mark.usefixtures("marks_count_at_once")
 async def test_without_a_mark_scheme_nothing_auto_finalizes(
     client,
     tutor,
@@ -467,6 +468,7 @@ async def _log_attempt(client, student, paper_id, **overrides):  # noqa: F811
     )
 
 
+@pytest.mark.usefixtures("marks_count_at_once")
 async def test_a_student_self_logs_an_attempt_and_it_is_auto_marked(
     client,
     tutor,
@@ -493,6 +495,7 @@ async def test_a_student_self_logs_an_attempt_and_it_is_auto_marked(
         assert all(m.question_id is None for m in marks)
 
 
+@pytest.mark.usefixtures("marks_count_at_once")
 async def test_a_settled_attempt_rolls_up_for_the_past_paper_factor(
     client,
     tutor,
@@ -515,6 +518,7 @@ async def test_a_settled_attempt_rolls_up_for_the_past_paper_factor(
         assert str(attempt.attempted_at) == "2026-07-01"
 
 
+@pytest.mark.usefixtures("marks_count_at_once")
 async def test_marks_become_per_topic_past_paper_evidence(
     client,
     tutor,
@@ -573,6 +577,7 @@ async def test_marking_without_an_api_key_fails_gracefully(
         assert "ANTHROPIC_API_KEY" in submission.ai_error
 
 
+@pytest.mark.usefixtures("marks_count_at_once")
 async def test_a_student_cannot_log_the_same_paper_twice_once_marked(
     client,
     tutor,
@@ -604,6 +609,7 @@ async def test_re_logging_before_marking_replaces_the_pages(
         assert submissions[0].time_taken_minutes == 70
 
 
+@pytest.mark.usefixtures("marks_count_at_once")
 async def test_my_attempt_reports_the_result(
     client,
     tutor,
@@ -1479,6 +1485,7 @@ async def test_a_copy_that_cannot_be_queued_takes_its_file_with_it(
         assert paper.paper_name == "paper.pdf"
 
 
+@pytest.mark.usefixtures("marks_count_at_once")
 async def test_answers_sent_before_the_paper_could_be_read_are_marked_once_it_is(
     client,
     tutor,
