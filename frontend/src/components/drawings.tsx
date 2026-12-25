@@ -347,5 +347,9 @@ export function Simurgh({ className = "" }: Readonly<{ className?: string }>) {
     resize.observe(canvas);
     return () => resize.disconnect();
   }, []);
-  return <canvas ref={ref} aria-hidden className={`block aspect-[620/740] ${className}`} />;
+  return (
+    <div aria-hidden className={`aspect-[620/740] ${className}`}>
+      <canvas ref={ref} className="block h-full w-full" />
+    </div>
+  );
 }

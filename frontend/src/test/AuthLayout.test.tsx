@@ -32,7 +32,7 @@ test("the doorway and the bird are hidden from a screen reader", () => {
   const panel = screen.getByRole("complementary");
   const pictures = panel.querySelectorAll("svg, canvas");
   expect(pictures).toHaveLength(2);
-  for (const picture of pictures) expect(picture).toHaveAttribute("aria-hidden", "true");
+  for (const picture of pictures) expect(picture.closest("[aria-hidden=true]")).not.toBeNull();
 });
 
 test("the arch keeps whatever stands in the doorway readable", () => {
