@@ -712,7 +712,13 @@ export default function SubmissionReviewPage() {
         <div className="flex flex-wrap items-center gap-2">
           {finalized ? (
             inQueue && (
-              <Button variant="secondary" onClick={() => goNext()}>
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setReturnedTo(null);
+                  goNext();
+                }}
+              >
                 {next ? "Next" : "Back to the list"}
               </Button>
             )
@@ -1081,8 +1087,7 @@ function QuestionCard({
 
       <label className="mt-3 block">
         <span className="mb-1 block text-sm text-ink-500">
-          Feedback the student reads
-          <span className="sr-only"> on question {mark.number}</span>
+          Feedback the student reads <span className="sr-only">on question {mark.number}</span>
         </span>
         <Textarea
           disabled={readOnly}

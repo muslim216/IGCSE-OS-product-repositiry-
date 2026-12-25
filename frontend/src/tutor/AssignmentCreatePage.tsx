@@ -66,7 +66,7 @@ export default function AssignmentCreatePage() {
   // The classified's chapter and its marking notes (AV-20, AV-21). They describe
   // the paper, not this piece of homework, so on the reuse path they are the
   // chosen classified's existing values and saving them is an edit of it.
-  const [chosenChapterId, setChapterId] = useState<number | "" | null>(null);
+  const [chosenChapterId, setChosenChapterId] = useState<number | "" | null>(null);
   // Today's "Upload the classified for ..." names the chapter, so it is chosen
   // here until the tutor picks another. One this subject doesn't have is ignored.
   const [params] = useSearchParams();
@@ -85,11 +85,11 @@ export default function AssignmentCreatePage() {
     if (hydratedFor.current === reuseId) return;
     if (reuseId === "") {
       hydratedFor.current = "";
-      setChapterId(null);
+      setChosenChapterId(null);
       setNotes("");
     } else if (reused) {
       hydratedFor.current = reuseId;
-      setChapterId(reused.chapter_id ?? "");
+      setChosenChapterId(reused.chapter_id ?? "");
       setNotes(reused.notes ?? "");
     }
     // A chosen id whose row has not arrived yet is left unhydrated on purpose,
@@ -178,7 +178,7 @@ export default function AssignmentCreatePage() {
     // (cubic). Clearing the reuse selection above does not reach these — the
     // hydration effect below only fires when the chosen id changes. The chapter
     // Today sent the tutor here for is not about a paper, so it stays.
-    setChapterId(null);
+    setChosenChapterId(null);
     setNotes("");
   }
 
@@ -314,7 +314,7 @@ export default function AssignmentCreatePage() {
                     <Select
                       value={chapterId}
                       onChange={(e) =>
-                        setChapterId(e.target.value === "" ? "" : Number(e.target.value))
+                        setChosenChapterId(e.target.value === "" ? "" : Number(e.target.value))
                       }
                     >
                       <option value="">Not set</option>

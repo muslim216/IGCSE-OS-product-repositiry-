@@ -252,6 +252,20 @@ async def test_a_cancelled_or_coming_lesson_sets_no_homework(client, setup):
     assert len(await _prompts(client, headers)) == 1
 
 
+async def test_homework_is_not_placed_by_a_draft_plan(client, setup):
+    """A new plan the tutor has not accepted says nothing about past lessons."""
+    headers, world = setup
+    async with async_session() as session:
+        other = Chapter(subject_id=world["subject_id"], code="5", title="Energetics", position=5)
+        session.add(other)
+        await session.commit()
+        other_id = other.id
+    await _plan(world, [_days(-3), _days(3)])
+    await _plan(world, [_days(-1)], status=TeachingPlanStatus.draft, chapter_id=other_id)
+    await _homework(world, due=_at(_days(1)))
+    assert await _prompts(client, headers) == []
+
+
 async def test_another_classs_homework_does_not_remove_the_prompt(client, setup):
     headers, world = setup
     await _plan(world, [_days(-2), _days(3)])
