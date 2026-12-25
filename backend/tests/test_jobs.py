@@ -166,6 +166,7 @@ def _marking_double(fake_ai):
         MarkingResult(
             questions=[
                 QuestionMarkDraft(
+                    item=1,
                     number="1",
                     transcription="An isotope has the same protons, different neutrons.",
                     proposed_marks=2,
@@ -173,6 +174,7 @@ def _marking_double(fake_ai):
                     confidence="high",
                 ),
                 QuestionMarkDraft(
+                    item=2,
                     number="2",
                     transcription="Ionic bonding is electrostatic attraction.",
                     proposed_marks=3,
@@ -263,6 +265,7 @@ async def test_re_marking_never_overwrites_a_tutor_finalized_mark(
         MarkingResult(
             questions=[
                 QuestionMarkDraft(
+                    item=1,
                     number="1",
                     transcription="different",
                     proposed_marks=2,

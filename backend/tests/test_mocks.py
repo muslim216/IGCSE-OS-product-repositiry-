@@ -60,6 +60,7 @@ def _marking_double(fake_ai, *, confidence="high"):
         MarkingResult(
             questions=[
                 QuestionMarkDraft(
+                    item=1,
                     number="1",
                     transcription="a",
                     proposed_marks=2,
@@ -67,6 +68,7 @@ def _marking_double(fake_ai, *, confidence="high"):
                     confidence=confidence,
                 ),
                 QuestionMarkDraft(
+                    item=2,
                     number="2",
                     transcription="b",
                     proposed_marks=3,

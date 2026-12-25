@@ -40,6 +40,7 @@ from app.services.ai import file_block, record_usage, require_parsed, structured
 from app.services.job_errors import DocumentProblem, safe_job_error
 from app.services.knowledge import build_tutor_context
 from app.services.notifications.triggers import announce_homework_set
+from app.services.question_labels import LABEL_LENGTH, distinct_labels, quoted
 from app.workers.jobs import enqueue, job_timeout_seconds
 
 log = logging.getLogger(__name__)
@@ -167,11 +168,15 @@ async def extract_assignment(session: AsyncSession, payload: dict) -> None:
         assignment.status = AssignmentStatus.published
         assignment.extraction_error = None
     except Exception as exc:
+        if not session.is_active:
+            await session.rollback()  # as in `_record_read_failure`
         # Homework that moved on while the model was reading keeps its state:
         # this read's failure is no longer about anything the tutor can see.
-        if await _awaiting_read(session, assignment.id):
-            assignment.status = AssignmentStatus.extraction_failed
-            assignment.extraction_error = safe_job_error(exc)
+        if await _awaiting_read(session, assignment_id):
+            unread = await session.get(Assignment, assignment_id)
+            if unread is not None:
+                unread.status = AssignmentStatus.extraction_failed
+                unread.extraction_error = safe_job_error(exc)
         await session.commit()
         raise
     # Reached only when the assignment was published just above: this is the
@@ -257,14 +262,16 @@ async def _run_extraction(session: AsyncSession, assignment: Assignment) -> None
         question = AssignmentQuestion(
             assignment_id=assignment.id,
             position=position,
-            number=q.number[:16],
+            # As printed, repeats included: a tutor sees and can edit these, and
+            # marking goes by a question's place in the list.
+            number=q.number[:LABEL_LENGTH],
             text_summary=q.text_summary,
             max_marks=max(1, q.max_marks),
             has_mark_scheme=q.has_mark_scheme,
         )
         session.add(question)
         await session.flush()
-        for code in q.topic_codes:
+        for code in dict.fromkeys(q.topic_codes):  # a code listed twice is one tag
             topic = topic_by_code.get(code)
             if topic is not None:
                 session.add(QuestionTopic(question_id=question.id, topic_id=topic.id))
@@ -303,9 +310,9 @@ async def _record_read_failure(session: AsyncSession, past_paper_id: int, error:
 
     The ordinary failure commits as it always has: the cleared question list,
     the metered model call and the reason, together. A failure in the database
-    itself — a question number read twice breaks the paper's unique
-    (past_paper_id, number) at flush — leaves the session needing a rollback,
-    and committing on top of it raised again, so no reason was ever written.
+    itself, a value a column refuses at flush, leaves the session needing a
+    rollback, and committing on top of it raised again, so no reason was ever
+    written.
     That strands the paper once a tutor can fix it: a fix clears the reason
     before the read is queued, so a re-read failing this way left the paper
     "being read" for good, off the to-do list and refused by both fixes. So
@@ -519,9 +526,9 @@ async def _run_past_paper_extraction(session: AsyncSession, paper: PastPaper) ->
     result = require_parsed(response)
     if not result.questions:
         raise DocumentProblem("No questions were found in the past paper")
-    # Clamped to the column widths, the same way `q.number[:16]` is three lines
-    # below. Nothing bounds what a model reads off a document, and an over-long
-    # value does not fail cleanly: the assignment is flushed inside the question
+    # Clamped to the column widths, the same way the question labels are below.
+    # Nothing bounds what a model reads off a document, and an over-long value
+    # does not fail cleanly: the assignment is flushed inside the question
     # loop, so Postgres raises there, the transaction aborts, and the `commit()`
     # that would have recorded `extraction_error` for the tutor raises too. The
     # paper then sits "Untitled paper" for good with nothing explaining why.
@@ -551,11 +558,12 @@ async def _run_past_paper_extraction(session: AsyncSession, paper: PastPaper) ->
             work.title = paper.title
 
     topic_by_code = {t.code: t for t in topics}
-    for position, q in enumerate(result.questions):
+    labels = distinct_labels([q.number for q in result.questions])
+    for position, (q, label) in enumerate(zip(result.questions, labels, strict=True)):
         question = PastPaperQuestion(
             past_paper_id=paper.id,
             position=position,
-            number=q.number[:16],
+            number=label,
             text_summary=q.text_summary,
             max_marks=max(1, q.max_marks),
             # A past paper always ships with its official scheme (enforced at
@@ -594,10 +602,16 @@ async def extract_mock(session: AsyncSession, payload: dict) -> None:
         await _run_mock_extraction(session, mock)
         mock.status = MockStatus.published
         mock.extraction_error = None
+        # Inside the try, for the reason `extract_past_paper` gives.
+        await session.flush()
     except Exception as exc:
-        mock.status = MockStatus.extraction_failed
-        mock.extraction_error = safe_job_error(exc)
-        await session.commit()
+        if not session.is_active:
+            await session.rollback()  # as in `_record_read_failure`
+        unread = await session.get(Mock, mock_id)
+        if unread is not None:
+            unread.status = MockStatus.extraction_failed
+            unread.extraction_error = safe_job_error(exc)
+            await session.commit()
         raise
 
 
@@ -638,7 +652,7 @@ async def _run_mock_extraction(session: AsyncSession, mock: Mock) -> None:
         {
             "type": "text",
             "text": (
-                f"This is {mock.title}, a mock exam paper"
+                f"This is a mock exam paper titled {quoted(mock.title)}"
                 + (f" worth {mock.total_marks} marks" if mock.total_marks else "")
                 + ". Extract every question in it, in order.\n\n"
                 f"Syllabus topics for this subject:\n{topic_list}\n\n"
@@ -670,11 +684,12 @@ async def _run_mock_extraction(session: AsyncSession, mock: Mock) -> None:
         raise DocumentProblem("No questions were found in the mock paper")
 
     topic_by_code = {t.code: t for t in topics}
-    for position, q in enumerate(result.questions):
+    labels = distinct_labels([q.number for q in result.questions])
+    for position, (q, label) in enumerate(zip(result.questions, labels, strict=True)):
         question = MockQuestion(
             mock_id=mock.id,
             position=position,
-            number=q.number[:16],
+            number=label,
             text_summary=q.text_summary,
             max_marks=max(1, q.max_marks),
             # A mock's scheme is optional, so coverage is per-question from the
@@ -686,7 +701,7 @@ async def _run_mock_extraction(session: AsyncSession, mock: Mock) -> None:
         )
         session.add(question)
         await session.flush()
-        for code in q.topic_codes:
+        for code in dict.fromkeys(q.topic_codes):
             topic = topic_by_code.get(code)
             if topic is not None:
                 session.add(MockQuestionTopic(question_id=question.id, topic_id=topic.id))
