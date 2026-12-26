@@ -187,7 +187,8 @@ export default function PastPaperDates({
             if (el) buttons.current.set(key, el);
             else buttons.current.delete(key);
           }}
-          disabled={!canMove}
+          // One at a time: a second is worked out without the first.
+          disabled={!canMove || move.isPending}
           aria-label={`${shortDayYear(item.scheduled_date)}, move ${name}`}
           onClick={() => {
             reset();

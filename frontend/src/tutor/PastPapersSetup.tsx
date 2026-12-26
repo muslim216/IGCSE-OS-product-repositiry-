@@ -155,7 +155,8 @@ function SetupForm({ groupId, plan }: Readonly<{ groupId: number; plan: PastPape
   // How many times the choices have changed, so a move asked about under the old
   // ones is dropped, even when they have since been put back.
   const changes = useRef(0);
-  const [moving, setMoving] = useState(false);
+  // Counted, so one that was dropped cannot end the wait for the next.
+  const [moving, setMoving] = useState(0);
 
   // As on the class's other settings: only the browser's own leave prompt.
   useEffect(() => {
@@ -205,11 +206,11 @@ function SetupForm({ groupId, plan }: Readonly<{ groupId: number; plan: PastPape
     const asking = bodyOf(values, next, plan);
     const before = changes.current;
     // Save waits for the answer: it would store the old day and call it saved.
-    setMoving(true);
+    setMoving((n) => n + 1);
     try {
       await preview.ask(asking);
     } finally {
-      setMoving(false);
+      setMoving((n) => n - 1);
     }
     if (changes.current !== before) return; // Something else was changed meanwhile.
     save.reset();
@@ -309,7 +310,7 @@ function SetupForm({ groupId, plan }: Readonly<{ groupId: number; plan: PastPape
           </Link>
           <Button
             ref={saveButton}
-            disabled={!preview.current || moving}
+            disabled={!preview.current || moving > 0}
             loading={save.isPending}
             aria-describedby={preview.current ? undefined : statusId}
             // Here rather than on the mutation: a tutor who has left the page

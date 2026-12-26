@@ -238,6 +238,8 @@ async function moveHeld() {
 test("Save waits for a move the server has not answered yet, or it would be lost", async () => {
   const answerNow = await moveHeld();
   expect(saveButton()).toBeDisabled();
+  // Nor can a second date be moved: it would be worked out without the first.
+  for (const date of screen.getAllByRole("button", { name: /, move/ })) expect(date).toBeDisabled();
   await answerNow();
   expect(await screen.findByRole("button", { name: /^Thu 4 Feb, move/ })).toBeInTheDocument();
   await waitFor(() => expect(saveButton()).toBeEnabled());
