@@ -418,7 +418,8 @@ async def test_a_colleagues_work_in_the_subject_counts_as_a_figure_alone(client,
     row = await _class(client, tutor, ann["id"])
     assert (row["average"], row["recent"], row["last_homework"]) == (50.0, [50.0], None)
     text = (await client.get(STUDENTS, headers=tutor["headers"])).text
-    assert "Secret title" not in text and "Col" not in text
+    assert "Secret title" not in text
+    assert "Col" not in text
 
 
 async def test_work_belonging_to_another_organization_never_counts(client, tutor, ann):
@@ -552,13 +553,15 @@ async def test_a_child_waiting_to_be_deleted_is_blank_until_an_undo(client, tuto
     await _returned(ann, [(9, 10)])
     await _add_parent(ann, ann["org"])
     before = (await _rows(client, tutor))[ann["id"]]
-    assert before["parent"] == "linked" and before["classes"][0]["average"] == 90.0
+    assert before["parent"] == "linked"
+    assert before["classes"][0]["average"] == 90.0
 
     url = f"{STUDENTS}/{ann['id']}/erasure"
     asked = await client.post(url, json={"confirm_name": "Ann"}, headers=tutor["headers"])
     assert asked.status_code == 202, asked.text
     row = (await _rows(client, tutor))[ann["id"]]
-    assert row["erasure_scheduled_for"] is not None and row["parent"] is None
+    assert row["erasure_scheduled_for"] is not None
+    assert row["parent"] is None
     assert row["classes"] == [
         {**before["classes"][0], "last_homework": None, "average": None, "recent": []}
     ]

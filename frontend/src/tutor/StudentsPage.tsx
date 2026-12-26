@@ -70,13 +70,14 @@ function RecentMarks({ marks }: Readonly<{ marks: number[] }>) {
   if (marks.length === 0) return <span className="sr-only">No marks yet</span>;
   const said = listed.format(marks.map((m) => String(Math.round(m))));
   const label = marks.length === 1 ? "Last mark" : `Last ${marks.length} marks`;
+  const bars = marks.map((mark, i) => ({ mark, fromNewest: marks.length - i }));
   return (
     <span role="img" aria-label={`${label}: ${said} percent`} className="flex h-4 items-end gap-1">
-      {marks.map((mark, i) => (
+      {bars.map(({ mark, fromNewest }) => (
         <span
-          key={i}
+          key={fromNewest}
           className={`w-[5px] forced-colors:bg-[CanvasText] ${
-            i === marks.length - 1 ? "bg-ink-900" : "bg-ink-500"
+            fromNewest === 1 ? "bg-ink-900" : "bg-ink-500"
           }`}
           style={{ height: Math.max(2, Math.round((Math.min(mark, 100) / 100) * 16)) }}
         />
@@ -263,29 +264,23 @@ function groupsOf(rows: Row[]): TutorStudentClass[] {
   return [...byId.values()].sort((a, b) => a.group_name.localeCompare(b.group_name));
 }
 
-export default function StudentsPage() {
-  const students = useQuery({ queryKey: ["students", "mine"], queryFn: listMyStudents });
-  const classes = useQuery({ queryKey: ["groups"], queryFn: listGroups });
-  const [search, setSearch] = useState("");
-  const [params, setParams] = useSearchParams();
-
-  // The same zone the Homework page names a due date in: the tutor's own, else
-  // the organization's.
+/** The zone the Homework page names a due date in: the tutor's own, else the
+ *  organization's. */
+function useListTimezone(): string | null {
   const myZone = useMyTimezone();
   const org = useQuery({
     queryKey: ["my-organization"],
     queryFn: myOrganization,
     enabled: !myZone,
   });
-  const timeZone = myZone || (org.isSuccess ? org.data.timezone || "UTC" : null);
+  return myZone || (org.isSuccess ? org.data.timezone || "UTC" : null);
+}
 
-  // Derived from the query, never copied out of it (FE-6).
-  const rows = useMemo(
-    () =>
-      (students.data?.items ?? []).flatMap((s) => s.classes.map((g) => ({ student: s, group: g }))),
-    [students.data],
-  );
-  const groups = useMemo(() => groupsOf(rows), [rows]);
+/** The filter, the search and the table, once there is somebody to list. */
+function StudentList({ rows, groups }: Readonly<{ rows: Row[]; groups: TutorStudentClass[] }>) {
+  const timeZone = useListTimezone();
+  const [search, setSearch] = useState("");
+  const [params, setParams] = useSearchParams();
   // Only ever one of the groups already on the page: any other id shows them all.
   const picked = groups.find((g) => String(g.group_id) === params.get("group")) ?? null;
   const needle = search.trim().toLowerCase();
@@ -305,14 +300,61 @@ export default function StudentsPage() {
     setParams(next);
   }
 
+  return (
+    <>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <GroupFilter groups={groups} picked={picked?.group_id ?? null} onPick={pick} />
+        <Input
+          type="search"
+          aria-label="Find a student"
+          placeholder="Find a student"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          className="sm:max-w-65"
+        />
+      </div>
+      <output aria-live="polite" className="sr-only">
+        {needle && plural(shownStudents, "student matches", "students match")}
+        {!needle && picked && plural(shownStudents, "student", "students")}
+      </output>
+      {shown.length === 0 ? (
+        <SectionCard>
+          <EmptyState
+            title="No students match that name"
+            hint={
+              picked
+                ? "Check the spelling, or look in all groups."
+                : "Check the spelling or clear the search."
+            }
+          />
+        </SectionCard>
+      ) : (
+        <StudentTable rows={shown} timeZone={timeZone} />
+      )}
+    </>
+  );
+}
+
+/** "22 students in 4 groups". A list that was cut short does not know how many
+ *  there are. */
+function countWords(total: number, groups: number, truncated: boolean): string {
+  return truncated
+    ? `More than ${total} students`
+    : `${plural(total, "student", "students")} in ${plural(groups, "group", "groups")}`;
+}
+
+export default function StudentsPage() {
+  const students = useQuery({ queryKey: ["students", "mine"], queryFn: listMyStudents });
+  const classes = useQuery({ queryKey: ["groups"], queryFn: listGroups });
+
+  // Derived from the query, never copied out of it (FE-6).
+  const rows = useMemo(
+    () =>
+      (students.data?.items ?? []).flatMap((s) => s.classes.map((g) => ({ student: s, group: g }))),
+    [students.data],
+  );
+  const groups = useMemo(() => groupsOf(rows), [rows]);
   const total = students.data?.items.length ?? 0;
-  let count: string | undefined;
-  if (students.data && total > 0) {
-    // A list that was cut short does not know how many there are.
-    count = students.data.truncated
-      ? `More than ${total} students`
-      : `${plural(total, "student", "students")} in ${plural(groups.length, "group", "groups")}`;
-  }
   // Students are added inside a group, so go straight there when there is one.
   const only = classes.data?.length === 1 ? classes.data[0] : null;
 
@@ -320,7 +362,14 @@ export default function StudentsPage() {
     <div>
       <PageHeader
         title="Students"
-        meta={count && <span className="text-ink-500">{count}</span>}
+        meta={
+          students.data &&
+          total > 0 && (
+            <span className="text-ink-500">
+              {countWords(total, groups.length, students.data.truncated)}
+            </span>
+          )
+        }
         actions={
           <>
             <Link to="/tutor/settings#messages" className={buttonClasses("secondary")}>
@@ -358,35 +407,7 @@ export default function StudentsPage() {
         </SectionCard>
       ) : (
         <>
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-            <GroupFilter groups={groups} picked={picked?.group_id ?? null} onPick={pick} />
-            <Input
-              type="search"
-              aria-label="Find a student"
-              placeholder="Find a student"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="sm:max-w-65"
-            />
-          </div>
-          <output aria-live="polite" className="sr-only">
-            {needle && plural(shownStudents, "student matches", "students match")}
-            {!needle && picked && plural(shownStudents, "student", "students")}
-          </output>
-          {shown.length === 0 ? (
-            <SectionCard>
-              <EmptyState
-                title="No students match that name"
-                hint={
-                  picked
-                    ? "Check the spelling, or look in all groups."
-                    : "Check the spelling or clear the search."
-                }
-              />
-            </SectionCard>
-          ) : (
-            <StudentTable rows={shown} timeZone={timeZone} />
-          )}
+          <StudentList rows={rows} groups={groups} />
           <p className="mt-4 text-[13px] text-ink-500">
             Averages count only marks that have been returned.
           </p>
