@@ -197,7 +197,7 @@ export default function PastPaperDates({
           }}
           // The space above and below makes it big enough to tap without
           // moving the words off the line's circle.
-          className="-my-2 min-w-28 py-2 text-left font-medium tabular-nums text-brand-600 hover:text-brand-700 hover:underline disabled:text-ink-500 disabled:no-underline"
+          className="-my-2 min-w-32 py-2 text-left font-medium tabular-nums text-brand-600 hover:text-brand-700 hover:underline disabled:text-ink-500 disabled:no-underline"
         >
           {shortDayYear(item.scheduled_date)}
         </button>
@@ -228,7 +228,7 @@ export default function PastPaperDates({
         date: e.exam_date,
         content: (
           <div className="flex min-w-0 flex-wrap items-baseline gap-x-4 gap-y-0.5 text-sm">
-            <span className="min-w-28 font-medium tabular-nums text-ink-900">
+            <span className="min-w-32 font-medium tabular-nums text-ink-900">
               {shortDayYear(e.exam_date)}
             </span>
             <span className="min-w-0 break-words text-ink-900">{e.name} exam</span>
