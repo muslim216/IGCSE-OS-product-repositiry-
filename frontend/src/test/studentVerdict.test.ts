@@ -16,7 +16,7 @@ test("tutor and parent read the same line", () => {
 });
 
 test("the student's wording is kinder but names the same topics", () => {
-  expect(wordingFor("student", attention).line).toBe("Focus on: Ionic bonding, Moles");
+  expect(wordingFor("student", attention).line).toBe("Revise next: Ionic bonding, Moles");
   expect(wordingFor("student", onTrack).line).toBe("You're on track");
   expect(wordingFor("student", attention).reason).toBe(wordingFor("tutor", attention).reason);
   expect(wordingFor("student", attention).nextStep).toBe(wordingFor("tutor", attention).nextStep);
@@ -25,13 +25,13 @@ test("the student's wording is kinder but names the same topics", () => {
 test("at risk keeps its status for adults and is never a bare alarm for a student", () => {
   const risk: StudentVerdict = { ...attention, status: "at_risk" };
   expect(wordingFor("tutor", risk).line).toBe("At risk: Ionic bonding, Moles");
-  expect(wordingFor("student", risk).line).toBe("Focus on: Ionic bonding, Moles");
+  expect(wordingFor("student", risk).line).toBe("Revise next: Ionic bonding, Moles");
 });
 
 test("a status with no topics still says something, per role", () => {
   const bare = { ...attention, reason_topics: [] };
   expect(wordingFor("parent", bare).line).toBe("Needs attention");
-  expect(wordingFor("student", bare).line).toBe("Worth a closer look");
+  expect(wordingFor("student", bare).line).toBe("Not on track yet");
 });
 
 test("no data is said as absence for every role", () => {

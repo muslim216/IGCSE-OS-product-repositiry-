@@ -79,7 +79,7 @@ def student_verdict(
         # stands out" alone left a parent with a worry and no why (T-085).
         lowest_on_track = boundaries[ON_TRACK_MAX_INDEX]["grade"]
         next_step = (
-            f"Predicted grade {predicted_grade}, and grade {lowest_on_track} or higher "
-            "is on track. No single topic is weak, so it's the work as a whole."
+            f"Predicted grade {predicted_grade}. On track means grade {lowest_on_track} "
+            "or above. No single topic is weak."
         )
     return Verdict(status=cast(VerdictStatus, band), reason_topics=reasons, next_step=next_step)

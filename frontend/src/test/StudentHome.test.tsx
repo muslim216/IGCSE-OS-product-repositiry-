@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, expect, test, vi } from "vitest";
@@ -102,7 +102,7 @@ test("no cross-subject aggregate is computed", async () => {
   );
   const { container } = renderHome();
 
-  // Each value carries its unit — "74% ready", never a bare "74".
+  // Each value carries its unit — "74% exam ready", never a bare "74".
   await screen.findByText("74%");
   expect(screen.getByText("48%")).toBeInTheDocument();
   expect(container.textContent).not.toMatch(/\b61\b/);
@@ -198,7 +198,9 @@ test("a single readiness point renders no arrow", async () => {
 test("a subject that has moved is reported with the same sign as its arrow", async () => {
   stubFetch([subject({ direction: "up", month_delta: 6 })], []);
   renderHome();
-  expect(await screen.findByText(/Chemistry up 6 readiness points this month/)).toBeInTheDocument();
+  expect(
+    await screen.findByText(/Chemistry: exam readiness up 6 points this month/),
+  ).toBeInTheDocument();
 });
 
 test("movement below the noise band is not announced", async () => {
@@ -293,7 +295,7 @@ test("nothing due never reads as all clear when the verdict needs attention", as
   renderHome();
   // Both facts, each honest: no homework, and where the student stands.
   expect(await screen.findByText("Nothing due.")).toBeInTheDocument();
-  expect(screen.getByText("Focus on: Ionic bonding, Moles")).toBeInTheDocument();
+  expect(screen.getByText("Revise next: Ionic bonding, Moles")).toBeInTheDocument();
   expect(screen.queryByText(/you're clear/i)).not.toBeInTheDocument();
 });
 
@@ -315,4 +317,50 @@ test("a failed calculation is said on the home strip and the verdict", async () 
   expect(await screen.findByText("couldn't be calculated right now")).toBeInTheDocument();
   expect(screen.getByText("Couldn't be calculated right now")).toBeInTheDocument();
   expect(container.textContent).not.toMatch(/not enough data yet/i);
+});
+
+test("work that is sent and not back yet is still on the home", async () => {
+  stubFetch(
+    [subject()],
+    [
+      assignment({ id: 1, title: "To do" }),
+      assignment({ id: 2, title: "Just sent", submission_status: "submitted" }),
+      assignment({ id: 3, title: "With the tutor", submission_status: "being_marked" }),
+      assignment({ id: 4, title: "Old one", submission_status: "marked", my_total: 9 }),
+    ],
+  );
+  renderHome();
+
+  const heading = await screen.findByRole("heading", { name: "Waiting to be marked" });
+  const waiting = within(heading.parentElement!);
+  expect(waiting.getAllByRole("listitem").map((li) => li.textContent)).toEqual([
+    expect.stringContaining("Just sent"),
+    expect.stringContaining("With the tutor"),
+  ]);
+  expect(waiting.getAllByRole("link")[0]).toHaveAttribute("href", "/student/homework/2");
+});
+
+test("nothing waiting is no section", async () => {
+  stubFetch([subject()], [assignment()]);
+  renderHome();
+  await screen.findByRole("heading", { name: "Do" });
+  expect(screen.queryByText("Waiting to be marked")).not.toBeInTheDocument();
+});
+
+test("the topics to revise are named once", async () => {
+  stubFetch(
+    [
+      subject({
+        verdict: {
+          status: "needs_attention",
+          reason_topics: ["Ionic bonding"],
+          next_step: "Weakest right now: Ionic bonding.",
+        },
+      }),
+    ],
+    [],
+  );
+  renderHome();
+  expect(await screen.findByText("Revise next: Ionic bonding")).toBeInTheDocument();
+  expect(screen.queryByText(/Weakest right now/)).not.toBeInTheDocument();
 });

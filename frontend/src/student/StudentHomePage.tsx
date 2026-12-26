@@ -75,11 +75,11 @@ function SubjectChip({
           {calculationFailed ? ABSENT.notCalculated : ABSENT.noEvidence}
         </span>
       ) : (
-        // "62% ready", never a bare "62": a number with no unit on a
+        // "62% exam ready", never a bare "62": a number with no unit on a
         // student's home is read as a mark out of a hundred, or worse.
         <span className="flex shrink-0 items-baseline gap-1.5">
           <span className="font-display text-lg tabular-nums text-ink-900">{score}%</span>
-          <span className="text-xs text-ink-500">ready</span>
+          <span className="text-xs text-ink-500">exam ready</span>
           <DirectionMark direction={direction} />
         </span>
       )}
@@ -134,6 +134,11 @@ export default function StudentHomePage() {
   // rejects it — so it must not get a Start link or inflate the day's count
   // (Qodo). Its marks still live in YOU DID via recentlyMarked below.
   const due = all.filter((a) => a.is_open && a.submission_status === "not_submitted");
+  // Sent and not back yet. Without it, work a student has just handed in drops
+  // off their home the moment they send it, as if it had been lost.
+  const waiting = all.filter(
+    (a) => a.submission_status === "submitted" || a.submission_status === "being_marked",
+  );
   const marked = recentlyMarked(all).slice(0, 3);
   const nextLesson = lessons.data?.[0];
 
@@ -245,6 +250,32 @@ export default function StudentHomePage() {
         </HomeSection>
       )}
 
+      {waiting.length > 0 && (
+        <HomeSection title="Waiting to be marked">
+          <ul className="divide-y divide-line text-sm">
+            {waiting.map((a) => (
+              <li
+                key={a.id}
+                className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-3"
+              >
+                <span className="min-w-0">
+                  <span className="block font-medium text-ink-900">{a.title}</span>
+                  <span className="block text-xs text-ink-500">
+                    {a.subject_name} · Your tutor has it
+                  </span>
+                </span>
+                <Link
+                  to={`/student/homework/${a.id}`}
+                  className="font-medium text-brand-600 hover:text-brand-700"
+                >
+                  Open →
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </HomeSection>
+      )}
+
       {/* Nothing to report is not a panel saying so (UX-29): with no marks in
           the last week and no subject that has moved, the section is absent. */}
       {(marked.length > 0 || gains.length > 0) && (
@@ -276,7 +307,8 @@ export default function StudentHomePage() {
               <li key={s.subject_id} className="flex gap-3 py-3">
                 <Check aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-ok-700" />
                 <span className="text-ink-700">
-                  {s.subject_name} up {Math.round(s.month_delta ?? 0)} readiness points this month
+                  {s.subject_name}: exam readiness up {Math.round(s.month_delta ?? 0)} points this
+                  month
                 </span>
               </li>
             ))}
