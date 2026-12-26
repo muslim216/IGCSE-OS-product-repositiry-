@@ -25,6 +25,7 @@ from app.models import (
     NotificationKind,
     Organization,
     ParentLink,
+    User,
     UserRole,
     WeeklySend,
     WeeklySendAudience,
@@ -157,6 +158,29 @@ async def test_a_parent_reads_the_paragraph_about_their_child(world, student):
     paragraphs = (await _sends())[WeeklySendAudience.parent].paragraphs
     assert [p["text"] for p in paragraphs] == ["Steady"]
     assert paragraphs[0]["about"] == student["user"]["name"]
+
+
+async def test_a_parents_week_is_silent_about_a_child_being_erased(world, group, student):
+    """Their sibling's paragraph still goes, and neither send nor refresh names them."""
+    sid = student["user"]["id"]
+    async with async_session() as s:
+        sibling = await make_user(
+            s, organization_id=world["org"], role=UserRole.student, name="Zed", email="zed@x.io"
+        )
+        s.add(GroupMember(group_id=group["id"], student_id=sibling.id))
+        await link_parent(s, world["parent"]["user"]["id"], sibling.id)
+        await s.execute(update(User).where(User.id == sid).values(erasure_requested_at=utcnow()))
+        await s.commit()
+        for child in (sid, sibling.id):
+            await _narrative(world["org"], student_id=child, at=WEEK_END - timedelta(hours=1))
+        await weekly_send._refresh_narratives(s, world["org"])
+        await s.commit()
+        jobs = (await s.scalars(select(Job).where(Job.type == "generate_narrative"))).all()
+    asked_for = [j.payload["student_id"] for j in jobs if "student_id" in j.payload]
+    assert asked_for == [sibling.id]
+    await _build(world["org"])
+    paragraphs = (await _sends())[WeeklySendAudience.parent].paragraphs
+    assert [p["child_id"] for p in paragraphs] == [sibling.id]
 
 
 async def test_one_reader_failing_does_not_cost_the_others_their_week(world, monkeypatch):
@@ -408,6 +432,40 @@ async def test_a_tutor_reads_what_went_to_their_learner_and_the_parent(
     for audience in (WeeklySendAudience.student, WeeklySendAudience.parent):
         resp = await client.get(f"{URL}/{sends[audience].id}", headers=tutor["headers"])
         assert resp.status_code == 200
+
+
+async def test_a_tutor_reading_a_parents_week_does_not_see_a_sibling_being_erased(
+    client, world, tutor, group, student
+):
+    """T-125. The week was stored before the request. The parent, who can undo
+    it, still reads their own week whole."""
+    async with async_session() as s:
+        sibling = await make_user(
+            s, organization_id=world["org"], role=UserRole.student, name="Zed", email="zed@x.io"
+        )
+        s.add(GroupMember(group_id=group["id"], student_id=sibling.id))
+        await link_parent(s, world["parent"]["user"]["id"], sibling.id)
+        await s.commit()
+    await _narrative(world["org"], student_id=sibling.id, at=WEEK_END - timedelta(hours=1))
+    await _build(world["org"])
+    url = f"{URL}/{(await _sends())[WeeklySendAudience.parent].id}"
+
+    async def children(who) -> tuple[list[str], list[str]]:
+        body = (await client.get(url, headers=who["headers"])).json()
+        return (
+            sorted(c["child_name"] for c in body["parent"]["children"]),
+            [p["about"] for p in body["paragraphs"]],
+        )
+
+    both = (["Sara", "Zed"], ["Zed"])
+    assert await children(tutor) == await children(world["parent"]) == both
+    async with async_session() as s:
+        await s.execute(
+            update(User).where(User.name == "Zed").values(erasure_requested_at=utcnow())
+        )
+        await s.commit()
+    assert await children(tutor) == (["Sara"], [])
+    assert await children(world["parent"]) == both
 
 
 async def test_nobody_reads_a_send_that_is_not_theirs(client, world, tutor, student):

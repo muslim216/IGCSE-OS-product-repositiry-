@@ -25,7 +25,7 @@ from dataclasses import dataclass
 from datetime import timedelta, timezone
 from types import ModuleType
 
-from sqlalchemy import select, update
+from sqlalchemy import case, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import (
@@ -46,6 +46,7 @@ from app.models import (
 from app.models.base import utcnow
 from app.services import attendance, google_meet, zoom
 from app.services.attendance import AttendanceEntry
+from app.services.erasing import is_erasing, not_erasing
 from app.services.google_classroom import decrypt_token, encrypt_token
 from app.services.meeting_common import (
     AUTH_FAILED,
@@ -485,16 +486,14 @@ async def _apply(
     records: list,
     warning: str | None,
 ) -> _Outcome:
-    enrolled = {
-        sid: (email or "").strip().lower()
-        for sid, email in (
-            await session.execute(
-                select(User.id, User.email)
-                .join(GroupMember, GroupMember.student_id == User.id)
-                .where(GroupMember.group_id == lesson.group_id)
-            )
-        ).all()
-    }
+    members = (
+        await session.scalars(
+            select(User)
+            .join(GroupMember, GroupMember.student_id == User.id)
+            .where(GroupMember.group_id == lesson.group_id)
+        )
+    ).all()
+    enrolled = {u.id: (u.email or "").strip().lower() for u in members}
     by_email = {email: sid for sid, email in enrolled.items() if email}
     # The host is in the participant list too; they are not a student to match or resolve.
     hosts = {e.strip().lower() for e in (user.email, connection.account_email) if e}
@@ -511,6 +510,10 @@ async def _apply(
     resolved = [p for p in existing if p.resolved_by_id is not None]
     resolved_keys = {_key(p.email, p.display_name) for p in resolved}
     decided_students = {p.matched_student_id for p in resolved if p.matched_student_id}
+    # A child whose data is being erased is matched like anyone, or they would be
+    # an unidentified person and the whole class's absences would be withheld.
+    # No attendance is recorded or counted for them.
+    decided_students |= {u.id for u in members if is_erasing(u)}
     for stale in existing:
         if stale.resolved_by_id is None:
             await session.delete(stale)
@@ -594,7 +597,9 @@ async def resolve_participant(
         raise ParticipantNotFound
     enrolled = await session.scalar(
         select(GroupMember.id).where(
-            GroupMember.group_id == lesson.group_id, GroupMember.student_id == student_id
+            GroupMember.group_id == lesson.group_id,
+            GroupMember.student_id == student_id,
+            not_erasing(GroupMember.student_id),
         )
     )
     if enrolled is None:
@@ -625,17 +630,30 @@ async def resolve_participant(
     return participant
 
 
-async def lesson_participants(session: AsyncSession, lesson: Lesson) -> list[MeetingParticipant]:
-    return list(
-        await session.scalars(
-            select(MeetingParticipant)
+async def lesson_participants(
+    session: AsyncSession, lesson: Lesson
+) -> list[tuple[MeetingParticipant, int | None]]:
+    """Each participant with the student to suggest for them. One matched to a
+    child being erased is left out. One who only typed that child's address stays,
+    without the suggestion: the tutor still has somebody to identify, and until
+    they do the whole class's absences are withheld."""
+    suggested = MeetingParticipant.suggested_student_id
+    rows = (
+        await session.execute(
+            select(MeetingParticipant, case((not_erasing(suggested), suggested)))
             .where(
                 MeetingParticipant.lesson_id == lesson.id,
                 MeetingParticipant.organization_id == lesson.organization_id,
+                # Nobody matched is not a match with someone hidden.
+                or_(
+                    MeetingParticipant.matched_student_id.is_(None),
+                    not_erasing(MeetingParticipant.matched_student_id),
+                ),
             )
             .order_by(MeetingParticipant.display_name, MeetingParticipant.id)
         )
-    )
+    ).all()
+    return [(participant, student_id) for participant, student_id in rows]
 
 
 async def lesson_import(session: AsyncSession, lesson: Lesson) -> LessonMeetingImport | None:

@@ -7,7 +7,7 @@ import re
 from datetime import date, datetime, timedelta, timezone
 
 import pytest
-from sqlalchemy import delete, select, text
+from sqlalchemy import delete, event, select, text
 from sqlalchemy.exc import IntegrityError
 
 from app.api.deps import is_erasing
@@ -285,6 +285,28 @@ async def test_after_a_request_the_child_cannot_sign_in_or_use_what_they_hold(
         version = (await session.get(User, sid)).token_version
     fresh = {"Authorization": f"Bearer {create_access_token(sid, version)}"}
     assert (await client.get("/api/v1/auth/me", headers=fresh)).status_code == 401
+
+
+@pytest.mark.parametrize("column", ["erasure_requested_at", "deleted_at"])
+async def test_either_date_refuses_a_sign_in_without_reading_every_account(client, student, column):
+    sid = student["user"]["id"]
+    async with async_session() as session:
+        setattr(await session.get(User, sid), column, NOW)
+        await session.commit()
+    statements: list[str] = []
+
+    def record(_conn, _cursor, statement, *_):
+        statements.append(statement)
+
+    event.listen(engine.sync_engine, "before_cursor_execute", record)
+    try:
+        refused = await _login(client)
+    finally:
+        event.remove(engine.sync_engine, "before_cursor_execute", record)
+    assert (refused.status_code, refused.json()["detail"]) == (401, GENERIC)
+    # Anyone can ask, as often as they like: the date is read off the one row found.
+    [lookup] = [s for s in statements if "FROM users" in s]
+    assert lookup.count("FROM users") == 1
 
 
 async def test_cancelling_lets_the_child_back_in_and_a_new_request_is_allowed(

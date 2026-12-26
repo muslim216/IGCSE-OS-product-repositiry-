@@ -83,6 +83,7 @@ from app.schemas.readiness import TrendDirection, VerdictStatus
 from app.services.attendance import counts_for_attendance, in_zone
 from app.services.class_readiness import LearnerSnapshot, latest_learner_snapshots
 from app.services.class_verdicts import class_verdicts
+from app.services.erasing import is_erasing, not_erasing
 from app.services.plan_progress import class_progress
 from app.services.readiness_shared import trend_direction
 from app.services.student_verdict import Verdict
@@ -404,7 +405,7 @@ async def _joined(
     """{group: {student: joined_at (UTC)}}. `GroupMember.created_at` is the join
     moment, the same proxy the Overview uses for "not their homework"."""
     query = select(GroupMember.group_id, GroupMember.student_id, GroupMember.created_at).where(
-        GroupMember.group_id.in_(list(group_ids))
+        GroupMember.group_id.in_(list(group_ids)), not_erasing(GroupMember.student_id)
     )
     if only_student is not None:
         query = query.where(GroupMember.student_id == only_student)
@@ -446,6 +447,8 @@ async def _attendance(
     ).where(
         LessonAttendance.lesson_id.in_([lesson.id for lesson in lessons]),
         LessonAttendance.organization_id == organization_id,
+        # Here too: the register below takes anyone with a mark, enrolled or not.
+        not_erasing(LessonAttendance.student_id),
     )
     if only_student is not None:
         mark_query = mark_query.where(LessonAttendance.student_id == only_student)
@@ -511,7 +514,8 @@ async def _homework(
     if not published:
         return {}, {}
     sub_query = select(Submission.work_id, Submission.student_id, Submission.submitted_at).where(
-        Submission.work_id.in_([work_id for _g, work_id, _d, _c in published])
+        Submission.work_id.in_([work_id for _g, work_id, _d, _c in published]),
+        not_erasing(Submission.student_id),
     )
     if only_student is not None:
         sub_query = sub_query.where(Submission.student_id == only_student)
@@ -973,7 +977,7 @@ async def build_parent_facts(session: AsyncSession, parent: User, window: Window
     # that failed to resolve, they are simply left out of this week (P-3).
     blocks = []
     for child in children:
-        if child.erasure_requested_at is not None:
+        if is_erasing(child):
             continue
         weeks = await _student_weeks(session, child, clock)
         blocks.append(

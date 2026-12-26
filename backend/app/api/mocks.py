@@ -64,6 +64,7 @@ from app.schemas.mock import (
 )
 from app.services import mock_clock, storage
 from app.services.attempts import open_attempt
+from app.services.erasing import not_erasing
 from app.services.extraction import run_now
 from app.services.injection_scan import scan_typed_answer
 from app.services.marking import queue_marking
@@ -504,8 +505,7 @@ async def _class_students(db: DbSession, mock: Mock) -> list[Any]:
         .join(GroupMember, GroupMember.student_id == User.id)
         .where(
             GroupMember.group_id == mock.group_id,
-            User.deleted_at.is_(None),
-            User.erasure_requested_at.is_(None),
+            not_erasing(User.id),
         )
         .order_by(User.name, User.id)
     )

@@ -55,6 +55,7 @@ from app.models import (
     WeeklySendAudience,
 )
 from app.models.base import utcnow
+from app.services.erasing import not_erasing
 from app.services.groups import live_classes_taught_by
 from app.services.narrative import CLASS_NARRATIVE_JOB
 from app.services.notifications import notify
@@ -200,7 +201,7 @@ async def _recipients(session: AsyncSession, organization_id: int) -> list[User]
         .where(
             Group.organization_id == organization_id,
             Group.deleted_at.is_(None),
-            User.erasure_requested_at.is_(None),
+            not_erasing(User.id),
         )
     )
     students = (
@@ -273,7 +274,7 @@ async def _build_one(
                 .where(
                     ParentLink.parent_id == person.id,
                     User.organization_id == person.organization_id,
-                    User.erasure_requested_at.is_(None),
+                    not_erasing(User.id),
                 )
                 .order_by(User.id)
             )
@@ -469,7 +470,7 @@ async def _refresh_narratives(session: AsyncSession, organization_id: int) -> No
             .where(
                 Group.organization_id == organization_id,
                 Group.deleted_at.is_(None),
-                User.erasure_requested_at.is_(None),
+                not_erasing(User.id),
             )
         )
     ).all()
@@ -582,7 +583,8 @@ async def linked_children(
     session: AsyncSession, parent_id: int, organization_id: int, *, taught_by: int | None = None
 ) -> list[LinkedChild]:
     """The children this parent is linked to *now*, optionally only those
-    `taught_by` that tutor teaches."""
+    `taught_by` that tutor teaches. A child being erased is hidden from the tutor,
+    never from the parent, who can undo it."""
     query = (
         select(User.id, User.name, ParentLink.created_at)
         .join(ParentLink, ParentLink.student_id == User.id)
@@ -598,7 +600,8 @@ async def linked_children(
                 select(GroupMember.student_id)
                 .join(Group, Group.id == GroupMember.group_id)
                 .where(*live_classes_taught_by(taught_by), Group.organization_id == organization_id)
-            )
+            ),
+            not_erasing(User.id),
         )
     return [LinkedChild(i, n, _aware(at)) for i, n, at in (await session.execute(query)).all()]
 

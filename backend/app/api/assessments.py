@@ -24,6 +24,7 @@ from app.schemas.readiness import (
     ObservationOut,
     SeedReadinessIn,
 )
+from app.services.erasing import not_erasing
 from app.services.groups import live_classes_taught_by
 from app.services.readiness_v2_ai import enqueue_v2_shadow
 
@@ -151,7 +152,10 @@ async def list_assessments(
         (
             await db.execute(
                 select(AssessmentScore.assessment_id, func.count(AssessmentScore.id))
-                .where(AssessmentScore.assessment_id.in_([a.id for a in rows]))
+                .where(
+                    AssessmentScore.assessment_id.in_([a.id for a in rows]),
+                    not_erasing(AssessmentScore.student_id),
+                )
                 .group_by(AssessmentScore.assessment_id)
             )
         )

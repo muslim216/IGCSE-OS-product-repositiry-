@@ -56,6 +56,7 @@ from app.schemas.today import (
 )
 from app.services.attendance import counts_for_attendance, in_zone
 from app.services.class_readiness import LearnerSnapshot, latest_learner_snapshots
+from app.services.erasing import not_erasing
 from app.services.plan_progress import Progress, class_progress
 from app.services.plan_start_times import timetable_start_times
 from app.services.plan_timing import local_instant, slot_end_utc, slot_start_utc, split_topics
@@ -313,7 +314,7 @@ async def build_overview(
     for gid, sid, joined in (
         await db.execute(
             select(GroupMember.group_id, GroupMember.student_id, GroupMember.created_at).where(
-                GroupMember.group_id.in_(group_ids)
+                GroupMember.group_id.in_(group_ids), not_erasing(GroupMember.student_id)
             )
         )
     ).all():
@@ -328,6 +329,8 @@ async def build_overview(
                 ).where(
                     LessonAttendance.lesson_id.in_(list(pool)),
                     LessonAttendance.organization_id == user.organization_id,
+                    # Here too: `tally` counts anyone with a mark, enrolled or not.
+                    not_erasing(LessonAttendance.student_id),
                 )
             )
         ).all():
@@ -489,6 +492,7 @@ async def build_overview(
             .where(
                 Assignment.group_id.in_(group_ids),
                 Submission.status == SubmissionStatus.needs_review,
+                not_erasing(Submission.student_id),
             )
             .group_by(Assignment.group_id)
         )
@@ -893,6 +897,7 @@ async def _remarks(db: AsyncSession, user: User, names: dict[int, str]) -> list[
                 Assignment.group_id.in_(list(names)),
                 RemarkRequest.status == RemarkRequestStatus.open,
                 Submission.status == SubmissionStatus.needs_review,
+                not_erasing(Submission.student_id),
             )
             .order_by(RemarkRequest.created_at, RemarkRequest.id)
         )

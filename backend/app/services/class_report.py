@@ -55,6 +55,7 @@ from app.services.class_readiness import (
     latest_learner_snapshots,
     weak_topic_means,
 )
+from app.services.erasing import not_erasing
 from app.services.mistake_rollup import class_mistake_patterns
 from app.services.plan_progress import NO_PROGRESS, Progress, SlotFact, class_progress, is_taught
 from app.services.plan_start_times import resolve_zone
@@ -286,7 +287,8 @@ async def _lessons_not_taken(
     """Distinct lessons nobody was marked at, by the one counting rule
     (`counts_for_attendance`): one unmarked lesson is one, not one per learner."""
     marked = select(LessonAttendance.lesson_id).where(
-        LessonAttendance.organization_id == group.organization_id
+        LessonAttendance.organization_id == group.organization_id,
+        not_erasing(LessonAttendance.student_id),
     )
     lessons = await session.scalars(
         select(Lesson).where(
@@ -306,7 +308,7 @@ async def _attendance_report(
         await session.execute(
             select(GroupMember.student_id, User.name)
             .join(User, User.id == GroupMember.student_id)
-            .where(GroupMember.group_id == group.id)
+            .where(GroupMember.group_id == group.id, not_erasing(GroupMember.student_id))
         )
     ).all()
     learners: list[LearnerAttendance] = []

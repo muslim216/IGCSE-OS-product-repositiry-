@@ -8360,6 +8360,8 @@ export interface components {
             name: string;
             /** Classes */
             classes: components["schemas"]["TutorStudentClass"][];
+            /** Erasure Scheduled For */
+            erasure_scheduled_for: string | null;
         };
         /**
          * TypedAnswerOut

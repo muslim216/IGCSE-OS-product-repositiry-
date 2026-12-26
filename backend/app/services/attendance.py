@@ -26,6 +26,7 @@ from app.models import (
     User,
 )
 from app.models.base import utcnow
+from app.services.erasing import not_erasing
 from app.services.plan_start_times import resolve_zone
 from app.services.timezones import now_in
 
@@ -82,7 +83,12 @@ async def lesson_register(session: AsyncSession, lesson: Lesson) -> list[Registe
     ids = (await _enrolled_ids(session, lesson)) | set(marks)
     if not ids:
         return []
-    users = (await session.scalars(select(User).where(User.id.in_(ids)))).all()
+    # Filtered here, over both halves, and not in `_enrolled_ids`: that also
+    # decides whose mark may be saved, and refusing one child there would refuse
+    # the whole class's register.
+    users = (
+        await session.scalars(select(User).where(User.id.in_(ids), not_erasing(User.id)))
+    ).all()
     rows = []
     for user in sorted(users, key=lambda u: (u.name.lower(), u.id)):
         mark = marks.get(user.id)

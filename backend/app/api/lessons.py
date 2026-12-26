@@ -27,6 +27,7 @@ from app.schemas.lessons import (
     LessonUpdate,
 )
 from app.services import attendance, meeting_integrations, plan_lessons
+from app.services.erasing import not_erasing
 from app.services.meeting_common import MeetingLinkError, parse_meeting_link
 from app.services.plan_lessons import ScheduleSlotNotFound
 from app.services.teaching_plan import PlanInputError, PlanSlotNotFound, PlanStateError
@@ -285,7 +286,10 @@ async def list_lesson_observations(
     rows = (
         await db.scalars(
             select(LessonObservation)
-            .where(LessonObservation.lesson_id == lesson.id)
+            .where(
+                LessonObservation.lesson_id == lesson.id,
+                not_erasing(LessonObservation.student_id),
+            )
             .order_by(LessonObservation.created_at.desc())
         )
     ).all()

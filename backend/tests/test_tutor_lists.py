@@ -248,7 +248,7 @@ async def test_students_lists_each_once_by_name_with_their_classes(client, tutor
         ("Chem B", "Chemistry"),
     ]
     assert [c["group_id"] for c in rows[1]["classes"]] == [a["id"]]
-    assert set(rows[0]) == {"id", "name", "classes"}
+    assert set(rows[0]) == {"id", "name", "classes", "erasure_scheduled_for"}
 
 
 async def test_students_is_empty_without_classes_or_members(client, tutor, subject):

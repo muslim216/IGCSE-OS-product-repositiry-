@@ -5,6 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import FactorEvaluation, Group, GroupMember, ReadinessFactor, Topic
 from app.services.class_readiness import LearnerSnapshot, latest_learner_snapshots
+from app.services.erasing import not_erasing
 from app.services.grade_boundaries import resolve_grade_boundaries
 from app.services.readiness_config import resolve_readiness_config
 from app.services.readiness_summary_v2 import weak_topic_rows
@@ -28,7 +29,11 @@ async def class_verdicts(
     if snapshots is None:
         snapshots = (await latest_learner_snapshots(db, [group.id]))[group.id]
     roster = (
-        await db.scalars(select(GroupMember.student_id).where(GroupMember.group_id == group.id))
+        await db.scalars(
+            select(GroupMember.student_id).where(
+                GroupMember.group_id == group.id, not_erasing(GroupMember.student_id)
+            )
+        )
     ).all()
     boundaries = await resolve_grade_boundaries(db, group.organization_id, group.subject)
     config = await resolve_readiness_config(db, group.organization_id, group.subject_id)

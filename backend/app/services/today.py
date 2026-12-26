@@ -12,7 +12,7 @@ from collections.abc import Sequence
 from dataclasses import asdict
 from datetime import date, datetime
 
-from sqlalchemy import func, select
+from sqlalchemy import and_, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -45,6 +45,7 @@ from app.services.class_readiness import (
     weak_topic_means,
 )
 from app.services.class_verdicts import class_verdicts
+from app.services.erasing import not_erasing
 from app.services.grade_boundaries import boundaries_for, org_boundaries
 from app.services.grades import grade_band, predict_grade
 from app.services.groups import review_queue_predicate
@@ -177,7 +178,12 @@ async def today_lessons(
         await db.execute(
             select(ScheduleSlot, Group, func.count(GroupMember.id))
             .join(Group, Group.id == ScheduleSlot.group_id)
-            .outerjoin(GroupMember, GroupMember.group_id == Group.id)
+            # In the join, not the WHERE: a class whose only child is being erased
+            # still has its lesson today, with nobody in it.
+            .outerjoin(
+                GroupMember,
+                and_(GroupMember.group_id == Group.id, not_erasing(GroupMember.student_id)),
+            )
             .where(
                 Group.tutor_id == tutor_id,
                 Group.deleted_at.is_(None),

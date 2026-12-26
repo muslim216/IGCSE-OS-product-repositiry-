@@ -40,6 +40,7 @@ from app.schemas.mistake_rollup import (
     StudentMistakeRollup,
     TopicMistakes,
 )
+from app.services.erasing import not_erasing
 from app.services.plan_timing import local_instant
 
 
@@ -247,7 +248,9 @@ async def class_mistake_patterns(
     filtered. Zero analysed questions is `total_mistakes=None` (`PROD-2`)."""
     # The window opens at the class's own local midnight, not UTC's.
     start = local_instant(since, time(0, 0), zone)
-    enrolled = select(GroupMember.student_id).where(GroupMember.group_id == group_id)
+    enrolled = select(GroupMember.student_id).where(
+        GroupMember.group_id == group_id, not_erasing(GroupMember.student_id)
+    )
     settled = (
         Submission.status.in_(SETTLED_STATUSES),
         Submission.mistakes_analysed_at.is_not(None),

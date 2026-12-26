@@ -191,6 +191,23 @@ test("students lists each with their classes, linking to the student", async () 
   expect(screen.getAllByRole("listitem")).toHaveLength(2);
 });
 
+test("a student waiting to be deleted says when, and still opens their page", async () => {
+  const when = "2027-01-07T11:00:00Z";
+  serve(
+    "/api/v1/students",
+    list([
+      { ...student(7, "Ann", ["Chem A"]), erasure_scheduled_for: when },
+      student(9, "Ben", ["Chem A"]),
+    ]),
+  );
+  renderPage(<StudentsPage />);
+  // The way to the undo, so the row stays a link.
+  const ann = await screen.findByRole("link", { name: /Ann/ });
+  expect(ann).toHaveAttribute("href", "/tutor/students/7");
+  expect(within(ann).getByText(`To be deleted on ${formatDate(when)}`)).toBeInTheDocument();
+  expect(screen.getAllByText(/To be deleted/)).toHaveLength(1);
+});
+
 test("search filters by name and announces the count politely", async () => {
   serve("/api/v1/students", list([student(7, "Ann", ["Chem A"]), student(9, "Ben", ["Chem A"])]));
   renderPage(<StudentsPage />);

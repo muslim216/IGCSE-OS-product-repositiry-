@@ -96,7 +96,7 @@ export default tseslint.config(
   // Tests read fixtures off disk (see contrast.test.ts, which parses index.css
   // rather than importing it) so they need node globals on top of browser ones.
   {
-    files: ["src/test/**/*.{ts,tsx}"],
+    files: ["src/test/**/*.{ts,tsx}", "e2e/**/*.ts"],
     languageOptions: { globals: { ...globals.browser, ...globals.node } },
   },
 

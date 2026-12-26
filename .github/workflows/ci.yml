@@ -790,3 +790,71 @@ jobs:
       # frontend — including everything typed from the generated schema (FE-4).
       - name: Type check and build
         run: npm run build
+
+  journeys:
+    name: Browser journeys
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # The only job that uses Avora as a person does: a real browser on the built
+    # frontend, the real API and worker, and Postgres. Only the AI is a stand-in
+    # (backend/tests/fake_ai_server.py), so nothing here needs a key or a secret.
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: igcse
+          POSTGRES_PASSWORD: igcse
+          POSTGRES_DB: igcse_journeys
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U igcse"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      E2E_DATABASE_URL: postgresql+asyncpg://igcse:igcse@localhost:5432/igcse_journeys
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: |
+            backend/pyproject.toml
+            backend/requirements*.lock
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install backend (hashed locks, then the app itself)
+        working-directory: backend
+        run: |
+          pip install --require-hashes --only-binary :all: -r requirements-dev.lock -r requirements-build.lock
+          pip install --no-deps --no-build-isolation --only-binary :all: -e .
+
+      - name: Install frontend and browser
+        working-directory: frontend
+        run: |
+          npm ci --ignore-scripts
+          ./node_modules/.bin/playwright install --with-deps chromium
+
+      - name: Run the journeys
+        working-directory: frontend
+        run: npm run test:e2e
+
+      # The results file says which journeys passed; the traces replay a failed
+      # one step by step. Test data only, but not kept longer than it is useful.
+      - name: Keep the results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: browser-journeys
+          path: |
+            frontend/e2e-results/results.json
+            frontend/e2e-results/traces
+          retention-days: 14

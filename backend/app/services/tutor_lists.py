@@ -1,7 +1,17 @@
-from sqlalchemy import Select, case, func, select
+from sqlalchemy import Select, and_, case, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models import Assignment, Group, GroupMember, Subject, Submission, User, UserRole
+from app.models import (
+    Assignment,
+    ErasureRequest,
+    ErasureRequestStatus,
+    Group,
+    GroupMember,
+    Subject,
+    Submission,
+    User,
+    UserRole,
+)
 from app.models.homework import SETTLED_STATUSES
 from app.schemas.tutor_lists import (
     TutorHomeworkList,
@@ -10,6 +20,7 @@ from app.schemas.tutor_lists import (
     TutorStudentList,
     TutorStudentRow,
 )
+from app.services.erasing import not_erasing
 
 #: Hard caps standing in for cursor pagination (API-13), so each list stays
 #: bounded (API-12). Each query fetches one row more than the cap, so the
@@ -57,7 +68,7 @@ async def tutor_homework(db: AsyncSession, user: User) -> TutorHomeworkList:
         for row in (
             await db.execute(
                 select(GroupMember.group_id, func.count(GroupMember.id).label("members"))
-                .where(GroupMember.group_id.in_(group_ids))
+                .where(GroupMember.group_id.in_(group_ids), not_erasing(GroupMember.student_id))
                 .group_by(GroupMember.group_id)
             )
         ).all()
@@ -85,7 +96,10 @@ async def tutor_homework(db: AsyncSession, user: User) -> TutorHomeworkList:
                     (GroupMember.group_id == Assignment.group_id)
                     & (GroupMember.student_id == Submission.student_id),
                 )
-                .where(Submission.work_id.in_({a.work_id for a, _, _ in rows}))
+                .where(
+                    Submission.work_id.in_({a.work_id for a, _, _ in rows}),
+                    not_erasing(Submission.student_id),
+                )
                 .group_by(Submission.work_id)
             )
         ).all()
@@ -113,14 +127,25 @@ async def tutor_students(db: AsyncSession, user: User) -> TutorStudentList:
     """Every student in the caller's classes, once each, by name, at most
     `STUDENT_LIST_LIMIT`, each with the visible classes they sit in. The cap
     applies to students, not memberships, so a student in two classes is one row
-    and never half a row. Two queries however many students there are."""
+    and never half a row. Two queries however many students there are.
+
+    A child waiting to be erased stays, unlike everywhere else (`services/erasing`):
+    this list is the tutor's only way to the page with the undo on it."""
     visible = _visible_groups(user)
     students = (
         await db.execute(
-            select(User.id, User.name)
+            select(User.id, User.name, ErasureRequest.scheduled_for)
             .join(GroupMember, GroupMember.student_id == User.id)
+            # At most one is pending per student, so this adds no rows.
+            .outerjoin(
+                ErasureRequest,
+                and_(
+                    ErasureRequest.student_id == User.id,
+                    ErasureRequest.status == ErasureRequestStatus.pending,
+                ),
+            )
             .where(GroupMember.group_id.in_(visible), User.role == UserRole.student)
-            .group_by(User.id, User.name)
+            .group_by(User.id, User.name, ErasureRequest.scheduled_for)
             .order_by(func.lower(User.name), User.id)
             .limit(STUDENT_LIST_LIMIT + 1)
         )
@@ -147,5 +172,13 @@ async def tutor_students(db: AsyncSession, user: User) -> TutorStudentList:
         classes.setdefault(student_id, []).append(
             TutorStudentClass(group_id=group_id, group_name=group_name, subject_name=subject_name)
         )
-    items = [TutorStudentRow(id=s.id, name=s.name, classes=classes.get(s.id, [])) for s in students]
+    items = [
+        TutorStudentRow(
+            id=s.id,
+            name=s.name,
+            classes=classes.get(s.id, []),
+            erasure_scheduled_for=s.scheduled_for,
+        )
+        for s in students
+    ]
     return TutorStudentList(items=items, truncated=truncated, limit=STUDENT_LIST_LIMIT)
