@@ -290,6 +290,9 @@ async def test_only_the_parts_of_a_readiness_run_the_familys_screens_show(homewo
     assert by_factor["topic_mastery"]["score"] == 50.0
     # The screens show how much was handed in, not a score for it.
     assert not {"score", "confidence", "evidence_count"} & set(by_factor["homework_performance"])
+    # A stored detail of another shape says nothing, rather than breaking the file.
+    odd = {**rows[0], "factor": "topic_mastery", "detail": ["tutor_estimate"]}
+    assert data_export._factor_for_parent(odd)["detail"] == {"tutor_estimate": False}
     full = (await _tables(a, "full"))["factor_evaluations"]
     assert len(full) == len(ReadinessFactor) + 1
 

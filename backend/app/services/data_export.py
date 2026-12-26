@@ -22,6 +22,7 @@ import re
 import shutil
 import tempfile
 import zipfile
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
@@ -544,7 +545,7 @@ def _keep_columns(table: str, row: object) -> dict | None:
     return _named(row, (*PARENT_COLUMNS[table], "self_declared"))
 
 
-def _submission_for_parent(row: dict) -> dict:
+def _submission_for_parent(row: object) -> dict:
     """The columns decided for a parent, with the state in the words the
     student is shown (`PUBLIC_STATUS`)."""
     kept = _keep_columns("submissions", row) or {}
@@ -579,6 +580,28 @@ def _redo_mark(mark: dict, names: tuple[str, ...]) -> dict:
     return kept
 
 
+def _redo_marks(marks: object, returned: bool) -> list[dict]:
+    """Every mark of a returned attempt; of any other, the re-mark requests."""
+    names = _REDO_MARK_KEEPS + (PARENT_COLUMNS["question_marks"] if returned else ())
+    return [
+        _redo_mark(mark, names)
+        for mark in (marks if isinstance(marks, list) else [])
+        if isinstance(mark, dict) and (returned or mark.get("remark_request"))
+    ]
+
+
+#: How each part of a redo record is trimmed for a parent; `version` and `kind`
+#: are kept as they are.
+_REDO_PARTS: dict[str, Callable[[object], object]] = {
+    "work": lambda value: _named(value, _REDO_WORK),
+    "submission": _submission_for_parent,
+    "files": lambda value: _list_for_parent("submission_files", value),
+    "evidence": lambda value: _list_for_parent("evidence", value),
+    "past_paper_attempt": lambda value: _keep_columns("past_paper_attempts", value),
+    "mock_opening": lambda value: _keep_columns("mock_openings", value),
+}
+
+
 def _redo_for_parent(redo: dict) -> dict:
     """An attempt the tutor set aside, trimmed as the live tables are. Marks,
     and all that is worked out from them, stay only when the attempt had been
@@ -586,30 +609,12 @@ def _redo_for_parent(redo: dict) -> dict:
     record is the only copy. Anything of an unknown shape is left out."""
     record = redo["record"] if isinstance(redo["record"], dict) else {}
     submission = record.get("submission")
-    submission = submission if isinstance(submission, dict) else {}
-    returned = submission.get("status") in _RETURNED
+    returned = isinstance(submission, dict) and submission.get("status") in _RETURNED
     kept = _keep(record, _REDO_KEEPS + (_REDO_KEEPS_RETURNED if returned else ()))
-    if "submission" in kept:
-        kept["submission"] = _submission_for_parent(submission)
-    if "work" in kept:
-        kept["work"] = _named(kept["work"], _REDO_WORK)
-    for name, table in (("files", "submission_files"), ("evidence", "evidence")):
-        if name in kept:
-            kept[name] = _list_for_parent(table, kept[name])
-    for name, table in (
-        ("past_paper_attempt", "past_paper_attempts"),
-        ("mock_opening", "mock_openings"),
-    ):
-        if name in kept:
-            kept[name] = _keep_columns(table, kept[name])
+    for name in kept.keys() & _REDO_PARTS.keys():
+        kept[name] = _REDO_PARTS[name](kept[name])
     if "marks" in kept:
-        names = _REDO_MARK_KEEPS + (PARENT_COLUMNS["question_marks"] if returned else ())
-        marks = kept["marks"] if isinstance(kept["marks"], list) else []
-        kept["marks"] = [
-            _redo_mark(mark, names)
-            for mark in marks
-            if isinstance(mark, dict) and (returned or mark.get("remark_request"))
-        ]
+        kept["marks"] = _redo_marks(kept["marks"], returned)
     totals = () if returned else ("previous_final_marks", "previous_max_marks")
     return {**{k: v for k, v in redo.items() if k not in totals}, "record": kept}
 
