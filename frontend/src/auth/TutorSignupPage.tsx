@@ -44,7 +44,7 @@ export default function TutorSignupPage() {
             </Link>
           </AuthAlt>
           <AuthAlt>
-            Students and parents don't sign up here — they join with an invite from their tutor.
+            Students and parents don't sign up here. They join with an invite from their tutor.
           </AuthAlt>
         </div>
       }
