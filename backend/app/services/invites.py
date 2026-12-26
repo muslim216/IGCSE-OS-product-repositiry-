@@ -14,13 +14,14 @@ routers that mint them:
 """
 
 import secrets
+from collections.abc import Collection
 from datetime import datetime, timedelta, timezone
 
 from fastapi import HTTPException, status
-from sqlalchemy import update
+from sqlalchemy import ColumnElement, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models import Invite, InviteKind
+from app.models import Invite, InviteKind, User
 
 #: How long a freshly minted code stays usable.
 STUDENT_JOIN_TTL = timedelta(days=14)
@@ -62,6 +63,12 @@ def _aware(value: datetime) -> datetime:
 
 def is_expired(invite: Invite) -> bool:
     return invite.expires_at is not None and _aware(invite.expires_at) < datetime.now(timezone.utc)
+
+
+def not_expired() -> ColumnElement[bool]:
+    """`is_expired`, negated, as a condition in a query. A code with no expiry is
+    live in both."""
+    return or_(Invite.expires_at.is_(None), Invite.expires_at >= datetime.now(timezone.utc))
 
 
 def is_used(invite: Invite) -> bool:
@@ -107,6 +114,25 @@ async def consume(db: AsyncSession, invite: Invite) -> None:
             "This invite link has already been used — ask for a new one",
         )
     invite.used_at = now
+
+
+async def students_with_live_parent_code(
+    db: AsyncSession, student_ids: Collection[int], organization_id: int
+) -> set[int]:
+    """Which of these students have a parent code that could still be used, made
+    by someone in this organization (`SEC-7`). The ids only, never a code."""
+    rows = await db.scalars(
+        select(Invite.student_id)
+        .join(User, User.id == Invite.created_by_id)
+        .where(
+            Invite.student_id.in_(student_ids),
+            Invite.kind == InviteKind.parent_link,
+            Invite.used_at.is_(None),
+            not_expired(),
+            User.organization_id == organization_id,
+        )
+    )
+    return {student_id for student_id in rows if student_id is not None}
 
 
 async def revoke_live_join_links(db: AsyncSession, group_id: int) -> int:

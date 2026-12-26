@@ -2798,7 +2798,8 @@ export interface paths {
         /**
          * List My Students
          * @description Every student in the caller's classes, once each, by name, capped at 500
-         *     (`STUDENT_LIST_LIMIT`). Nothing derived: who they are and which classes.
+         *     (`STUDENT_LIST_LIMIT`): which classes, how they are doing in each, and whether
+         *     a parent is linked.
          */
         get: operations["list_my_students_api_v1_students_get"];
         put?: never;
@@ -5495,6 +5496,25 @@ export interface components {
         JoinRequest: {
             /** Invite Code */
             invite_code: string;
+        };
+        /**
+         * LastHomework
+         * @description Where a student is with the newest homework of a class. The marks are over
+         *     the questions that were marked, both null unless the work is returned, and
+         *     null then too if no question was (`PROD-2`).
+         */
+        LastHomework: {
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "not_handed_in" | "redo" | "marking" | "to_check" | "returned";
+            /** Due At */
+            due_at: string | null;
+            /** Awarded */
+            awarded: number | null;
+            /** Available */
+            available: number | null;
         };
         /** LastLessonAttendance */
         LastLessonAttendance: {
@@ -8334,14 +8354,26 @@ export interface components {
             /** Timezone */
             timezone?: string | null;
         };
-        /** TutorStudentClass */
+        /**
+         * TutorStudentClass
+         * @description A student in one class. The average and the recent marks are percentages
+         *     over all their returned work in the class's subject, as on the student's own
+         *     page. Null and empty when there is none, never 0 (`PROD-2`).
+         */
         TutorStudentClass: {
             /** Group Id */
             group_id: number;
             /** Group Name */
             group_name: string;
+            /** Subject Id */
+            subject_id: number;
             /** Subject Name */
             subject_name: string;
+            last_homework: components["schemas"]["LastHomework"] | null;
+            /** Average */
+            average: number | null;
+            /** Recent */
+            recent: number[];
         };
         /** TutorStudentList */
         TutorStudentList: {
@@ -8352,7 +8384,11 @@ export interface components {
             /** Limit */
             limit: number;
         };
-        /** TutorStudentRow */
+        /**
+         * TutorStudentRow
+         * @description A child waiting to be deleted keeps their name, classes and date; the rest
+         *     is blank until an undo.
+         */
         TutorStudentRow: {
             /** Id */
             id: number;
@@ -8360,6 +8396,8 @@ export interface components {
             name: string;
             /** Classes */
             classes: components["schemas"]["TutorStudentClass"][];
+            /** Parent */
+            parent: ("linked" | "invited" | "none") | null;
             /** Erasure Scheduled For */
             erasure_scheduled_for: string | null;
         };
