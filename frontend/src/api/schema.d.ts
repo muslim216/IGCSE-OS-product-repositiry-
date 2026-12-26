@@ -5141,6 +5141,8 @@ export interface components {
             due_at: string | null;
             /** Submission Status */
             submission_status: string | null;
+            /** Redo Asked */
+            redo_asked: boolean;
             /** Total Final */
             total_final: number | null;
             /** Total Max */
@@ -8367,6 +8369,8 @@ export interface components {
             name: string;
             /** Classes */
             classes: components["schemas"]["TutorStudentClass"][];
+            /** Erasure Scheduled For */
+            erasure_scheduled_for: string | null;
         };
         /**
          * TypedAnswerOut

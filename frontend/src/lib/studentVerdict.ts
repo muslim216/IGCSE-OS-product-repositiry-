@@ -44,8 +44,8 @@ export function wordingFor(role: VerdictRole, verdict: StudentVerdict): VerdictW
     case "needs_attention":
     case "at_risk": {
       if (role === "student") {
-        const label = reason ? "Focus on" : "Worth a closer look";
-        return { line: reason ? `Focus on: ${reason}` : label, label, reason, nextStep };
+        const label = reason ? "Revise next" : "Not on track yet";
+        return { line: reason ? `Revise next: ${reason}` : label, label, reason, nextStep };
       }
       const label = ADULT_LABEL[status];
       return { line: reason ? `${label}: ${reason}` : label, label, reason, nextStep };

@@ -130,7 +130,7 @@ async def _mistakes_by_mark(session: AsyncSession, mark_ids: list[int]) -> dict[
     return grouped
 
 
-async def _questions_by_mark(
+async def questions_by_mark(
     session: AsyncSession, kind: SubmissionKind, marks: Sequence[QuestionMark]
 ) -> dict[int, Any]:
     ids = {getattr(mark, kind.mark_fk) for mark in marks} - {None}
@@ -159,7 +159,7 @@ async def _mark_entries(
     audits = await _audit_by_mark(session, ids)
     remarks = await _remark_by_mark(session, ids)
     mistakes = await _mistakes_by_mark(session, ids)
-    questions = await _questions_by_mark(session, kind, marks)
+    questions = await questions_by_mark(session, kind, marks)
     return [
         {
             **row(mark),

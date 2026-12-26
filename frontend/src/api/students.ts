@@ -59,3 +59,11 @@ export const renameStudent = (studentId: number, name: string) =>
     method: "PATCH",
     body: JSON.stringify({ name }),
   });
+
+/** One piece of a student's homework, as their record lists it. The total is
+ *  sent only once the marks are settled. */
+export type StudentHomework = components["schemas"]["CrmHomeworkItem"];
+
+/** The student's record. Its `homework` is the last 20 pieces by due date. */
+export const studentRecord = (studentId: number) =>
+  api<components["schemas"]["StudentCrmOut"]>(`/api/v1/students/${studentId}/crm`);

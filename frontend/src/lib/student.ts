@@ -113,9 +113,9 @@ export function monthlyGains(subjects: SubjectReadiness[]): SubjectReadiness[] {
     .sort((a, b) => (b.month_delta ?? 0) - (a.month_delta ?? 0));
 }
 
-/** "You're up 6 readiness points this month." / "You're steady this month." / absent.
+/** "Your exam readiness is up 6 points this month." / "… is steady …" / absent.
  *
- * The unit is spelled out because a bare "up 6" leaves a student guessing
+ * What moved is spelled out because a bare "up 6" leaves a student guessing
  * whether it is marks, percent or grades — and a number that has to be guessed
  * at is read as the most alarming of the three.
  *
@@ -123,9 +123,9 @@ export function monthlyGains(subjects: SubjectReadiness[]): SubjectReadiness[] {
  * weeks is told so by the caller rather than being handed a fabricated zero. */
 export function movementSentence(delta: number | null): string | null {
   if (delta === null) return null;
-  if (Math.abs(delta) <= MOVEMENT_NOISE_BAND) return "You're steady this month.";
-  if (delta > 0) return `You're up ${Math.round(delta)} readiness points this month.`;
-  return `You're down ${Math.round(Math.abs(delta))} readiness points this month.`;
+  if (Math.abs(delta) <= MOVEMENT_NOISE_BAND) return "Your exam readiness is steady this month.";
+  if (delta > 0) return `Your exam readiness is up ${Math.round(delta)} points this month.`;
+  return `Your exam readiness is down ${Math.round(Math.abs(delta))} points this month.`;
 }
 
 export type Gap = "above" | "below" | "equal";

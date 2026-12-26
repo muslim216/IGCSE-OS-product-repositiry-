@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { formatCalendarDate, formatDate, longToday, shortDay } from "../lib/dates";
+import { formatCalendarDate, formatDate, formatDateTime, longToday, shortDay } from "../lib/dates";
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -40,4 +40,11 @@ test("today is named in the zone asked for, and an unknown zone means UTC", () =
   expect(longToday("UTC")).toBe("Thursday 31 December");
   expect(longToday("Asia/Dubai")).toBe("Friday 1 January");
   expect(longToday("Not/AZone")).toBe("Thursday 31 December");
+});
+
+test("a moment has its time in the reader's zone, and survives a zone nobody knows", () => {
+  expect(formatDateTime("2026-10-12T22:05:00Z", "UTC")).toBe("12 Oct at 22:05");
+  expect(formatDateTime("2026-10-12T22:05:00Z", "Asia/Dubai")).toBe("13 Oct at 02:05");
+  expect(formatDateTime("2026-10-12T22:05:00Z", "Not/AZone")).toMatch(/ at \d\d:\d\d$/);
+  expect(formatDateTime("not a date", "UTC")).toBe("");
 });

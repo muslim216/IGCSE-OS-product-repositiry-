@@ -19,6 +19,7 @@ from app.api.deps import (
 )
 from app.api.file_responses import FILE_RESPONSES, proxied_file
 from app.models import (
+    PUBLIC_STATUS,
     SETTLED_STATUSES,
     AssessableWork,
     Assignment,
@@ -69,6 +70,7 @@ from app.services.attempt_redo import (
     redo_summary,
 )
 from app.services.attempts import open_attempt
+from app.services.erasing import not_erasing
 from app.services.groups import review_queue_predicate
 from app.services.hand_in_gate import class_deleted as _class_deleted
 from app.services.hand_in_gate import homework_open_to
@@ -90,25 +92,6 @@ from app.services.work_version import MarkState, work_version
 logger = logging.getLogger(__name__)
 
 router = APIRouter(tags=["submissions"])
-
-# What a student is told about a submission's state. Lifecycle only: they never
-# see the AI's drafts or its uncertainty, so `needs_review` — which is a queue
-# position for the tutor, not a fact about the work — reads as "being marked"
-# like every other in-flight state.
-#
-# Module level because two endpoints now map it. It was inline in _student_view
-# while that was the only reader; the student home reads the whole list at once
-# and cannot afford _student_view's per-assignment queries, so it derives the
-# same values in bulk — from this one table rather than a second copy of it.
-PUBLIC_STATUS: dict[SubmissionStatus, str] = {
-    SubmissionStatus.submitted: "submitted",
-    SubmissionStatus.marking: "being_marked",
-    SubmissionStatus.ai_marked: "being_marked",
-    SubmissionStatus.ai_failed: "being_marked",
-    SubmissionStatus.needs_review: "being_marked",
-    SubmissionStatus.auto_finalized: "marked",
-    SubmissionStatus.finalized: "marked",
-}
 
 
 #: `SubmissionDetail.version` as the tutor's page was given it. Optional in the
@@ -505,6 +488,7 @@ async def _best_settled_totals(db, assignment_ids: list[int]) -> dict[int, tuple
         .where(
             Assignment.id.in_(assignment_ids),
             Submission.status.in_(SETTLED_STATUSES),
+            not_erasing(Submission.student_id),
         )
         .group_by(Submission.id, Assignment.id)
         .subquery()
@@ -574,7 +558,7 @@ async def list_submissions(
         await db.execute(
             select(Submission, User)
             .join(User, User.id == Submission.student_id)
-            .where(Submission.work_id == assignment.work_id)
+            .where(Submission.work_id == assignment.work_id, not_erasing(User.id))
             .order_by(User.name)
         )
     ).all()

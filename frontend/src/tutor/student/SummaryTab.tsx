@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 import { X } from "lucide-react";
 import { topicEvidence, type ReadinessSummary, type TopicEvidence } from "../../api/readiness";
@@ -15,17 +16,25 @@ import { EmptyState, SectionCard } from "../../components/ui";
 import { Button } from "../../components/controls";
 import { SectionSkeleton } from "../../components/page";
 import { formatDate } from "../../lib/dates";
+import ContactBox from "./ContactBox";
+import StudentFacts from "./StudentFacts";
+import { RecentWork } from "./StudentHomework";
 
-export default function ProgressTab({
+export default function SummaryTab({
   studentId: sid,
   readiness: r,
   selectedTopic,
   setSelectedTopic,
+  workPath,
+  accountPath,
 }: Readonly<{
   studentId: number;
   readiness: ReadinessSummary;
   selectedTopic: number | null;
   setSelectedTopic: (id: number | null) => void;
+  /** All work, and Account and data, for this student. */
+  workPath: string;
+  accountPath: string;
 }>) {
   const evidence = useQuery({
     queryKey: ["topic-evidence", sid, selectedTopic],
@@ -33,59 +42,51 @@ export default function ProgressTab({
     enabled: selectedTopic !== null,
   });
 
+  // The subject whose card holds the open topic. A refresh can drop the topic
+  // from every card, and the panel then stays under the last one until closed.
+  const opened =
+    selectedTopic === null
+      ? undefined
+      : (r.subjects.find((s) =>
+          [...s.topics, ...s.weak_topics].some((t) => t.topic_id === selectedTopic),
+        ) ?? r.subjects.at(-1));
+
   return (
     <div className="space-y-6">
-      {/* One full-width card per subject, stacked: a two-column grid left a
-          single subject at half width above full-width cards. */}
-      {r.subjects.map((s) => (
-        <SubjectReadinessCard key={s.subject_id} subject={s} onTopicClick={setSelectedTopic} />
-      ))}
-      {r.subjects.length === 0 && (
-        <SectionCard>
-          <EmptyState
-            art={<Feather score={null} />}
-            title="No readiness yet"
-            hint="Readiness appears once this student's work is marked."
-          />
-        </SectionCard>
-      )}
+      <StudentFacts readiness={r} />
 
-      {/* Right under the readiness it explains, so a click on a topic opens
-          its evidence where the tutor is looking. */}
-      {selectedTopic !== null && (
-        <SectionCard>
-          <div className="flex items-start justify-between gap-3">
-            <h2 className="text-lg text-ink-900">
-              {evidence.data ? (
-                <>
-                  Behind the score: {evidence.data.topic_title}
-                  <span className="ml-2 font-sans text-sm text-ink-500">
-                    {evidence.data.topic_code}
-                  </span>
-                </>
-              ) : (
-                "Behind the score"
+      <div className="grid gap-x-10 gap-y-6 lg:grid-cols-[minmax(0,1fr)_17rem]">
+        <div className="min-w-0 space-y-6">
+          {/* Stacked: side by side left a single subject at half width. */}
+          {r.subjects.map((s) => (
+            <Fragment key={s.subject_id}>
+              <SubjectReadinessCard subject={s} onTopicClick={setSelectedTopic} />
+              {/* Right under the card it explains, so a click on a topic opens
+                  its evidence where the tutor is looking. */}
+              {s === opened && (
+                <EvidencePanel evidence={evidence} onClose={() => setSelectedTopic(null)} />
               )}
-            </h2>
-            <Button
-              variant="ghost"
-              size="sm"
-              aria-label="Close the work behind this score"
-              onClick={() => setSelectedTopic(null)}
-            >
-              <X aria-hidden className="h-4 w-4" />
-              Close
-            </Button>
-          </div>
-          <EvidenceBody evidence={evidence} />
-        </SectionCard>
-      )}
-
-      {/* Beside readiness, never in it (owner decision 6). */}
-      <CustomCriteriaPanel studentId={sid} editable />
+            </Fragment>
+          ))}
+          {r.subjects.length === 0 && (
+            <SectionCard>
+              <EmptyState
+                art={<Feather score={null} />}
+                title="No readiness yet"
+                hint="Readiness appears once this student's work is marked."
+              />
+            </SectionCard>
+          )}
+          <RecentWork studentId={sid} allWork={workPath} />
+        </div>
+        <ContactBox studentId={sid} change={accountPath} />
+      </div>
 
       {/* Beside readiness, never in it (AV-33). */}
       <AttendancePanel studentId={sid} />
+
+      {/* Beside readiness, never in it (owner decision 6). */}
+      <CustomCriteriaPanel studentId={sid} editable />
 
       {/* One per subject, each named: a single section fed by one subject would
           silently omit every other subject the student takes (PROD-2). */}
@@ -98,6 +99,40 @@ export default function ProgressTab({
         />
       ))}
     </div>
+  );
+}
+
+function EvidencePanel({
+  evidence,
+  onClose,
+}: Readonly<{ evidence: UseQueryResult<TopicEvidence>; onClose: () => void }>) {
+  return (
+    <SectionCard>
+      <div className="flex items-start justify-between gap-3">
+        <h2 className="text-lg text-ink-900">
+          {evidence.data ? (
+            <>
+              Behind the score: {evidence.data.topic_title}
+              <span className="ml-2 font-sans text-sm text-ink-500">
+                {evidence.data.topic_code}
+              </span>
+            </>
+          ) : (
+            "Behind the score"
+          )}
+        </h2>
+        <Button
+          variant="ghost"
+          size="sm"
+          aria-label="Close the work behind this score"
+          onClick={onClose}
+        >
+          <X aria-hidden className="h-4 w-4" />
+          Close
+        </Button>
+      </div>
+      <EvidenceBody evidence={evidence} />
+    </SectionCard>
   );
 }
 

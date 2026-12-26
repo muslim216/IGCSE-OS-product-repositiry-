@@ -9,7 +9,7 @@ import datetime as dt
 import httpx
 import jwt
 import pytest
-from sqlalchemy import select
+from sqlalchemy import select, update
 
 from app.config import get_settings
 from app.db import async_session
@@ -22,7 +22,9 @@ from app.models import (
     MeetingConnection,
     MeetingParticipant,
     MeetingProvider,
+    User,
 )
+from app.models.base import utcnow
 from app.security import create_state_token
 from app.services import google_meet, zoom
 from app.services.google_classroom import decrypt_token
@@ -514,6 +516,79 @@ async def test_absence_is_marked_only_when_every_participant_was_identified(
         "Sara": ("present", "google_meet"),
         "Omar": ("absent", "google_meet"),
     }
+
+
+async def test_a_child_being_erased_is_matched_but_nothing_is_recorded_or_counted_for_them(
+    client, tutor, group, student, fake
+):
+    """T-125. Not matching them would make them an unidentified person, and the
+    whole class's absences would be withheld."""
+    for name in ("Omar", "Nada"):
+        await _add_student(client, tutor, group, name, f"{name.lower()}@example.com")
+    await _connect(client, tutor["headers"], "google_meet")
+    lesson = await _online(client, tutor, group, link=MEET_LINK)
+
+    async def erasing(name, when):
+        async with async_session() as s:
+            await s.execute(update(User).where(User.name == name).values(erasure_requested_at=when))
+            await s.commit()
+
+    # One is on the call and one is not: neither a present nor an absent is written.
+    await erasing("Sara", utcnow())
+    await erasing("Nada", utcnow())
+    fake.participants = [ParticipantRecord("Sara", "sara@example.com", 2400, verified=True)]
+    meeting = await _import(client, tutor, lesson)
+    assert meeting["last_import"]["message"] == "0 present, 1 absent."
+    assert meeting["participants"] == []
+    assert await _register(client, tutor, lesson) == {"Omar": ("absent", "google_meet")}
+
+    await erasing("Sara", None)
+    await erasing("Nada", None)
+    assert await _register(client, tutor, lesson) == {
+        "Sara": (None, None),
+        "Omar": ("absent", "google_meet"),
+        "Nada": (None, None),
+    }
+
+
+async def test_someone_who_only_typed_an_erased_childs_address_is_still_there_to_identify(
+    client, tutor, group, student, fake
+):
+    """T-125. The import says one person couldn't be identified and withholds the
+    class's absences, so the tutor must see that person, without the suggestion."""
+    sara = student["user"]["id"]
+    await _add_student(client, tutor, group, "Omar", "omar@example.com")
+    await _connect(client, tutor["headers"], "zoom")
+    lesson = await _online(client, tutor, group)
+    fake.participants = [ParticipantRecord("Guest", "sara@example.com", 900)]
+    before = await _import(client, tutor, lesson)
+    assert [p["suggested_student_id"] for p in before["participants"]] == [sara]
+    async with async_session() as s:
+        await s.execute(update(User).where(User.id == sara).values(erasure_requested_at=utcnow()))
+        await s.commit()
+
+    url = f"/api/v1/lessons/{lesson['id']}"
+    pending = (await client.get(f"{url}/meeting", headers=tutor["headers"])).json()
+    assert "1 participant couldn't be identified" in pending["last_import"]["message"]
+    [guest] = pending["participants"]
+    assert guest == {**before["participants"][0], "suggested_student_id": None}
+
+    # Refused exactly like a student who is not in the class.
+    async def resolve(student_id):
+        return await client.post(
+            f"{url}/participants/{guest['id']}/resolve",
+            json={"student_id": student_id},
+            headers=tutor["headers"],
+        )
+
+    hidden, stranger = await resolve(sara), await resolve(tutor["user"]["id"])
+    assert (hidden.status_code, hidden.json()) == (404, stranger.json())
+    assert stranger.status_code == 404
+    async with async_session() as s:
+        row = (await s.scalars(select(MeetingParticipant))).one()
+        # The stored suggestion is untouched, so an undo brings it back.
+        assert (row.matched_student_id, row.suggested_student_id) == (None, sara)
+        assert (await s.scalars(select(LessonAttendance))).all() == []
 
 
 async def test_a_zoom_email_is_only_a_suggestion_the_tutor_confirms(

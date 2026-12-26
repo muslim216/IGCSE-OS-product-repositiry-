@@ -30,6 +30,9 @@ class TutorStudentRow(BaseModel):
     id: int
     name: str
     classes: list[TutorStudentClass]
+    #: When this child's data will be deleted, while a request to delete it can
+    #: still be undone. Null for everyone else.
+    erasure_scheduled_for: datetime | None
 
 
 class TutorHomeworkList(BaseModel):

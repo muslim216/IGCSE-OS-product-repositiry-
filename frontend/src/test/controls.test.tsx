@@ -1,5 +1,5 @@
-import { fireEvent, render, screen } from "@testing-library/react";
-import { expect, test, vi, type Mock } from "vitest";
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, expect, test, vi, type Mock } from "vitest";
 import { Field, FileInput, Input, Select, Textarea } from "../components/controls";
 
 /* The shared form controls. Their classes are the contract — Tailwind can only
@@ -142,6 +142,21 @@ test("a page can be taken out, and focus is not lost with its button", () => {
   expect(input).toHaveFocus();
 });
 
+test("only the page asked for is taken out, when all have the same name", () => {
+  const onFiles = vi.fn();
+  render(
+    <Field label="Your answers">
+      <FileInput multiple onFiles={onFiles} />
+    </Field>,
+  );
+  const [one, two, three] = [1, 2, 3].map((n) => page("image.jpg", `page ${n}`, n));
+  choose(screen.getByLabelText("Your answers"), one, two, three);
+
+  fireEvent.click(screen.getByRole("button", { name: "Remove file 2, image.jpg" }));
+
+  expectSent(onFiles, one, three);
+});
+
 test("closing the picker without choosing keeps the pages, and the same page is not added twice", () => {
   const onFiles = vi.fn();
   render(
@@ -202,4 +217,80 @@ test("a picker for one file still replaces its choice", () => {
   expectSent(onFiles, second);
   expect(screen.getByText("second.jpg")).toBeInTheDocument();
   expect(screen.queryByRole("listitem")).not.toBeInTheDocument();
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+/** The browser reading a photo, answered by hand. */
+function photoReader() {
+  const answers: { good: (b: ImageBitmap) => void; bad: () => void }[] = [];
+  const read = vi.fn(
+    () =>
+      new Promise<ImageBitmap>((good, reject) => {
+        answers.push({ good, bad: () => reject(new Error("cannot read it")) });
+      }),
+  );
+  vi.stubGlobal("createImageBitmap", read);
+  return { read, answers };
+}
+
+function pickPhotos(...files: File[]) {
+  render(
+    <Field label="Your answers">
+      <FileInput multiple onFiles={vi.fn()} />
+    </Field>,
+  );
+  choose(screen.getByLabelText("Your answers"), ...files);
+  return screen.getAllByRole("listitem");
+}
+
+const jpeg = () => new File(["a"], "image.jpg", { type: "image/jpeg" });
+
+test("a photo is drawn small beside its name, and anything else gets a page icon", async () => {
+  const { read, answers } = photoReader();
+  const drawImage = vi.fn();
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({
+    drawImage,
+  } as unknown as CanvasRenderingContext2D);
+  // The full photo, as from a browser that ignores the size asked for.
+  const small = { width: 3000, height: 4000, close: vi.fn() };
+  const [photo, pdf] = pickPhotos(jpeg(), new File(["b"], "scan.pdf", { type: "application/pdf" }));
+  expect(read).toHaveBeenCalledTimes(1);
+  expect(photo.querySelector("canvas")).toHaveAttribute("hidden");
+
+  await act(async () => answers[0].good(small as unknown as ImageBitmap));
+  const picture = photo.querySelector("canvas")!;
+  expect(picture).not.toHaveAttribute("hidden");
+  expect([picture.width, picture.height]).toEqual([120, 160]);
+  expect(drawImage).toHaveBeenCalledWith(small, 0, 0, 120, 160);
+  expect(small.close).toHaveBeenCalledTimes(1);
+  expect(pdf.querySelector("canvas")).toHaveAttribute("hidden");
+});
+
+test("a photo the browser cannot read keeps the page icon and its name", async () => {
+  const { answers } = photoReader();
+  const [photo] = pickPhotos(jpeg());
+  await act(async () => answers[0].bad());
+  expect(photo.querySelector("canvas")).toHaveAttribute("hidden");
+  expect(photo).toHaveTextContent("image.jpg");
+});
+
+test("a photo taken out before it was read is let go", async () => {
+  const { answers } = photoReader();
+  const small = { width: 120, height: 160, close: vi.fn() };
+  pickPhotos(jpeg());
+  fireEvent.click(screen.getByRole("button", { name: "Remove file 1, image.jpg" }));
+  await act(async () => answers[0].good(small as unknown as ImageBitmap));
+  expect(small.close).toHaveBeenCalledTimes(1);
+});
+
+test("a browser that cannot shrink photos shows the page icon", () => {
+  vi.stubGlobal("createImageBitmap", undefined);
+  Reflect.deleteProperty(window, "createImageBitmap");
+  const [photo] = pickPhotos(jpeg());
+  expect(photo.querySelector("canvas")).toHaveAttribute("hidden");
+  expect(photo).toHaveTextContent("image.jpg");
 });

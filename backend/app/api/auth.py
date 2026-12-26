@@ -163,6 +163,7 @@ async def _find_account(db: AsyncSession, identifier: str) -> User | None:
     return await db.scalar(
         select(User).where(
             or_(func.lower(User.email) == identifier, func.lower(User.username) == identifier),
+            # Not `not_erasing`: anyone can ask this, and it reads every account.
             User.erasure_requested_at.is_(None),
             User.deleted_at.is_(None),
         )

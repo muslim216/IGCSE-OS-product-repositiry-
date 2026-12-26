@@ -6,6 +6,13 @@ import SitMockPage from "../student/SitMockPage";
 import MocksPage from "../student/MocksPage";
 import { stubXhr } from "./fakeXhr";
 
+// Nobody's own clock is at this offset by chance: the time shown is the zone in
+// the student's account, not the browser's.
+vi.mock("../auth/AuthContext", async (original) => ({
+  ...(await original<typeof import("../auth/AuthContext")>()),
+  useMyTimezone: () => "Asia/Kathmandu",
+}));
+
 const mock = {
   id: 7,
   subject_id: 1,
@@ -359,4 +366,18 @@ test("and stops once the server says the time is up", async () => {
   } finally {
     vi.useRealTimers();
   }
+});
+
+test("a mock handed in says when it was sent, in the student's own time zone", async () => {
+  mockFetch(
+    {
+      opened_at: "2026-09-14T09:00:00Z",
+      due_at: null,
+      seconds_remaining: null,
+      overdue: false,
+    },
+    lateSubmission,
+  );
+  renderSit();
+  expect(await screen.findByText(/^Sent 14 Sept?( 2026)? at 15:45\.$/)).toBeInTheDocument();
 });
