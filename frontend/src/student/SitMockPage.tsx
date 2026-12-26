@@ -5,11 +5,13 @@ import { AlertTriangle, CheckCircle2, Timer } from "lucide-react";
 import { getMock, mockPaperPath, myMockSubmission, openMock, sitMock } from "../api/mocks";
 import { AuthFileLink } from "../components/AuthFile";
 import { ApiError } from "../api/client";
+import { useMyTimezone } from "../auth/AuthContext";
 import { Button, Field, FileInput, Textarea, UploadStatus } from "../components/controls";
 import { useFocusSubmitOnFailure, useUpload } from "../lib/photoUpload";
 import { isAbort } from "../lib/uploadRefused";
 import { ErrorState, NotFoundState, PageHeader, PageSkeleton } from "../components/page";
 import { SectionCard } from "../components/ui";
+import { formatDateTime } from "../lib/dates";
 import { friendlyError } from "../lib/errors";
 import { useUnsentWork } from "../lib/unsentWork";
 
@@ -39,6 +41,7 @@ export default function SitMockPage() {
 
 function SitMock({ id }: Readonly<{ id: number }>) {
   const queryClient = useQueryClient();
+  const myZone = useMyTimezone();
 
   const mock = useQuery({ queryKey: ["mock", id], queryFn: () => getMock(id) });
   const submission = useQuery({
@@ -202,6 +205,9 @@ function SitMock({ id }: Readonly<{ id: number }>) {
             Handed in
           </h2>
           <output className="sr-only">Your answers are handed in.</output>
+          <p className="mt-2 text-sm text-ink-700">
+            Sent {formatDateTime(sub.submitted_at, myZone)}.
+          </p>
           {/* Measured by us from the clock, so it is stated plainly — unlike a
               past paper's self-declared minutes, which carry a caveat
               (`PROD-8`, `UX-20`). Absent stays absent (`PROD-2`). */}

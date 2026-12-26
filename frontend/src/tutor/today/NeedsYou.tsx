@@ -205,7 +205,7 @@ export default function NeedsYou({
           <Row
             key={`prompt-${p.group_id}-${p.chapter_id}`}
             kind="upload"
-            to={`/tutor/groups/${p.group_id}/new-homework`}
+            to={`/tutor/groups/${p.group_id}/new-homework?chapter=${p.chapter_id}`}
             title={`Upload the classified for ${p.chapter_title}`}
             detail={[p.group_name, chapterWhere(p), "no homework for it yet"].join(" · ")}
             when={p.started ? "Chapter started" : `Needed by ${shortDayYear(p.starts_on)}`}

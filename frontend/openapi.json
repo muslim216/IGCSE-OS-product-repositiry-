@@ -14960,6 +14960,10 @@
             ],
             "title": "Submission Status"
           },
+          "redo_asked": {
+            "type": "boolean",
+            "title": "Redo Asked"
+          },
           "total_final": {
             "anyOf": [
               {
@@ -14983,6 +14987,7 @@
           "status",
           "due_at",
           "submission_status",
+          "redo_asked",
           "total_final",
           "total_max"
         ],

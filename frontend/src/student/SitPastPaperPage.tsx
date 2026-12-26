@@ -11,6 +11,7 @@ import {
 } from "../api/pastPapers";
 import { AuthFileLink } from "../components/AuthFile";
 import { ApiError } from "../api/client";
+import { useMyTimezone } from "../auth/AuthContext";
 import { Button, Field, FileInput, Input, UploadStatus } from "../components/controls";
 import { useFocusSubmitOnFailure, useUpload } from "../lib/photoUpload";
 import { isAbort } from "../lib/uploadRefused";
@@ -19,7 +20,7 @@ import { SectionCard } from "../components/ui";
 import { friendlyError } from "../lib/errors";
 import { useUnsentWork } from "../lib/unsentWork";
 import { useMarkingRefetchInterval } from "../lib/markingPoll";
-import { formatCalendarDate } from "../lib/dates";
+import { formatCalendarDate, formatDateTime } from "../lib/dates";
 
 const BACK = { to: "/student/past-papers", label: "Past papers" };
 
@@ -30,6 +31,7 @@ export default function SitPastPaperPage() {
 
 function SitPastPaper({ id }: Readonly<{ id: number }>) {
   const queryClient = useQueryClient();
+  const myZone = useMyTimezone();
 
   const paper = useQuery({ queryKey: ["past-paper", id], queryFn: () => getPastPaper(id) });
   const markingRefetch = useMarkingRefetchInterval(id);
@@ -132,8 +134,8 @@ function SitPastPaper({ id }: Readonly<{ id: number }>) {
         <output className="flex gap-3 rounded-xl border border-line bg-warn-100 p-4 text-sm text-warn-700">
           <Clock aria-hidden className="mt-0.5 h-4 w-4 shrink-0" />
           <span>
-            Your answers are being marked. Your result will show here when it&apos;s ready. You can
-            leave this page and come back later.
+            Sent {formatDateTime(a.submitted_at, myZone)}. Your answers are being marked. Your
+            result will show here when it&apos;s ready. You can leave this page and come back later.
           </span>
         </output>
       ) : (

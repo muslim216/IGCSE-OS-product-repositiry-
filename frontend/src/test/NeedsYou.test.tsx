@@ -103,7 +103,10 @@ test("a chapter row names the class and chapter and links to setting homework", 
     "Year 11 Chemistry · chapter 4 starts Fri 9 Oct · no homework for it yet",
   );
   expect(row).toHaveTextContent("Needed by Fri 9 Oct");
-  expect(within(row).getByRole("link")).toHaveAttribute("href", "/tutor/groups/3/new-homework");
+  expect(within(row).getByRole("link")).toHaveAttribute(
+    "href",
+    `/tutor/groups/3/new-homework?chapter=${prompt.chapter_id}`,
+  );
 });
 
 test("marking past six waits behind See all, and the count still includes it", () => {

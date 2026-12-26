@@ -1,13 +1,14 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { Eye, ScrollText, ShieldCheck } from "lucide-react";
-import { AvoraGrain, AvoraLockup, SectionOrnament } from "../components/brand";
+import { AvoraLockup } from "../components/brand";
+import { Arch, Simurgh } from "../components/drawings";
 import { useDocumentTitle } from "../components/page";
 
 /**
- * The frame for every sign-in and sign-up screen. On wide screens a quiet
- * dark ink panel beside the form says what avora stands for; on a phone the
- * form is the whole page. One layout, so signing in, creating an account and
+ * The frame for every sign-in and sign-up screen. On wide screens the
+ * front page's doorway stands beside the form, with the Simurgh in flight and
+ * the front page's own line about the whole practice; on a phone the form is
+ * the whole page. One layout, so signing in, creating an account and
  * accepting an invite all feel like the same product.
  */
 export function AuthLayout({
@@ -16,17 +17,21 @@ export function AuthLayout({
   subtitle,
   children,
   footer,
+  joining = false,
 }: {
   title: ReactNode;
   documentTitle: string;
   subtitle?: ReactNode;
   children: ReactNode;
   footer?: ReactNode;
+  /** A student or parent on an invitation: they have no practice to run. */
+  joining?: boolean;
 }) {
   useDocumentTitle(documentTitle);
+  // With no line in it, the panel is only a picture: nothing to announce.
+  const Panel = joining ? "div" : "aside";
   return (
-    <div className="grid min-h-screen bg-canvas lg:grid-cols-[1fr_minmax(0,34rem)]">
-      <AvoraGrain />
+    <div className="grid min-h-screen bg-canvas lg:grid-cols-[1fr_minmax(0,34rem)] 2xl:grid-cols-2">
       <div className="flex flex-col px-6 py-6 sm:px-10">
         <Link to="/" aria-label="avora home" className="self-start">
           <AvoraLockup />
@@ -45,26 +50,18 @@ export function AuthLayout({
           </Link>
         </p>
       </div>
-      <aside className="avora-espresso hidden flex-col justify-center px-12 lg:flex">
-        <SectionOrnament className="max-w-[10rem]" />
-        <p className="mt-8 font-display text-3xl leading-snug text-surface">
-          The AI drafts. The tutor decides.
-        </p>
-        <ul className="mt-8 space-y-4 text-sm text-line">
-          <li className="flex gap-3">
-            <ScrollText aria-hidden className="h-5 w-5 shrink-0 text-brand-500" />
-            Every answer marked against the mark scheme.
-          </li>
-          <li className="flex gap-3">
-            <Eye aria-hidden className="h-5 w-5 shrink-0 text-brand-500" />
-            Uncertain marks wait for the tutor, never guessed.
-          </li>
-          <li className="flex gap-3">
-            <ShieldCheck aria-hidden className="h-5 w-5 shrink-0 text-brand-500" />
-            Each tutor's students, kept separate and private.
-          </li>
-        </ul>
-      </aside>
+      <Panel className="sticky top-0 hidden h-screen min-h-[36rem] items-center justify-center self-start pr-10 lg:flex 2xl:pr-0">
+        <Arch className="h-[min(40rem,calc(100vh-5rem))] min-h-[32rem]">
+          <Simurgh
+            className={`absolute left-[26%] w-[48%] ${joining ? "top-[30%]" : "top-[18%]"}`}
+          />
+          {!joining && (
+            <p className="absolute inset-x-[20%] top-[68%] text-balance text-center font-serif text-4xl leading-[1.08] text-ink-900">
+              Everything your practice needs, in one place
+            </p>
+          )}
+        </Arch>
+      </Panel>
     </div>
   );
 }

@@ -34,14 +34,14 @@ export default function ParentJoinPage() {
 
   if (preview.isLoading) {
     return (
-      <AuthLayout documentTitle="Invitation" title="Checking your invitation…">
+      <AuthLayout joining documentTitle="Invitation" title="Checking your invitation…">
         <SectionSkeleton rows={3} label="Checking invitation" />
       </AuthLayout>
     );
   }
   if (preview.isError && !inviteRefused(preview.error)) {
     return (
-      <AuthLayout documentTitle="Invitation" title="Parent invitation">
+      <AuthLayout joining documentTitle="Invitation" title="Parent invitation">
         <ErrorState
           title="We couldn't check this invitation."
           error={preview.error}
@@ -53,6 +53,7 @@ export default function ParentJoinPage() {
   if (preview.isError || !preview.data || preview.data.kind !== "parent_link") {
     return (
       <AuthLayout
+        joining
         documentTitle="Invitation not valid"
         title="This invitation isn't valid"
         subtitle="Parent links can be used once and expire. Ask the tutor for a new one."
@@ -78,6 +79,7 @@ export default function ParentJoinPage() {
 
   return (
     <AuthLayout
+      joining
       documentTitle="Parent access"
       title={`Follow ${preview.data.student_name}'s progress`}
       subtitle={"Create a parent account to see their progress, marked work and reports."}
@@ -98,7 +100,7 @@ export default function ParentJoinPage() {
         </div>
       ) : user ? (
         <p className="text-sm text-ink-700">
-          You're signed in as a {user.role} account — only parent accounts can use this link.
+          You're signed in as a {user.role} account. Only parent accounts can use this link.
         </p>
       ) : (
         <form onSubmit={onSubmit} className="space-y-5">

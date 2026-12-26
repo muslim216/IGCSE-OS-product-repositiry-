@@ -5195,6 +5195,8 @@ export interface components {
             due_at: string | null;
             /** Submission Status */
             submission_status: string | null;
+            /** Redo Asked */
+            redo_asked: boolean;
             /** Total Final */
             total_final: number | null;
             /** Total Max */

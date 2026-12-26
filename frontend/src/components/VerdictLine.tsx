@@ -29,6 +29,8 @@ export function VerdictLine({
   const w = wordingFor(role, verdict);
   const line = verdict.status === "not_enough_data" && calculationFailed ? NOT_CALCULATED : w.line;
   const badged = role !== "student" && verdict.status !== "not_enough_data";
+  // The student's line already names the topics, which is all the next step says.
+  const repeats = role === "student" && w.reason !== null;
   return (
     <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm">
       {badged ? (
@@ -39,7 +41,7 @@ export function VerdictLine({
       ) : (
         <span className={role === "student" ? "text-ink-900" : "text-ink-500"}>{line}</span>
       )}
-      {showNextStep && verdict.status !== "not_enough_data" && (
+      {showNextStep && !repeats && verdict.status !== "not_enough_data" && (
         <span className="text-ink-500">{w.nextStep}</span>
       )}
     </span>

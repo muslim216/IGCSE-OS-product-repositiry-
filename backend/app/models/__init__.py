@@ -29,6 +29,7 @@ from app.models.groups import (
     TaughtBeforeTopic,
 )
 from app.models.homework import (
+    PUBLIC_STATUS,
     SETTLED_STATUSES,
     Assignment,
     AssignmentQuestion,
@@ -235,6 +236,7 @@ __all__ = [
     "ResourceKind",
     "ScheduleSlot",
     "StudentProfile",
+    "PUBLIC_STATUS",
     "SETTLED_STATUSES",
     "StudentSubject",
     "Subject",

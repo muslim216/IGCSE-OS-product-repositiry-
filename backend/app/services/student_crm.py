@@ -6,7 +6,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
 
-from sqlalchemy import Select, func, or_, select
+from sqlalchemy import Select, exists, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import (
@@ -14,6 +14,7 @@ from app.models import (
     Assignment,
     AssignmentQuestion,
     AssignmentStatus,
+    AttemptRedo,
     Group,
     GroupMember,
     ParentCommunication,
@@ -45,6 +46,9 @@ class HomeworkItem:
     status: str
     due_at: datetime | None
     submission_status: str | None
+    #: The tutor set their work aside and asked for it again, and nothing new
+    #: has come in.
+    redo_asked: bool
     total_final: int | None
     total_max: int
 
@@ -92,10 +96,15 @@ async def enrolled_subject_ids(
 async def _homework(
     session: AsyncSession, student: User, staff_org: int | None
 ) -> list[HomeworkItem]:
-    """The student's last 20 published or closed assignments, with their marks.
-    With `staff_org`, only that organization's classes."""
+    """The student's last 20 published or closed assignments, with their marks:
+    latest due date first, those with no due date last. With `staff_org`, only
+    that organization's classes."""
+    # A redo deletes the hand-in, so without this the work would read as missed.
+    redone = exists().where(
+        AttemptRedo.work_id == Assignment.work_id, AttemptRedo.student_id == student.id
+    )
     homework_query = (
-        select(Assignment, Submission)
+        select(Assignment, Submission, redone)
         .join(Group, Group.id == Assignment.group_id)
         .join(GroupMember, GroupMember.group_id == Group.id)
         .outerjoin(
@@ -117,10 +126,14 @@ async def _homework(
     if staff_org is not None:
         homework_query = homework_query.where(Group.organization_id == staff_org)
     homework_rows = (
-        await session.execute(homework_query.order_by(Assignment.due_at.desc()).limit(20))
+        await session.execute(
+            homework_query.order_by(
+                Assignment.due_at.desc().nulls_last(), Assignment.id.desc()
+            ).limit(20)
+        )
     ).all()
     homework: list[HomeworkItem] = []
-    for assignment, submission in homework_rows:
+    for assignment, submission, redo in homework_rows:
         total_max = (
             await session.scalar(
                 select(func.coalesce(func.sum(AssignmentQuestion.max_marks), 0)).where(
@@ -143,6 +156,7 @@ async def _homework(
                 status=assignment.status.value,
                 due_at=assignment.due_at,
                 submission_status=submission.status.value if submission else None,
+                redo_asked=redo and submission is None,
                 total_final=total_final,
                 total_max=total_max,
             )
