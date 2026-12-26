@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { expect, test, vi, type Mock } from "vitest";
 import { Field, FileInput, Input, Select, Textarea } from "../components/controls";
 
@@ -219,41 +219,68 @@ test("a picker for one file still replaces its choice", () => {
   expect(screen.queryByRole("listitem")).not.toBeInTheDocument();
 });
 
-test("a photo is shown small beside its name, and anything else gets a page icon", () => {
+/** The browser reading a photo, answered by hand. */
+function photoReader() {
+  const answers: { good: (b: ImageBitmap) => void; bad: () => void }[] = [];
+  const read = vi.fn(
+    () =>
+      new Promise<ImageBitmap>((good, reject) => {
+        answers.push({ good, bad: () => reject(new Error("cannot read it")) });
+      }),
+  );
+  vi.stubGlobal("createImageBitmap", read);
+  return { read, answers };
+}
+
+function pickPhotos(...files: File[]) {
   render(
     <Field label="Your answers">
       <FileInput multiple onFiles={vi.fn()} />
     </Field>,
   );
-  choose(
-    screen.getByLabelText("Your answers"),
-    new File(["a"], "image.jpg", { type: "image/jpeg" }),
-    new File(["b"], "scan.pdf", { type: "application/pdf" }),
-  );
-  const [photo, pdf] = screen.getAllByRole("listitem");
-  const picture = photo.querySelector("img")!;
-  expect(picture).toHaveAttribute("src", expect.stringMatching(/^blob:/));
-  expect(pdf.querySelector("img")).toBeNull();
+  choose(screen.getByLabelText("Your answers"), ...files);
+  return screen.getAllByRole("listitem");
+}
 
-  // An iPhone photo most browsers cannot draw: the icon, not a broken picture.
-  fireEvent.error(picture);
-  expect(photo.querySelector("img")).toBeNull();
-  expect(photo).toHaveTextContent("image.jpg");
+const jpeg = () => new File(["a"], "image.jpg", { type: "image/jpeg" });
+
+test("a photo is drawn small beside its name, and anything else gets a page icon", async () => {
+  const { read, answers } = photoReader();
+  const drawImage = vi.fn();
+  const context = vi
+    .spyOn(HTMLCanvasElement.prototype, "getContext")
+    .mockReturnValue({ drawImage } as unknown as CanvasRenderingContext2D);
+  const small = { width: 120, height: 160, close: vi.fn() };
+  const [photo, pdf] = pickPhotos(jpeg(), new File(["b"], "scan.pdf", { type: "application/pdf" }));
+  expect(read).toHaveBeenCalledTimes(1);
+  expect(photo.querySelector("canvas")).toHaveAttribute("hidden");
+
+  await act(async () => answers[0].good(small as unknown as ImageBitmap));
+  const picture = photo.querySelector("canvas")!;
+  expect(picture).not.toHaveAttribute("hidden");
+  expect([picture.width, picture.height]).toEqual([120, 160]);
+  expect(drawImage).toHaveBeenCalledWith(small, 0, 0);
+  expect(small.close).toHaveBeenCalledTimes(1);
+  expect(pdf.querySelector("canvas")).toHaveAttribute("hidden");
+  context.mockRestore();
+  vi.unstubAllGlobals();
 });
 
-test("a photo's picture is let go when it is taken out", () => {
-  const letGo = vi.spyOn(URL, "revokeObjectURL");
-  render(
-    <Field label="Your answers">
-      <FileInput multiple onFiles={vi.fn()} />
-    </Field>,
-  );
-  choose(
-    screen.getByLabelText("Your answers"),
-    new File(["a"], "image.jpg", { type: "image/jpeg" }),
-  );
-  expect(letGo).not.toHaveBeenCalled();
+test("a photo the browser cannot read keeps the page icon and its name", async () => {
+  const { answers } = photoReader();
+  const [photo] = pickPhotos(jpeg());
+  await act(async () => answers[0].bad());
+  expect(photo.querySelector("canvas")).toHaveAttribute("hidden");
+  expect(photo).toHaveTextContent("image.jpg");
+  vi.unstubAllGlobals();
+});
+
+test("a photo taken out before it was read is let go", async () => {
+  const { answers } = photoReader();
+  const small = { width: 120, height: 160, close: vi.fn() };
+  pickPhotos(jpeg());
   fireEvent.click(screen.getByRole("button", { name: "Remove file 1, image.jpg" }));
-  expect(letGo).toHaveBeenCalledTimes(1);
-  letGo.mockRestore();
+  await act(async () => answers[0].good(small as unknown as ImageBitmap));
+  expect(small.close).toHaveBeenCalledTimes(1);
+  vi.unstubAllGlobals();
 });

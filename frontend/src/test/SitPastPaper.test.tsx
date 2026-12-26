@@ -5,6 +5,13 @@ import { afterEach, expect, test, vi } from "vitest";
 import SitPastPaperPage from "../student/SitPastPaperPage";
 import { stubXhr } from "./fakeXhr";
 
+// Nobody's own clock is at this offset by chance: the time shown is the zone in
+// the student's account, not the browser's.
+vi.mock("../auth/AuthContext", async (original) => ({
+  ...(await original<typeof import("../auth/AuthContext")>()),
+  useMyTimezone: () => "Asia/Kathmandu",
+}));
+
 /* Sitting a past paper: what the page promises once it is marked, and what the
    picker shows once the answers have gone. */
 
@@ -101,4 +108,10 @@ test("the picker forgets the uploaded files once they have gone", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Hand in" }));
   await waitFor(() => expect(screen.queryByText("answers.pdf")).not.toBeInTheDocument());
   expect(screen.getByText("Choose photos or a PDF")).toBeInTheDocument();
+});
+
+test("answers being marked say when they were sent, in the student's own time zone", async () => {
+  stubFetch({ ...MARKED, status: "being_marked", raw_marks: null });
+  renderSit();
+  expect(await screen.findByText(/^Sent 14 Sept? at 15:45\. Your answers/)).toBeInTheDocument();
 });
