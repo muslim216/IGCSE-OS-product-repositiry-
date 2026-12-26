@@ -13,6 +13,7 @@ of mark_scheme_path, so every mismatch below is a row the database allows.
 
 from datetime import date
 
+import pytest
 from sqlalchemy import select
 
 from app.config import get_settings
@@ -149,6 +150,7 @@ async def test_a_mark_scheme_with_no_stored_mime_is_not_announced(client, tutor,
     assert "mark scheme" not in source.intro
 
 
+@pytest.mark.usefixtures("marks_count_at_once")
 async def test_an_unattached_scheme_never_auto_finalizes_however_confident(
     client, tutor, world, monkeypatch, fake_ai
 ):

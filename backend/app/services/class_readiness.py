@@ -34,6 +34,7 @@ from app.models import (
     Topic,
     User,
 )
+from app.services.erasing import not_erasing
 from app.services.readiness_config import resolve_readiness_config
 from app.services.readiness_shared import CONFIDENT
 
@@ -132,6 +133,7 @@ async def latest_learner_snapshots(
             # never summarised.
             Group.deleted_at.is_(None),
             ReadinessSnapshot.status == AiSynthesisStatus.ready,
+            not_erasing(GroupMember.student_id),
             *([ReadinessSnapshot.created_at <= before] if before is not None else []),
         )
         .subquery()
@@ -202,7 +204,7 @@ async def class_readiness(
         await session.execute(
             select(GroupMember.student_id, User.name)
             .join(User, User.id == GroupMember.student_id)
-            .where(GroupMember.group_id == group_id)
+            .where(GroupMember.group_id == group_id, not_erasing(GroupMember.student_id))
         )
     ).all()
     unscored = sorted(

@@ -6,6 +6,7 @@ import { listMyStudents, type TutorStudent } from "../api/students";
 import { Field, Input } from "../components/controls";
 import { ErrorState, PageHeader, SectionSkeleton } from "../components/page";
 import { EmptyState, SectionCard } from "../components/ui";
+import { formatDate } from "../lib/dates";
 
 const linkClass = "font-medium text-brand-600 hover:text-brand-700";
 
@@ -25,6 +26,12 @@ function StudentRow({ student }: { student: TutorStudent }) {
           <span className="block break-words text-sm text-ink-500">
             {student.classes.map((c) => c.group_name).join(", ")}
           </span>
+          {/* The page this row opens is where the tutor can undo it. */}
+          {student.erasure_scheduled_for && (
+            <span className="block text-sm text-ink-700">
+              To be deleted on {formatDate(student.erasure_scheduled_for)}
+            </span>
+          )}
         </span>
         <ChevronRight aria-hidden className="h-4 w-4 shrink-0 text-ink-500" />
       </Link>

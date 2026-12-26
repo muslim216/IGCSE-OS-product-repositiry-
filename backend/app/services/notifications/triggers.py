@@ -49,6 +49,7 @@ from app.models import (
     User,
     UserRole,
 )
+from app.services.erasing import not_erasing
 from app.services.lesson_reminders import due_reminders
 from app.services.notifications.service import notify
 from app.services.submission_kind import HOMEWORK, kind_of
@@ -113,7 +114,7 @@ async def _readers(
                 User.role == UserRole.student,
                 # A child waiting to be erased is told nothing, and neither are
                 # their parents (P-3).
-                User.erasure_requested_at.is_(None),
+                not_erasing(User.id),
             )
         )
     ).all()

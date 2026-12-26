@@ -1,6 +1,6 @@
-import { render, screen } from "@testing-library/react";
-import { expect, test } from "vitest";
-import { Field, Input, Select, Textarea } from "../components/controls";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { expect, test, vi, type Mock } from "vitest";
+import { Field, FileInput, Input, Select, Textarea } from "../components/controls";
 
 /* The shared form controls. Their classes are the contract — Tailwind can only
    act on what reaches the class attribute — so these read the rendered class
@@ -82,4 +82,139 @@ test("a field leaves the control's invalid state alone until it has an error", (
   const ids = input.getAttribute("aria-describedby")!.split(" ");
   expect(ids).toHaveLength(1);
   expect(document.getElementById(ids[0])).toHaveTextContent("Enter a number.");
+});
+
+// ---- FileInput: a hand-in is usually photographed one page at a time ----
+
+const page = (name: string, content = name, lastModified = 1) =>
+  new File([content], name, { type: "image/jpeg", lastModified });
+
+function choose(input: HTMLElement, ...files: File[]) {
+  fireEvent.change(input, { target: { files } });
+}
+
+/** The files last handed to the form are these very ones, in this order. Checked
+    one by one with `toBe`: jsdom keeps a File's name and content out of sight,
+    so `toEqual` calls any two photos equal. */
+function expectSent(onFiles: Mock, ...files: File[]) {
+  const sent = onFiles.mock.lastCall?.[0] as File[];
+  expect(sent).toHaveLength(files.length);
+  files.forEach((file, i) => expect(sent[i]).toBe(file));
+}
+
+test("pages added one at a time are all kept, in the order they were added", () => {
+  const onFiles = vi.fn();
+  render(
+    <Field label="Your answers">
+      <FileInput multiple onFiles={onFiles} />
+    </Field>,
+  );
+  const input = screen.getByLabelText("Your answers");
+  const [one, two, three] = [page("3.jpg"), page("1.jpg"), page("2.jpg")];
+
+  choose(input, one);
+  choose(input, two, three);
+
+  expectSent(onFiles, one, two, three);
+  expect(screen.getAllByRole("listitem").map((li) => li.textContent)).toEqual([
+    expect.stringContaining("3.jpg"),
+    expect.stringContaining("1.jpg"),
+    expect.stringContaining("2.jpg"),
+  ]);
+  expect(screen.getByText("3 files added")).toBeInTheDocument();
+});
+
+test("a page can be taken out, and focus is not lost with its button", () => {
+  const onFiles = vi.fn();
+  render(
+    <Field label="Your answers">
+      <FileInput multiple onFiles={onFiles} />
+    </Field>,
+  );
+  const input = screen.getByLabelText("Your answers");
+  const [one, two] = [page("1.jpg"), page("2.jpg")];
+  choose(input, one, two);
+
+  fireEvent.click(screen.getByRole("button", { name: "Remove file 1, 1.jpg" }));
+
+  expectSent(onFiles, two);
+  expect(screen.queryByText("1.jpg")).not.toBeInTheDocument();
+  expect(input).toHaveFocus();
+});
+
+test("only the page asked for is taken out, when all have the same name", () => {
+  const onFiles = vi.fn();
+  render(
+    <Field label="Your answers">
+      <FileInput multiple onFiles={onFiles} />
+    </Field>,
+  );
+  const [one, two, three] = [1, 2, 3].map((n) => page("image.jpg", `page ${n}`, n));
+  choose(screen.getByLabelText("Your answers"), one, two, three);
+
+  fireEvent.click(screen.getByRole("button", { name: "Remove file 2, image.jpg" }));
+
+  expectSent(onFiles, one, three);
+});
+
+test("closing the picker without choosing keeps the pages, and the same page is not added twice", () => {
+  const onFiles = vi.fn();
+  render(
+    <Field label="Your answers">
+      <FileInput multiple onFiles={onFiles} />
+    </Field>,
+  );
+  const input = screen.getByLabelText("Your answers");
+  const one = page("1.jpg");
+  choose(input, one);
+
+  choose(input);
+  expect(screen.getAllByRole("listitem")).toHaveLength(1);
+
+  // The browser hands over a new File each time, even for the same photo.
+  choose(input, page("1.jpg"));
+  expect(screen.getAllByRole("listitem")).toHaveLength(1);
+  expectSent(onFiles, one);
+
+  // Nor twice within one choice.
+  const two = page("2.jpg");
+  choose(input, two, page("2.jpg"));
+  expectSent(onFiles, one, two);
+});
+
+test("two different photos with the same name are both kept", () => {
+  // A phone's camera calls every photo "image.jpg".
+  const onFiles = vi.fn();
+  render(
+    <Field label="Your answers">
+      <FileInput multiple onFiles={onFiles} />
+    </Field>,
+  );
+  const input = screen.getByLabelText("Your answers");
+  const first = page("image.jpg", "page 1", 1);
+  const second = page("image.jpg", "page 2", 2);
+  const bigger = page("image.jpg", "page 3, larger", 2);
+  choose(input, first);
+  choose(input, second);
+  choose(input, bigger);
+
+  expectSent(onFiles, first, second, bigger);
+  expect(screen.getAllByRole("listitem")).toHaveLength(3);
+});
+
+test("a picker for one file still replaces its choice", () => {
+  const onFiles = vi.fn();
+  render(
+    <Field label="Mark scheme">
+      <FileInput onFiles={onFiles} />
+    </Field>,
+  );
+  const input = screen.getByLabelText("Mark scheme");
+  const second = page("second.jpg");
+  choose(input, page("first.jpg"));
+  choose(input, second);
+
+  expectSent(onFiles, second);
+  expect(screen.getByText("second.jpg")).toBeInTheDocument();
+  expect(screen.queryByRole("listitem")).not.toBeInTheDocument();
 });
