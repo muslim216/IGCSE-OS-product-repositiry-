@@ -1,383 +1,367 @@
-import { Link } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
-import { classifiedFilePath, classifiedMarkSchemePath, listClassifieds } from "../api/homework";
-import type { Classified } from "../api/homework";
-import { listSubjects } from "../api/groups";
-import {
-  LIBRARY_RESOURCE_LIMIT,
-  isSafeHttpUrl,
-  listMyResources,
-  resourceFilePath,
-  type LibraryResource,
-} from "../api/resources";
+import type { ReactNode } from "react";
+import { Link, useSearchParams } from "react-router-dom";
+import { useQueries, useQuery } from "@tanstack/react-query";
+import { listClassifieds } from "../api/homework";
+import { listGroups, listSubjects, type Subject } from "../api/groups";
+import { listMocks } from "../api/mocks";
+import { listPastPapers } from "../api/pastPapers";
+import { LIBRARY_RESOURCE_LIMIT, listMyResources } from "../api/resources";
 import { listChapters } from "../api/syllabus";
-import { AuthFileLink } from "../components/AuthFile";
-import { buttonClasses } from "../components/controls";
-import { ErrorState, PageHeader, SectionSkeleton } from "../components/page";
-import { EmptyState, SectionCard, SectionHeader } from "../components/ui";
-import { formatDate } from "../lib/dates";
+import { Button, Select } from "../components/controls";
+import { PageHeader, SectionSkeleton } from "../components/page";
+import { EmptyState, SectionCard } from "../components/ui";
+import { friendlyError } from "../lib/errors";
+import { KINDS, KIND_LABEL, kindFrom, kindWords, type Kind } from "./library/kinds";
+import LibraryTable from "./library/LibraryTable";
+import { classifiedRows, paperRows, resourceRows, testRows, type LibraryRow } from "./library/rows";
+import UploadMenu from "./library/UploadMenu";
 
 /**
  * Library is the tutor's teaching material, kept in one place as a record: the
- * classifieds homework is built from, and the files and recordings shared with
- * classes. It held eleven entries (papers, mocks, readiness, five setup pages,
- * settings) until the coherence pass: the owner liked how Classes is set up but
- * not that major parts of the app were "just thrown into Library". Those have
- * their own homes (Mocks, Past papers, Readiness, Settings).
+ * classifieds homework is built from, the past papers and tests, and the files
+ * and recordings shared with classes. It once held eleven entries (papers, mocks,
+ * readiness, five setup pages, settings): the owner liked how Classes is set up
+ * but not that major parts of the app were "just thrown into Library". So
+ * settings and syllabus setup stay out of it (9.3a, 9.3b), and a sentence at the
+ * foot points at where syllabuses went so nobody who remembers them here is
+ * stranded.
  *
- * Syllabuses moved to Subject setup (9.3a), leaving the shelf with one card that
- * only pointed there. The owner then decided (5 Oct 2026, 9.3b) that Library is
- * filled with the classifieds and the shared files and recordings, and that
- * settings and syllabus setup stay out of it. So this page only reads: adding
- * and removing stay where they are (a classified from "Set homework", a file or
- * recording from the class's Materials tab), and a sentence under the header points
- * at where syllabuses went so nobody who remembers them here is stranded.
+ * The owner then decided (5 Oct 2026, 9.3b) that the shared files and recordings
+ * belong here, and T-138 put every kind in one table. This page only reads:
+ * adding, fixing and removing stay where they are, and Upload and the names in
+ * the table lead there.
  *
- * Each section is its own query, so one failing shows its own error with a retry
- * and leaves the others on screen. (The shelf-of-cards components went with the
- * Papers & mocks hub, their one other user.)
+ * Each kind is its own query, so one failing says so with a retry and leaves the
+ * others on screen. The kind and the subject shown are in the address.
  */
 const linkClass = "font-medium text-brand-600 hover:text-brand-700";
 
-/** What a section shows while it loads, when it fails, and when it is empty —
- *  three different states, never one blank box. Rows already on screen win over
- *  an error: a background refetch that fails must not replace a list the tutor
- *  is reading, so the error state is for when there is nothing to show. */
-function SectionBody<T>({
-  query,
-  loadingLabel,
-  empty,
-  children,
-}: {
-  query: {
-    isLoading: boolean;
-    isError: boolean;
-    error: unknown;
-    data: T[] | undefined;
-    refetch: () => unknown;
-  };
-  loadingLabel: string;
-  empty: React.ReactNode;
-  children: (rows: T[]) => React.ReactNode;
-}) {
-  if (query.data && query.data.length > 0) return <>{children(query.data)}</>;
-  if (query.isLoading) return <SectionSkeleton rows={3} label={loadingLabel} />;
-  if (query.isError) return <ErrorState error={query.error} onRetry={() => query.refetch()} />;
-  return <>{empty}</>;
+interface Loaded {
+  isPending: boolean;
+  isError: boolean;
+  isFetching: boolean;
+  error: unknown;
+  data: unknown;
+  refetch: () => unknown;
 }
 
-function ClassifiedRow({ c }: { c: Classified }) {
-  return (
-    <li className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2.5">
-      <span className="min-w-0">
-        <span className="block break-words text-ink-900">{c.title}</span>
-        <span className="block text-xs text-ink-500">Added {formatDate(c.created_at)}</span>
-      </span>
-      <span className="flex items-center gap-4">
-        <AuthFileLink
-          path={classifiedFilePath(c.id)}
-          label="Open questions"
-          ariaLabel={`Open questions for ${c.title}`}
-        />
-        {c.mark_scheme_name && (
-          <AuthFileLink
-            path={classifiedMarkSchemePath(c.id)}
-            label="Open mark scheme"
-            ariaLabel={`Open mark scheme for ${c.title}`}
-          />
-        )}
-      </span>
-    </li>
-  );
-}
+/** Nothing to show, and a failure is why. Rows already on screen win over an
+ *  error: a background refetch that fails must not replace a list the tutor is
+ *  reading. */
+const failed = (query: Loaded) => query.isError && query.data === undefined;
 
-/** One subject's classifieds, filed by chapter in teaching order. The chapter
- *  names are one request for the subject, not one per row. While they load the
- *  subject shows a skeleton rather than listing unfiled and regrouping; if they
- *  fail, or the subject has none extracted, the classifieds still list unfiled
- *  rather than inventing a chapter (PROD-2). `subjectId` is null for the
- *  catch-all of classifieds whose subject is not in the tutor's list. */
-function SubjectClassifieds({
-  subjectId,
-  subjectName,
-  rows,
-}: {
-  subjectId: number | null;
-  subjectName: string;
-  rows: Classified[];
-}) {
-  const chapters = useQuery({
-    queryKey: ["chapters", subjectId],
-    queryFn: () => listChapters(subjectId as number),
-    enabled: subjectId !== null,
-  });
-  const loading = subjectId !== null && chapters.isLoading;
-  const known = chapters.data ?? [];
-  const groups = known
-    .map((ch) => ({
-      key: ch.id,
-      label: `${ch.code} ${ch.title}`,
-      rows: rows.filter((c) => c.chapter_id === ch.id),
-    }))
-    .filter((g) => g.rows.length > 0);
-  const filed = new Set(groups.flatMap((g) => g.rows.map((c) => c.id)));
-  const rest = rows.filter((c) => !filed.has(c.id));
-  if (rest.length > 0) {
-    groups.push({
-      key: 0,
-      label: groups.length > 0 ? "No chapter set" : "",
-      rows: rest,
-    });
-  }
-
-  return (
-    <div>
-      <h3 className="font-medium text-ink-900">{subjectName}</h3>
-      {loading ? (
-        <div className="mt-2">
-          <SectionSkeleton rows={2} label={`Loading ${subjectName} chapters`} />
-        </div>
-      ) : (
-        <>
-          {chapters.isError && (
-            <p className="mt-1 text-xs text-ink-500">
-              Chapters couldn&apos;t be loaded, so these aren&apos;t filed by chapter.
-            </p>
-          )}
-          {groups.map((g) => (
-            <div key={g.key} className="mt-2">
-              {g.label && <p className="text-xs font-medium text-ink-500">{g.label}</p>}
-              <ul className="divide-y divide-line text-sm">
-                {g.rows.map((c) => (
-                  <ClassifiedRow key={c.id} c={c} />
-                ))}
-              </ul>
-            </div>
-          ))}
-        </>
-      )}
-    </div>
-  );
-}
-
-function ClassifiedsSection() {
+/** Every request the page makes: one for each kind, the subjects, and the
+ *  chapters of the subjects that have a classified filed under one. */
+function useLibrary() {
   const classifieds = useQuery({
     queryKey: ["classifieds", "library"],
     queryFn: () => listClassifieds(),
   });
+  const papers = useQuery({ queryKey: ["past-papers"], queryFn: () => listPastPapers() });
+  const tests = useQuery({ queryKey: ["mocks"], queryFn: listMocks });
+  const files = useQuery({
+    queryKey: ["resources", "library", "file"],
+    queryFn: () => listMyResources("file"),
+  });
+  const recordings = useQuery({
+    queryKey: ["resources", "library", "recording"],
+    queryFn: () => listMyResources("recording"),
+  });
   const subjects = useQuery({ queryKey: ["subjects"], queryFn: listSubjects });
+  // The menu's own list, so in the app this is no extra request.
+  const groups = useQuery({ queryKey: ["groups"], queryFn: listGroups });
+  const filed = (classifieds.data ?? []).filter((c) => c.chapter_id != null);
+  const chapters = useQueries({
+    queries: [...new Set(filed.map((c) => c.subject_id))].map((id) => ({
+      queryKey: ["chapters", id],
+      queryFn: () => listChapters(id),
+    })),
+  });
 
-  const empty = (
-    <EmptyState
-      title="No classifieds yet."
-      hint="A classified is added when you set homework from a class, by uploading its questions."
-      action={
-        <Link to="/tutor/classes" className={linkClass}>
-          Choose a class to set homework
-        </Link>
-      }
-    />
-  );
-
-  return (
-    <SectionCard>
-      <SectionHeader
-        level="h2"
-        title="Classifieds"
-        description="The chapter question sets your homework is built from."
-      />
-      <div className="mt-3">
-        {/* Subject names are part of the record, so nothing is grouped until they
-            are known: a classified under a literal "Subject" heading says nothing. */}
-        {classifieds.data && classifieds.data.length > 0 && !subjects.data ? (
-          subjects.isError ? (
-            <ErrorState error={subjects.error} onRetry={() => subjects.refetch()} />
-          ) : (
-            <SectionSkeleton rows={3} label="Loading classifieds" />
-          )
-        ) : (
-          <SectionBody query={classifieds} loadingLabel="Loading classifieds" empty={empty}>
-            {(rows) => {
-              const known = new Set((subjects.data ?? []).map((s) => s.id));
-              const bySubject = new Map<number, Classified[]>();
-              const other: Classified[] = [];
-              for (const c of rows) {
-                if (!known.has(c.subject_id)) other.push(c);
-                else bySubject.set(c.subject_id, [...(bySubject.get(c.subject_id) ?? []), c]);
-              }
-              return (
-                <div className="space-y-5">
-                  {[...bySubject.entries()].map(([subjectId, list]) => (
-                    <SubjectClassifieds
-                      key={subjectId}
-                      subjectId={subjectId}
-                      subjectName={subjects.data?.find((s) => s.id === subjectId)?.name ?? ""}
-                      rows={list}
-                    />
-                  ))}
-                  {other.length > 0 && (
-                    <SubjectClassifieds
-                      subjectId={null}
-                      subjectName="Other subjects"
-                      rows={other}
-                    />
-                  )}
-                </div>
-              );
-            }}
-          </SectionBody>
-        )}
-      </div>
-    </SectionCard>
-  );
+  const queries: Record<Kind, Loaded> = {
+    classifieds,
+    "past-papers": papers,
+    tests,
+    files,
+    recordings,
+  };
+  // Held until their chapters are in, or the list would reorder under the tutor.
+  const chaptersPending = chapters.some((q) => q.isPending);
+  const rows: Record<Kind, LibraryRow[]> = {
+    classifieds: chaptersPending
+      ? []
+      : classifiedRows(
+          classifieds.data ?? [],
+          chapters.flatMap((q) => q.data ?? []),
+        ),
+    "past-papers": paperRows(papers.data ?? [], groups.data),
+    tests: testRows(tests.data ?? [], groups.data),
+    files: resourceRows(files.data ?? []),
+    recordings: resourceRows(recordings.data ?? []),
+  };
+  const isPending = (kind: Kind) =>
+    queries[kind].isPending || (kind === "classifieds" && chaptersPending);
+  const isCut = (kind: Kind) =>
+    (kind === "files" || kind === "recordings") && rows[kind].length === LIBRARY_RESOURCE_LIMIT;
+  return { queries, rows, isPending, isCut, subjects, failedChapters: chapters.filter(failed) };
 }
 
-function ResourceRow({ r }: { r: LibraryResource }) {
-  return (
-    <li className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2.5">
-      <span className="min-w-0">
-        <span className="block break-words text-ink-900">{r.title}</span>
-        <span className="block text-xs text-ink-500">Shared {formatDate(r.created_at)}</span>
-      </span>
-      {r.kind === "file" ? (
-        <AuthFileLink path={resourceFilePath(r.id)} label="Open" ariaLabel={`Open ${r.title}`} />
-      ) : isSafeHttpUrl(r.url) ? (
-        <a
-          href={r.url}
-          target="_blank"
-          rel="noreferrer noopener"
-          aria-label={`Watch ${r.title}`}
-          className={linkClass}
-        >
-          Watch
-        </a>
-      ) : (
-        <span className="text-ink-500">Link not available</span>
-      )}
-    </li>
-  );
-}
+/** The kind and subject in the address. A kind or subject that is not one of
+ *  theirs shows everything; while the subjects load the id is taken at its word,
+ *  and if they do not, no filter applies, since the menu could not undo it. */
+function useFilters(subjects: Loaded & { data: Subject[] | undefined }) {
+  const [params, setParams] = useSearchParams();
+  const kind = kindFrom(params.get("kind"));
+  const asked = Number(params.get("subject")) || null;
+  const subject = subjects.data?.find((s) => s.id === asked) ?? null;
+  const subjectId = subjects.isPending ? asked : (subject?.id ?? null);
 
-/** Material grouped by class, in the order the server returned it (newest
- *  first), so a class appears where its latest item falls. */
-function ByClass({ rows }: { rows: LibraryResource[] }) {
-  const byClass = new Map<number, { name: string; rows: LibraryResource[] }>();
-  for (const r of rows) {
-    const entry = byClass.get(r.group_id) ?? { name: r.group_name, rows: [] };
-    entry.rows.push(r);
-    byClass.set(r.group_id, entry);
+  // Pushed, so Back undoes a filter. The one already showing adds no step.
+  function choose(name: "kind" | "subject", value: string, now: string) {
+    if (value === now) return;
+    const next = new URLSearchParams(params);
+    if (value) next.set(name, value);
+    else next.delete(name);
+    setParams(next);
   }
+  return {
+    kind,
+    subject,
+    subjectId,
+    setKind: (value: Kind | null) => choose("kind", value ?? "", kind ?? ""),
+    setSubject: (value: string) => choose("subject", value, String(subject?.id ?? "")),
+  };
+}
+
+function KindFilter({
+  kind,
+  onPick,
+}: Readonly<{ kind: Kind | null; onPick: (kind: Kind | null) => void }>) {
   return (
-    <div className="space-y-5">
-      {[...byClass.entries()].map(([groupId, g]) => (
-        <div key={groupId}>
-          <h3 className="font-medium text-ink-900">
-            <Link to={`/tutor/groups/${groupId}/materials`} className={linkClass}>
-              {g.name}
-            </Link>
-          </h3>
-          <ul className="divide-y divide-line text-sm">
-            {g.rows.map((r) => (
-              <ResourceRow key={r.id} r={r} />
-            ))}
-          </ul>
-        </div>
+    <fieldset className="flex min-w-0 flex-wrap gap-x-5">
+      <legend className="sr-only">Kind</legend>
+      {[null, ...KINDS].map((k) => (
+        <button
+          key={k ?? "everything"}
+          type="button"
+          aria-pressed={k === kind}
+          onClick={() => onPick(k)}
+          className={`avora-press min-h-11 border-b-2 text-sm transition ${
+            k === kind
+              ? "border-ink-900 font-medium text-ink-900"
+              : "border-transparent text-ink-500 hover:text-ink-900 forced-colors:border-b-[Canvas]"
+          }`}
+        >
+          {k ? KIND_LABEL[k] : "Everything"}
+        </button>
       ))}
+    </fieldset>
+  );
+}
+
+/** One thing that did not load, said above whatever did. */
+function DidNotLoad({ words, queries }: Readonly<{ words: string; queries: Loaded[] }>) {
+  return (
+    <div
+      role="alert"
+      className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 border-y border-line-strong py-3 text-sm"
+    >
+      <p className="min-w-0 flex-1 basis-64 text-ink-700">
+        <span className="font-medium text-risk-600">{words}</span> {friendlyError(queries[0].error)}
+      </p>
+      <Button
+        variant="secondary"
+        size="sm"
+        loading={queries.some((q) => q.isFetching)}
+        onClick={() => queries.forEach((q) => q.refetch())}
+      >
+        Try again
+      </Button>
     </div>
   );
 }
 
-function ResourcesSection({
+const EMPTY: Record<Kind, { title: string; hint: string; to: string; action: string }> = {
+  classifieds: {
+    title: "No classifieds yet.",
+    hint: "A classified is added when you set homework from a class, by uploading its questions.",
+    to: "/tutor/classes",
+    action: "Choose a class to set homework",
+  },
+  "past-papers": {
+    title: "No past papers yet.",
+    hint: "Add one and every student doing its subject can sit it.",
+    to: "/tutor/past-papers",
+    action: "Add a past paper",
+  },
+  tests: {
+    title: "No tests yet.",
+    hint: "Upload a mock and Avora marks what your students hand in.",
+    to: "/tutor/mocks",
+    action: "Add a mock",
+  },
+  files: {
+    title: "No files shared yet.",
+    hint: "Add one from a class's Materials tab.",
+    to: "/tutor/classes",
+    action: "Choose a class",
+  },
+  recordings: {
+    title: "No recordings shared yet.",
+    hint: "Add one from a class's Materials tab.",
+    to: "/tutor/classes",
+    action: "Choose a class",
+  },
+};
+
+function Nothing({
   kind,
-  title,
-  description,
-  loadingLabel,
-  emptyTitle,
-}: {
-  kind: "file" | "recording";
-  title: string;
-  description: string;
-  loadingLabel: string;
-  emptyTitle: string;
-}) {
-  const resources = useQuery({
-    queryKey: ["resources", "library", kind],
-    queryFn: () => listMyResources(kind),
-  });
-  return (
-    <SectionCard>
-      <SectionHeader level="h2" title={title} description={description} />
-      <div className="mt-3">
-        <SectionBody
-          query={resources}
-          loadingLabel={loadingLabel}
-          empty={
-            <EmptyState
-              title={emptyTitle}
-              hint="Add one from a class's Materials tab."
-              action={
-                <Link to="/tutor/classes" className={linkClass}>
-                  Choose a class
-                </Link>
-              }
-            />
-          }
-        >
-          {(rows) => <ByClass rows={rows} />}
-        </SectionBody>
-        {resources.data?.length === LIBRARY_RESOURCE_LIMIT && (
-          <p className="mt-3 text-xs text-ink-500">
-            Showing the {LIBRARY_RESOURCE_LIMIT} most recent. Older ones are in each class&apos;s
-            Materials tab.
-          </p>
-        )}
-      </div>
-    </SectionCard>
-  );
+  subject,
+  onAllSubjects,
+}: Readonly<{ kind: Kind | null; subject: Subject | null; onAllSubjects: () => void }>) {
+  let empty: ReactNode;
+  if (subject)
+    empty = (
+      <EmptyState
+        title={
+          kind ? `No ${kindWords(kind)} for ${subject.name}.` : `Nothing for ${subject.name} yet.`
+        }
+        action={
+          <Button variant="secondary" size="sm" onClick={onAllSubjects}>
+            Show all subjects
+          </Button>
+        }
+      />
+    );
+  else if (kind)
+    empty = (
+      <EmptyState
+        title={EMPTY[kind].title}
+        hint={EMPTY[kind].hint}
+        action={
+          <Link to={EMPTY[kind].to} className={linkClass}>
+            {EMPTY[kind].action}
+          </Link>
+        }
+      />
+    );
+  else
+    empty = (
+      <EmptyState
+        title="Nothing in your Library yet."
+        hint="Your question sheets, past papers, tests, files and recordings are listed here as you add them. Upload shows where each one goes."
+      />
+    );
+  return <SectionCard>{empty}</SectionCard>;
 }
 
+/** Where a kind is looked after, for the two with a page of their own. */
+const LOOKED_AFTER: Partial<Record<Kind, { to: string; page: string }>> = {
+  "past-papers": { to: "/tutor/past-papers", page: "Past papers" },
+  tests: { to: "/tutor/mocks", page: "Mocks and tests" },
+};
+
 export default function LibraryPage() {
+  const library = useLibrary();
+  const { queries, subjects, failedChapters } = library;
+  const { kind, subject, subjectId, setKind, setSubject } = useFilters(subjects);
+
+  const shown = kind ? [kind] : [...KINDS];
+  const failures = shown.filter((k) => failed(queries[k]));
+  const pending = shown.filter(library.isPending);
+  const rows = shown
+    .flatMap((k) => library.rows[k])
+    .filter((row) => subjectId === null || row.subjectId === subjectId);
+  // "Nothing here" is only said once everything that could be here has answered.
+  const settled = pending.length === 0 && (subjectId === null || !subjects.isPending);
+  const elsewhere = kind && LOOKED_AFTER[kind];
+
+  function subjectName(id: number): string {
+    if (subjects.isPending) return "Loading…";
+    if (!subjects.data) return "Subject not loaded";
+    return subjects.data.find((s) => s.id === id)?.name ?? "Another subject";
+  }
+
   return (
     <div>
       <PageHeader
         title="Library"
-        description="Your teaching material in one place: the classifieds homework is built from, and the files and recordings you have shared with classes."
+        description="Your question sheets, past papers, tests, files and recordings, in one place."
+        actions={<UploadMenu />}
       />
-      <nav aria-label="More material" className="-mt-4 mb-6 flex flex-wrap gap-2">
-        {[
-          ["Past papers", "/tutor/past-papers"],
-          ["Booklets", "/tutor/booklets"],
-          ["Mocks", "/tutor/mocks"],
-        ].map(([label, to]) => (
-          <Link key={to} to={to} className={buttonClasses("secondary", "sm")}>
-            {label}
+
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+        <KindFilter kind={kind} onPick={setKind} />
+        <Select
+          aria-label="Subject"
+          value={subject?.id ?? ""}
+          disabled={!subjects.data}
+          onChange={(e) => setSubject(e.target.value)}
+          className="sm:max-w-65"
+        >
+          <option value="">All subjects</option>
+          {subjects.data?.map((s) => (
+            <option key={s.id} value={s.id}>
+              {s.name} ({s.exam_board} {s.code})
+            </option>
+          ))}
+        </Select>
+      </div>
+      {/* The table changes without saying so; this does (WCAG 4.1.3). */}
+      <output className="sr-only">
+        {settled &&
+          (kind || subject) &&
+          `${rows.length} ${rows.length === 1 ? "item" : "items"} shown`}
+      </output>
+
+      {elsewhere && (
+        <p className="mb-4 text-sm text-ink-500">
+          Add or fix these on their own page.{" "}
+          <Link to={elsewhere.to} className={linkClass}>
+            Go to {elsewhere.page}
           </Link>
-        ))}
-      </nav>
-      <p className="mb-6 text-sm text-ink-500">
-        Looking for syllabuses? They now live in{" "}
+        </p>
+      )}
+
+      {failed(subjects) && (
+        <DidNotLoad
+          words="Your subjects didn't load, so they aren't named here."
+          queries={[subjects]}
+        />
+      )}
+      {failures.map((k) => (
+        <DidNotLoad key={k} words={`Your ${kindWords(k)} didn't load.`} queries={[queries[k]]} />
+      ))}
+      {shown.includes("classifieds") && failedChapters.length > 0 && (
+        <DidNotLoad
+          words="Some chapters didn't load, so not every classified shows its own."
+          queries={failedChapters}
+        />
+      )}
+
+      {rows.length > 0 && <LibraryTable rows={rows} subjectName={subjectName} />}
+      {!settled && (
+        <div className="py-4">
+          <SectionSkeleton rows={3} label="Loading your Library" />
+        </div>
+      )}
+      {settled && rows.length === 0 && failures.length === 0 && (
+        <Nothing kind={kind} subject={subject} onAllSubjects={() => setSubject("")} />
+      )}
+      {shown.filter(library.isCut).map((k) => (
+        <p key={k} className="mt-3 text-[13px] text-ink-500">
+          Showing the {LIBRARY_RESOURCE_LIMIT} most recent {kindWords(k)}. Older ones are in each
+          class&apos;s Materials tab.
+        </p>
+      ))}
+
+      <p className="mt-8 text-sm text-ink-500">
+        Looking for syllabuses? They are in{" "}
         <Link to="/tutor/subject-setup#syllabus" className={linkClass}>
-          Subject setup
+          Subjects
         </Link>
         .
       </p>
-      <div className="space-y-6">
-        <ClassifiedsSection />
-        <ResourcesSection
-          kind="file"
-          title="Files"
-          description="Shared with every student in the class."
-          loadingLabel="Loading files"
-          emptyTitle="No files shared yet."
-        />
-        <ResourcesSection
-          kind="recording"
-          title="Recordings"
-          description="Lesson recording links shared with a class."
-          loadingLabel="Loading recordings"
-          emptyTitle="No recordings shared yet."
-        />
-      </div>
     </div>
   );
 }

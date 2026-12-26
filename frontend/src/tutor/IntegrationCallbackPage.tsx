@@ -69,7 +69,7 @@ export default function IntegrationCallbackPage() {
         <p className="text-sm text-ink-500">Finishing the connection…</p>
       )}
       <p className="mt-4 text-sm">
-        <Link to="/tutor/settings" className="text-brand-700 underline">
+        <Link to="/tutor/settings#account" className="text-brand-700 underline">
           Back to Settings
         </Link>
       </p>

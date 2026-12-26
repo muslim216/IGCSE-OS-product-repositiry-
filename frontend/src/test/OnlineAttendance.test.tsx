@@ -199,7 +199,7 @@ test("a provider that is not set up says so rather than offering an import", asy
   expect(screen.queryByRole("button", { name: "Import attendance" })).not.toBeInTheDocument();
 });
 
-test("a configured but unconnected provider points at Settings", async () => {
+test("a configured but unconnected provider points at its section of Settings", async () => {
   stub({
     register,
     integrations: [
@@ -216,7 +216,7 @@ test("a configured but unconnected provider points at Settings", async () => {
   renderIt();
   expect(await screen.findByRole("link", { name: "Connect Zoom" })).toHaveAttribute(
     "href",
-    "/tutor/settings",
+    "/tutor/settings#account",
   );
   expect(screen.queryByRole("button", { name: "Import attendance" })).not.toBeInTheDocument();
 });

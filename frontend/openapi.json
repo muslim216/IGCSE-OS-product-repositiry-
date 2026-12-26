@@ -1335,7 +1335,7 @@
                 "schema": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/ClassifiedOut"
+                    "$ref": "#/components/schemas/ListedClassifiedOut"
                   },
                   "title": "Response List Classifieds Api V1 Classifieds Get"
                 }
@@ -14595,6 +14595,30 @@
         "title": "ClassifiedUpdate",
         "description": "A full replacement of the pair the chapter-notes editor owns.\n\nNot a partial patch: the form holds both fields, so sending both is honest\nabout what is being written and needs no unset-versus-null machinery.\n\n**Both fields are required**, with no defaults. A default would materialize\nfor an omitted field and the handler would write it, so `{\"notes\": \"...\"}`\nwould silently clear the chapter \u2014 a full replacement that reads like a\npartial one is the worst of both (cubic). Omitting either is a 422."
       },
+      "ClassifiedUseOut": {
+        "properties": {
+          "group_id": {
+            "type": "integer",
+            "title": "Group Id"
+          },
+          "group_name": {
+            "type": "string",
+            "title": "Group Name"
+          },
+          "homework_count": {
+            "type": "integer",
+            "title": "Homework Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "group_id",
+          "group_name",
+          "homework_count"
+        ],
+        "title": "ClassifiedUseOut",
+        "description": "One of the tutor's classes with homework set from a classified."
+      },
       "ContactOut": {
         "properties": {
           "id": {
@@ -16395,6 +16419,10 @@
           "group_name": {
             "type": "string",
             "title": "Group Name"
+          },
+          "subject_id": {
+            "type": "integer",
+            "title": "Subject Id"
           }
         },
         "type": "object",
@@ -16406,7 +16434,8 @@
           "url",
           "file_name",
           "created_at",
-          "group_name"
+          "group_name",
+          "subject_id"
         ],
         "title": "LibraryResourceOut",
         "description": "A shared file or recording with the class it was shared with, for the\ntutor's Library, which lists material across every class at once."
@@ -16445,6 +16474,77 @@
         ],
         "title": "LinkedParentOut",
         "description": "One adult who can read a child's record. `id` is the link's, which is what\nremoving it takes."
+      },
+      "ListedClassifiedOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "subject_id": {
+            "type": "integer",
+            "title": "Subject Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "file_name": {
+            "type": "string",
+            "title": "File Name"
+          },
+          "mark_scheme_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mark Scheme Name"
+          },
+          "chapter_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chapter Id"
+          },
+          "notes": {
+            "type": "string",
+            "title": "Notes",
+            "default": ""
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "used_in": {
+            "items": {
+              "$ref": "#/components/schemas/ClassifiedUseOut"
+            },
+            "type": "array",
+            "title": "Used In"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "subject_id",
+          "title",
+          "file_name",
+          "mark_scheme_name",
+          "created_at",
+          "used_in"
+        ],
+        "title": "ListedClassifiedOut",
+        "description": "A classified as the tutor's own list shows it. Its own shape because only\nthe list works out `used_in`: an upload or an edit answers without it, and an\nempty list there would say \"not used\" of one that is."
       },
       "LoginRequest": {
         "properties": {

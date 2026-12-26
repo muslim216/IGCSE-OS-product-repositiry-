@@ -43,7 +43,7 @@ function Row({
   action?: { to: string; text: string; hint?: string };
 }>) {
   return (
-    <div className="grid grid-cols-1 gap-x-4 gap-y-0.5 border-t border-line py-3 sm:grid-cols-[10rem_minmax(0,1fr)_auto] sm:items-baseline">
+    <div className="grid grid-cols-1 gap-x-4 gap-y-0.5 border-t border-line py-3 sm:grid-cols-[11.25rem_minmax(0,1fr)_auto] sm:items-baseline">
       <dt className="text-[13px] text-ink-500">{label}</dt>
       <dd className="text-sm text-ink-900">{value}</dd>
       {action && (

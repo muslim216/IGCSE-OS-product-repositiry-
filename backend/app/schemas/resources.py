@@ -18,3 +18,5 @@ class LibraryResourceOut(ResourceOut):
     tutor's Library, which lists material across every class at once."""
 
     group_name: str
+    #: The class's subject, so the Library can be filtered by it.
+    subject_id: int

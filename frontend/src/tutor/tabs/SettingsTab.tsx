@@ -13,7 +13,7 @@ export default function SettingsTab() {
   // into view and takes focus.
   useFollowHash();
   return (
-    <div className="space-y-8">
+    <div className="max-w-[60rem] space-y-8">
       <GroupDetails groupId={groupId} subject={group.subject} />
       <PlainSection id="taught-before" label="Where is this class up to?">
         <TaughtBeforeEditor groupId={groupId} subjectId={group.subject.id} />

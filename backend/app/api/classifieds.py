@@ -22,8 +22,15 @@ from app.models import (
     User,
     UserRole,
 )
-from app.schemas.homework import ClassifiedOut, ClassifiedUpdate, clean_notes
+from app.schemas.homework import (
+    ClassifiedOut,
+    ClassifiedUpdate,
+    ClassifiedUseOut,
+    ListedClassifiedOut,
+    clean_notes,
+)
 from app.services import storage
+from app.services.resource_library import classified_uses
 
 router = APIRouter(prefix="/classifieds", tags=["classifieds"])
 
@@ -72,10 +79,10 @@ async def upload_classified(
     return ClassifiedOut.model_validate(classified)
 
 
-@router.get("", response_model=list[ClassifiedOut])
+@router.get("", response_model=list[ListedClassifiedOut])
 async def list_classifieds(
     db: DbSession, user: TutorUser, subject_id: int | None = None
-) -> list[ClassifiedOut]:
+) -> list[ListedClassifiedOut]:
     query = (
         select(Classified)
         .where(Classified.tutor_id == user.id)
@@ -84,7 +91,16 @@ async def list_classifieds(
     if subject_id is not None:
         query = query.where(Classified.subject_id == subject_id)
     rows = (await db.scalars(query)).all()
-    return [ClassifiedOut.model_validate(c) for c in rows]
+    uses = await classified_uses(
+        db, tutor_id=user.id, organization_id=user.organization_id, subject_id=subject_id
+    )
+    return [
+        ListedClassifiedOut(
+            **ClassifiedOut.model_validate(c).model_dump(),
+            used_in=[ClassifiedUseOut.model_validate(u) for u in uses.get(c.id, [])],
+        )
+        for c in rows
+    ]
 
 
 @router.patch("/{classified_id}", response_model=ClassifiedOut)
