@@ -157,6 +157,10 @@ def check_move(
         raise MoveRefused(f"Past papers start on {day_text(start)}. Pick that day or later.")
     if exam_date is not None and target >= exam_date:
         raise MoveRefused(f"{row.exam_paper} is on {day_text(exam_date)}. Pick a day before it.")
+    # A paper whose exam has left the calendar has no exam to stop at, and a
+    # mistyped year would be stored as it is.
+    if target > today + timedelta(days=HORIZON_DAYS):
+        raise MoveRefused("That is too far away. Check the year.")
     # An unmoved row off the pattern would vanish at the next save without a word.
     if target == row.pattern_date and not in_pattern:
         raise MoveRefused("That day is not in the plan any more. Pick another day.")

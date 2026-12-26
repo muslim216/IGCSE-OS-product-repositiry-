@@ -218,6 +218,43 @@ test("a date moved in the preview is marked, keeps focus, and is saved with the 
   });
 });
 
+/** Asks to move Monday 1 February to the 4th, and holds the server's answer. */
+async function moveHeld() {
+  let answerNow!: () => void;
+  await openSaved((body) =>
+    body.moves.length > 0
+      ? new Promise<Response>((give) => (answerNow = () => give(answerPreview(body))))
+      : answerPreview(body),
+  );
+  press(/^Mon 1 Feb, move/);
+  fireEvent.change(screen.getByLabelText("New date for this Paper 2 past paper"), {
+    target: { value: "2027-02-04" },
+  });
+  press("Move");
+  await waitFor(() => expect(answerNow).toBeDefined());
+  return () => act(async () => answerNow());
+}
+
+test("Save waits for a move the server has not answered yet, or it would be lost", async () => {
+  const answerNow = await moveHeld();
+  expect(saveButton()).toBeDisabled();
+  await answerNow();
+  expect(await screen.findByRole("button", { name: /^Thu 4 Feb, move/ })).toBeInTheDocument();
+  await waitFor(() => expect(saveButton()).toBeEnabled());
+});
+
+test("a move is dropped when a choice changed meanwhile, even one put back since", async () => {
+  const answerNow = await moveHeld();
+  choose("Every 2 weeks");
+  choose("Every week");
+  await answerNow();
+  await new Promise((r) => setTimeout(r, 30));
+  expect(await screen.findByRole("button", { name: /^Mon 1 Feb, move/ })).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /^Thu 4 Feb, move/ })).not.toBeInTheDocument();
+  // Nothing is left unsaved, so nothing says a date went back.
+  expect(screen.queryByText(/goes back to the new days/)).not.toBeInTheDocument();
+});
+
 test("a day a paper cannot be on is refused beside it and never becomes part of the plan", async () => {
   const { previews, saves } = await openSaved((body) =>
     body.moves.length > 0

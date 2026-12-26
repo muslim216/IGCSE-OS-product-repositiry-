@@ -284,6 +284,13 @@ def test_a_move_outside_the_plan_is_refused_in_plain_words(target, today, says):
         plan(moves={w(1): target}, today=today)
 
 
+def test_a_mistyped_year_is_refused_even_when_there_is_no_exam_to_stop_at():
+    row = PlannedPaper(w(1), w(1), "Paper 9")
+    with pytest.raises(MoveRefused, match="too far away"):
+        check_move(row, date(9999, 12, 31), None, MON, BEFORE, in_pattern=True)
+    check_move(row, w(60), None, MON, BEFORE, in_pattern=True)
+
+
 def test_the_day_before_the_exam_the_start_and_today_are_all_allowed():
     for target, today in ((P4.exam_date - timedelta(days=1), BEFORE), (MON, BEFORE), (MON, MON)):
         assert by_day(plan(moves={w(1): target}, today=today))[w(1)].scheduled_date == target

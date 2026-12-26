@@ -8,6 +8,9 @@ from app.schemas.teaching_plan import PAPERS_RANGE
 #: 0 = Monday .. 6 = Sunday, as everywhere else in the teaching plan.
 Weekday = Annotated[int, Field(ge=0, le=6)]
 
+#: As long as `teaching_plan_papers.name` allows.
+PaperName = Annotated[str, Field(max_length=80)]
+
 
 class PastPaperMoveIn(BaseModel):
     """The tutor put the paper of `pattern_date` on `scheduled_date`."""
@@ -24,7 +27,7 @@ class PastPaperPlanIn(BaseModel):
     weekdays: list[Weekday] = Field(max_length=7)
     every_weeks: int = Field(ge=1, le=4)
     #: Names from `exam_papers` in `GET`.
-    exam_papers: list[str] = Field(max_length=PAPERS_RANGE[1])
+    exam_papers: list[PaperName] = Field(max_length=PAPERS_RANGE[1])
     #: Dates moved on this screen since it opened. Days moved and saved earlier are
     #: kept without being sent. Empty it when the start, days or how often change.
     moves: list[PastPaperMoveIn] = Field(default=[], max_length=200)

@@ -152,10 +152,10 @@ function SetupForm({ groupId, plan }: Readonly<{ groupId: number; plan: PastPape
   const dirty = body !== bodyOf(saved, {}, plan);
   const wanted = values.start ? body : null;
   const preview = usePreview(groupId, wanted);
-  const latest = useRef(wanted);
-  useEffect(() => {
-    latest.current = wanted;
-  }, [wanted]);
+  // How many times the choices have changed, so a move asked about under the old
+  // ones is dropped, even when they have since been put back.
+  const changes = useRef(0);
+  const [moving, setMoving] = useState(false);
 
   // As on the class's other settings: only the browser's own leave prompt.
   useEffect(() => {
@@ -169,7 +169,9 @@ function SetupForm({ groupId, plan }: Readonly<{ groupId: number; plan: PastPape
   const datesHeading = useRef<HTMLHeadingElement>(null);
   const save = useMutation({
     mutationFn: () => savePastPaperPlan(groupId, JSON.parse(body) as PastPaperPlanBody),
-    onSuccess: (result) => {
+    onSuccess: async (result) => {
+      // A list asked for before the save must not land on top of it.
+      await queryClient.cancelQueries({ queryKey: ["past-paper-plan", groupId] });
       queryClient.setQueryData(["past-paper-plan", groupId], result);
       // A preview compares with what was saved before, and the teaching plan
       // holds the start date.
@@ -184,6 +186,7 @@ function SetupForm({ groupId, plan }: Readonly<{ groupId: number; plan: PastPape
   }, [save.isError]);
 
   const change = (patch: Partial<Values>) => {
+    changes.current += 1;
     save.reset();
     setEdits((now) => ({ ...now, ...patch }));
   };
@@ -200,8 +203,15 @@ function SetupForm({ groupId, plan }: Readonly<{ groupId: number; plan: PastPape
   async function moveTo(item: PlannedPastPaper, date: string) {
     const next = { ...moves, [item.pattern_date]: date };
     const asking = bodyOf(values, next, plan);
-    await preview.ask(asking);
-    if (latest.current !== wanted) return; // Something else was changed meanwhile.
+    const before = changes.current;
+    // Save waits for the answer: it would store the old day and call it saved.
+    setMoving(true);
+    try {
+      await preview.ask(asking);
+    } finally {
+      setMoving(false);
+    }
+    if (changes.current !== before) return; // Something else was changed meanwhile.
     save.reset();
     setMoves(next);
     setTakenBack((now) => now.filter((pattern) => pattern !== item.pattern_date));
@@ -255,7 +265,7 @@ function SetupForm({ groupId, plan }: Readonly<{ groupId: number; plan: PastPape
               className="mt-2"
               onClick={() => {
                 datesHeading.current?.focus();
-                save.reset();
+                change({});
                 setMoves({});
               }}
             >
@@ -279,7 +289,7 @@ function SetupForm({ groupId, plan }: Readonly<{ groupId: number; plan: PastPape
 
       <div className="border-t border-line-strong pt-4">
         <div role="status" className="space-y-1 text-sm text-ink-700">
-          {movedBack > 0 && <p>{movedBackText(movedBack)}</p>}
+          {dirty && movedBack > 0 && <p>{movedBackText(movedBack)}</p>}
           {preview.current &&
             preview.shown?.undone_moves.map((u) => <p key={undoneText(u)}>{undoneText(u)}</p>)}
         </div>
@@ -295,7 +305,7 @@ function SetupForm({ groupId, plan }: Readonly<{ groupId: number; plan: PastPape
           </Link>
           <Button
             ref={saveButton}
-            disabled={!preview.current}
+            disabled={!preview.current || moving}
             loading={save.isPending}
             aria-describedby={preview.current ? undefined : statusId}
             // Here rather than on the mutation: a tutor who has left the page

@@ -19392,7 +19392,8 @@
           },
           "exam_papers": {
             "items": {
-              "type": "string"
+              "type": "string",
+              "maxLength": 80
             },
             "type": "array",
             "maxItems": 6,
