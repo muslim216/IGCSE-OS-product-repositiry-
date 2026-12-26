@@ -410,6 +410,7 @@ async def test_a_tutor_rule_that_overrode_the_scheme_is_recorded_and_still_count
             MarkingResult(
                 questions=[
                     QuestionMarkDraft(
+                        item=1,
                         number="1",
                         transcription="Isotopes differ in neutrons.",
                         proposed_marks=2,
@@ -456,6 +457,7 @@ async def test_the_student_is_never_told_their_mark_departed_from_the_scheme(
             MarkingResult(
                 questions=[
                     QuestionMarkDraft(
+                        item=1,
                         number="1",
                         transcription="Isotopes differ in neutrons.",
                         proposed_marks=2,
@@ -464,6 +466,7 @@ async def test_the_student_is_never_told_their_mark_departed_from_the_scheme(
                         scheme_conflict="The scheme said 0; the tutor's rule said 2.",
                     ),
                     QuestionMarkDraft(
+                        item=2,
                         number="2",
                         transcription="Electrostatic attraction between ions.",
                         proposed_marks=3,
@@ -534,6 +537,7 @@ async def test_a_conflict_is_not_recorded_where_no_mark_scheme_was_attached(
             MarkingResult(
                 questions=[
                     QuestionMarkDraft(
+                        item=1,
                         number="1",
                         transcription="Isotopes differ in neutrons.",
                         proposed_marks=2,
@@ -542,6 +546,7 @@ async def test_a_conflict_is_not_recorded_where_no_mark_scheme_was_attached(
                         scheme_conflict="A real departure, on a question that has a scheme.",
                     ),
                     QuestionMarkDraft(
+                        item=2,
                         number="2",
                         transcription="Electrostatic attraction.",
                         proposed_marks=3,
@@ -585,6 +590,7 @@ async def test_a_re_mark_replaces_a_stale_conflict_rather_than_keeping_it(
         return MarkingResult(
             questions=[
                 QuestionMarkDraft(
+                    item=1,
                     number="1",
                     transcription="Isotopes differ in neutrons.",
                     proposed_marks=1,
@@ -641,6 +647,7 @@ async def test_ai_marking_clamps_marks_and_enforces_mark_scheme_rule(
         questions=[
             # Q1 has_mark_scheme=True, max_marks=2 — AI over-proposes; must clamp to 2.
             QuestionMarkDraft(
+                item=1,
                 number="Q1",
                 transcription="An isotope is an atom with the same protons, different neutrons.",
                 proposed_marks=10,
@@ -649,6 +656,7 @@ async def test_ai_marking_clamps_marks_and_enforces_mark_scheme_rule(
             ),
             # Q2 has_mark_scheme=False — AI proposes marks anyway; must be discarded.
             QuestionMarkDraft(
+                item=2,
                 number="2",
                 transcription="Ionic bonding is the electrostatic attraction between ions.",
                 proposed_marks=3,
@@ -736,6 +744,7 @@ async def test_ai_marking_handles_question_missing_from_ai_response(
     fake_result = MarkingResult(
         questions=[
             QuestionMarkDraft(
+                item=1,
                 number="1",
                 transcription="An isotope is an atom of the same element with a different mass number.",
                 proposed_marks=2,

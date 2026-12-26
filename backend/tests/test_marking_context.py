@@ -127,7 +127,7 @@ def test_the_marking_prompt_version_was_bumped():
     """`AI-7`. v3 was the prompt in which the mark scheme was absolute; a
     deployment still on v3 marks by the old rule, and `ai_prompt_version` on
     every QuestionMark is what makes that traceable afterwards."""
-    assert prompts.PROMPTS["marking"].version == "v5"
+    assert prompts.PROMPTS["marking"].version == "v6"
 
 
 def test_the_untrusted_input_clause_survives_in_substance():

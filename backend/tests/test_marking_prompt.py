@@ -219,6 +219,7 @@ async def test_an_unattached_scheme_never_auto_finalizes_however_confident(
             MarkingResult(
                 questions=[
                     QuestionMarkDraft(
+                        item=1,
                         number="1",
                         transcription="x = 4",
                         proposed_marks=5,
