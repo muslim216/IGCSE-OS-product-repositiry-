@@ -283,6 +283,8 @@ test.each(HAND_INS)(
     await screen.findByRole("alert");
     // As coming back to the tab does.
     await act(() => client.refetchQueries());
+    // The query library tells the page a moment later.
+    await act(() => new Promise((r) => setTimeout(r, 50)));
 
     expect(screen.getByRole("button", { name: button })).toBeEnabled();
     expect(screen.getByText("1.pdf")).toBeInTheDocument();
@@ -344,6 +346,18 @@ test("what comes back is what is sent, every page in order", async () => {
   go("Back to it");
   await photos();
   expect(screen.queryByText("a.pdf")).not.toBeInTheDocument();
+});
+
+test("what was sent is let go, not kept until signing out", async () => {
+  stubXhr(() => ({ status: 200, body: NOT_SENT }));
+  const client = start("/student/homework/4");
+  for (const name of ["1.pdf", "2.pdf", "3.pdf"]) {
+    add(await photos(), page(name));
+    fireEvent.click(screen.getByRole("button", { name: "Submit work" }));
+    await waitFor(() => expect(screen.queryByText(name)).not.toBeInTheDocument());
+  }
+  // Only the last, which the page may still be reading.
+  expect(client.getMutationCache().getAll()).toHaveLength(1);
 });
 
 test("half an hour on another screen loses nothing", async () => {
