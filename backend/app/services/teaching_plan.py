@@ -47,6 +47,8 @@ from app.schemas.teaching_plan import (
     PlanSlotOut,
     ReflowOut,
 )
+from app.services.past_paper_rows import has_past_paper_plan, reconcile_after_accept
+from app.services.past_paper_schedule import day_text
 from app.services.plan_drafting import PLAN_DRAFT_JOB, enqueue_plan_draft, renumber_slots
 from app.services.plan_start_times import timetable_start_times
 from app.services.plan_timing import split_topics, timetable_default
@@ -411,18 +413,41 @@ class _PlanInputs:
     papers: Sequence[Mapping[str, Any]] | None
     exam_date: date | None
     revision_start_date: date | None | _KeepType
+    past_paper_start_date: date | None | _KeepType
+    #: The class has its own past paper plan (T-143), which owns the start date.
+    has_past_paper_plan: bool
     lessons_per_week: int
     lesson_minutes: int
 
 
+def _settle_past_paper_start(
+    base: TeachingPlan | None, inputs: _PlanInputs, first_exam: date
+) -> date | None:
+    """The past-paper start to save. It is set on the past paper setup screen, so
+    this one keeps it; only a class with no past paper plan can still send one here,
+    and a page opened before that screen existed cannot undo what was set there."""
+    sent = inputs.past_paper_start_date
+    if not isinstance(sent, _KeepType) and not inputs.has_past_paper_plan:
+        return sent
+    kept = base.past_paper_start_date if base is not None else None
+    if kept is None or kept <= first_exam:
+        return kept
+    if inputs.has_past_paper_plan:
+        raise PlanInputError(
+            f"Past papers start on {day_text(kept)}, after this first exam. "
+            "Change their start in Past papers first."
+        )
+    # Nothing is planned from it, and no screen here shows it, so it must not stop
+    # the save: the first exam is as late as the column can hold.
+    return first_exam
+
+
 def _settle_inputs(
-    base: TeachingPlan | None,
-    inputs: _PlanInputs,
-    past_paper_start_date: date | None,
-    today: date,
-) -> tuple[list[PaperSpec], date | None]:
-    """The papers and revision date to save, filling what the request left out from
-    `base` (the locked draft, else the accepted plan), then checked."""
+    base: TeachingPlan | None, inputs: _PlanInputs, today: date
+) -> tuple[list[PaperSpec], date | None, date | None]:
+    """The papers, revision date and past-paper start to save, filling what the
+    request left out from `base` (the locked draft, else the accepted plan), then
+    checked."""
     revision = inputs.revision_start_date
     if isinstance(revision, _KeepType):
         kept = base.revision_start_date if base is not None else None
@@ -431,15 +456,16 @@ def _settle_inputs(
     specs = normalise_papers(
         inputs.papers, inputs.exam_date, plan_papers(base) if base is not None else ()
     )
+    past_papers = _settle_past_paper_start(base, inputs, specs[0].exam_date)
     validate_inputs(
         specs[0].exam_date,
         inputs.lessons_per_week,
         inputs.lesson_minutes,
-        past_paper_start_date,
+        past_papers,
         today=today,
         revision_start_date=revision,
     )
-    return specs, revision
+    return specs, revision, past_papers
 
 
 async def save_plan_inputs(
@@ -449,8 +475,8 @@ async def save_plan_inputs(
     group_id: int,
     lessons_per_week: int,
     lesson_minutes: int,
-    past_paper_start_date: date | None,
     today: date,
+    past_paper_start_date: date | None | _KeepType = KEEP,
     exam_date: date | None = None,
     papers: Sequence[Mapping[str, Any]] | None = None,
     revision_start_date: date | None | _KeepType = KEEP,
@@ -461,7 +487,11 @@ async def save_plan_inputs(
     `papers` (1-6, each named and dated) or, for a client that predates them, a lone
     `exam_date`. The plan's `exam_date` becomes the earliest paper's. A save that
     omits `papers` keeps the draft's papers, and one that omits `revision_start_date`
-    (the default) keeps its revision date; an explicit None clears it."""
+    (the default) keeps its revision date; an explicit None clears it. The past-paper
+    start is kept the same way (`_settle_past_paper_start`)."""
+    # Every plan row, because a past paper save writes the start date on each: one
+    # landing between our read of the live plan and our new draft would be lost.
+    await lock_group_plans(session, group_id)
     # Lock the draft before reading what to keep from it, so a concurrent save or
     # accept cannot change it between the read and the write. A plan that is no
     # longer a draft is "no draft", and a new one is made beside the accepted plan.
@@ -471,8 +501,16 @@ async def save_plan_inputs(
     # With no draft, an old page saving only `exam_date` keeps the live plan's
     # papers and revision date rather than collapsing them to one paper.
     base = plan if plan is not None else await accepted_plan_for_group(session, group_id)
-    inputs = _PlanInputs(papers, exam_date, revision_start_date, lessons_per_week, lesson_minutes)
-    specs, revision = _settle_inputs(base, inputs, past_paper_start_date, today)
+    inputs = _PlanInputs(
+        papers=papers,
+        exam_date=exam_date,
+        revision_start_date=revision_start_date,
+        past_paper_start_date=past_paper_start_date,
+        has_past_paper_plan=await has_past_paper_plan(session, group_id),
+        lessons_per_week=lessons_per_week,
+        lesson_minutes=lesson_minutes,
+    )
+    specs, revision, past_papers = _settle_inputs(base, inputs, today)
     if plan is None:
         plan = await _create_draft(
             session,
@@ -481,18 +519,18 @@ async def save_plan_inputs(
             exam_date=specs[0].exam_date,
             lessons_per_week=lessons_per_week,
             lesson_minutes=lesson_minutes,
-            past_paper_start_date=past_paper_start_date,
+            past_paper_start_date=past_papers,
         )
         if plan.papers:
             # A concurrent save made the draft first: keep what it holds instead.
-            specs, revision = _settle_inputs(plan, inputs, past_paper_start_date, today)
+            specs, revision, past_papers = _settle_inputs(plan, inputs, today)
     return await _apply_and_commit(
         session,
         plan,
         specs,
         lessons_per_week,
         lesson_minutes,
-        past_paper_start_date,
+        past_papers,
         revision,
     )
 
@@ -867,6 +905,11 @@ async def accept_plan(session: AsyncSession, *, group: Group, user: User) -> Non
     draft.status = TeachingPlanStatus.accepted
     draft.accepted_at = utcnow()
     draft.accepted_by_id = user.id
+    # The class's past papers follow the new exams and breaks, in this transaction:
+    # they change with the plan or not at all (T-143).
+    await reconcile_after_accept(
+        session, group, draft, [(p.name, p.exam_date) for p in plan_papers(draft)]
+    )
     # Past-paper performance waits on the plan (5.7), and that gate only takes
     # effect on the next recompute, so every student in the class gets one.
     # Enqueued before the commit (the helper does not commit), so the accept and

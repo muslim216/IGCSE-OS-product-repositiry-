@@ -109,7 +109,9 @@ from app.models import (
     NotificationStatus,
     Organization,
     ParentLink,
+    PastPaperPlan,
     PlanBreak,
+    PlannedPastPaper,
     PlanSlot,
     QuestionMark,
     ReadinessWeights,
@@ -472,6 +474,9 @@ CONTROL_EXCEPTIONS: dict[tuple[str, str, str, str], tuple[int, str]] = {
     ("admin", "POST", "/assignments/{assignment_id}/retry-extraction", ""): (409, _STATE),
     ("admin", "POST", "/booklets/{booklet_id}/approve", ""): (409, _STATE),
     ("admin", "POST", "/booklets/{booklet_id}/retry", ""): (409, _STATE),
+    ("admin", "PUT", "/groups/{group_id}/past-paper-plan", ""): (409, _STATE),
+    ("admin", "POST", "/groups/{group_id}/past-paper-plan/preview", ""): (409, _STATE),
+    ("admin", "PATCH", "/groups/{group_id}/past-paper-plan/items/{item_id}", ""): (409, _STATE),
     ("admin", "POST", "/groups/{group_id}/plan/accept", ""): (409, _STATE),
     ("admin", "POST", "/groups/{group_id}/plan/replan", ""): (409, _STATE),
     ("admin", "POST", "/groups/{group_id}/students", ""): (409, _STATE),
@@ -504,6 +509,9 @@ CONTROL_EXCEPTIONS: dict[tuple[str, str, str, str], tuple[int, str]] = {
     ("tutor", "POST", "/assignments/{assignment_id}/retry-extraction", ""): (409, _STATE),
     ("tutor", "POST", "/booklets/{booklet_id}/approve", ""): (409, _STATE),
     ("tutor", "POST", "/booklets/{booklet_id}/retry", ""): (409, _STATE),
+    ("tutor", "PUT", "/groups/{group_id}/past-paper-plan", ""): (409, _STATE),
+    ("tutor", "POST", "/groups/{group_id}/past-paper-plan/preview", ""): (409, _STATE),
+    ("tutor", "PATCH", "/groups/{group_id}/past-paper-plan/items/{item_id}", ""): (409, _STATE),
     ("tutor", "POST", "/groups/{group_id}/plan/accept", ""): (409, _STATE),
     ("tutor", "POST", "/groups/{group_id}/plan/replan", ""): (409, _STATE),
     ("tutor", "POST", "/lessons/{lesson_id}/attendance/import", ""): (409, _STATE),
@@ -822,6 +830,19 @@ async def _seed_org(client, tutor, *, code: str, tag: str) -> dict:
             end_date=server_today(),
             label=f"Break {marker}",
         )
+        planned = PlannedPastPaper(
+            pattern_date=server_today(),
+            scheduled_date=server_today(),
+            exam_paper=f"Paper {marker}",
+        )
+        past_paper_plan = PastPaperPlan(
+            organization_id=organization_id,
+            group_id=group_id,
+            weekdays=[0],
+            every_weeks=1,
+            exam_papers=[f"Paper {marker}"],
+            items=[planned],
+        )
         participant = MeetingParticipant(
             organization_id=organization_id,
             lesson_id=lesson.id,
@@ -939,7 +960,7 @@ async def _seed_org(client, tutor, *, code: str, tag: str) -> dict:
             ]
         )
         ids["_usage_tokens"] = usage_tokens
-        s.add_all([plan_slot, plan_break, participant, tutor_contact])
+        s.add_all([plan_slot, plan_break, past_paper_plan, participant, tutor_contact])
         s.add(
             # Not the defaults, so a listing that returned A's weights would differ
             # from what a subject nobody owns gets.
@@ -965,6 +986,7 @@ async def _seed_org(client, tutor, *, code: str, tag: str) -> dict:
             send_id=send.id,
             report_id=report.id,
             break_id=plan_break.id,
+            item_id=planned.id,
             participant_id=participant.id,
             _schedule_slot_id=slot.id,
             _plan_slot_id=plan_slot.id,

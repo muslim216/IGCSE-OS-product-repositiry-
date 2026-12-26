@@ -36,6 +36,7 @@ import StudentsTab from "./tutor/tabs/StudentsTab";
 import PlanTab from "./tutor/tabs/PlanTab";
 import MaterialsTab from "./tutor/tabs/MaterialsTab";
 import PastPapersTab from "./tutor/tabs/PastPapersTab";
+import PastPapersSetup from "./tutor/PastPapersSetup";
 import ResultsTab from "./tutor/tabs/ResultsTab";
 import SettingsTab from "./tutor/tabs/SettingsTab";
 import TestsTab from "./tutor/tabs/TestsTab";
@@ -232,6 +233,7 @@ export default function App() {
             <Route path="tests" element={<TestsTab />} />
             <Route path="materials" element={<MaterialsTab />} />
             <Route path="past-papers" element={<PastPapersTab />} />
+            <Route path="past-papers/setup" element={<PastPapersSetup />} />
             <Route path="students" element={<StudentsTab />} />
             <Route path="results" element={<ResultsTab />} />
             <Route path="settings" element={<SettingsTab />} />

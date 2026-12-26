@@ -184,9 +184,9 @@ async def save_inputs(
     org = await db.get(Organization, group.organization_id)
     today = now_in(effective_timezone(user.time_zone, org.timezone if org else None)).date()
     # Only what the client sent: an old browser tab sends no `papers` and no
-    # `revision_start_date`, and "not sent" must not read as "clear it".
+    # `revision_start_date`, a new one no `past_paper_start_date` (it has its own
+    # screen), and "not sent" must not read as "clear it".
     sent = body.model_dump(exclude_unset=True)
-    sent.setdefault("past_paper_start_date", None)
     try:
         await plans.save_plan_inputs(
             db,

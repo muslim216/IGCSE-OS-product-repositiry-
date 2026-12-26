@@ -97,8 +97,18 @@ test("pace is pre-filled from the timetable, marked, and saves through the API",
     revision_start_date: null,
     lessons_per_week: 3,
     lesson_minutes: 90,
-    past_paper_start_date: null,
   });
+});
+
+test("the past paper start is not here: it belongs to the past paper plan", async () => {
+  const calls = stub(DEFAULTS, { ...DRAFT, past_paper_start_date: "2027-01-11" });
+  renderForm();
+  await screen.findByLabelText("Paper 1 name");
+  expect(screen.queryByLabelText(/Past papers start/)).toBeNull();
+  // Left out, not sent empty: an empty one would clear the date set over there.
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+  await waitFor(() => expect(calls.some((c) => c.method === "PUT")).toBe(true));
+  expect(calls.find((c) => c.method === "PUT")!.body).not.toHaveProperty("past_paper_start_date");
 });
 
 test("without a timetable nothing is pre-filled and save stays disabled", async () => {

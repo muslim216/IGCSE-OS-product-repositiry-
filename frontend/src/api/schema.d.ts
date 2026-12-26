@@ -2156,6 +2156,65 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/groups/{group_id}/past-paper-plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Past Paper Plan */
+        get: operations["get_past_paper_plan_api_v1_groups__group_id__past_paper_plan_get"];
+        /** Save Past Paper Plan */
+        put: operations["save_past_paper_plan_api_v1_groups__group_id__past_paper_plan_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/groups/{group_id}/past-paper-plan/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview Past Paper Plan
+         * @description The dates this body would give, for the setup screen to show as the tutor
+         *     changes it. Stores nothing.
+         */
+        post: operations["preview_past_paper_plan_api_v1_groups__group_id__past_paper_plan_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/groups/{group_id}/past-paper-plan/items/{item_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Move Planned Past Paper
+         * @description Move one past paper to another day. No other date changes.
+         */
+        patch: operations["move_planned_past_paper_api_v1_groups__group_id__past_paper_plan_items__item_id__patch"];
+        trace?: never;
+    };
     "/api/v1/past-papers": {
         parameters: {
             query?: never;
@@ -6587,6 +6646,35 @@ export interface components {
              */
             questions: components["schemas"]["PastPaperQuestionOut"][];
         };
+        /**
+         * PastPaperExamOut
+         * @description One paper of the academic calendar, to tick.
+         */
+        PastPaperExamOut: {
+            /** Name */
+            name: string;
+            /**
+             * Exam Date
+             * Format: date
+             */
+            exam_date: string;
+        };
+        /**
+         * PastPaperMoveIn
+         * @description The tutor put the paper of `pattern_date` on `scheduled_date`.
+         */
+        PastPaperMoveIn: {
+            /**
+             * Pattern Date
+             * Format: date
+             */
+            pattern_date: string;
+            /**
+             * Scheduled Date
+             * Format: date
+             */
+            scheduled_date: string;
+        };
         /** PastPaperOut */
         PastPaperOut: {
             /** Id */
@@ -6617,6 +6705,84 @@ export interface components {
              */
             question_count: number;
         };
+        /**
+         * PastPaperPlanChangeOut
+         * @description What accepting a new teaching plan last did to these dates.
+         */
+        PastPaperPlanChangeOut: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Dates Added */
+            dates_added: number;
+            /** Dates Removed */
+            dates_removed: number;
+            /** Undone Moves */
+            undone_moves: components["schemas"]["UndoneMoveOut"][];
+            /** Papers Gone */
+            papers_gone: string[];
+            /** Capped */
+            capped: boolean;
+        };
+        /**
+         * PastPaperPlanIn
+         * @description The whole setup screen. The preview and the save take the same body. An empty
+         *     `weekdays` or `exam_papers` is refused by the service, in a sentence.
+         */
+        PastPaperPlanIn: {
+            /**
+             * Start Date
+             * Format: date
+             */
+            start_date: string;
+            /** Weekdays */
+            weekdays: number[];
+            /** Every Weeks */
+            every_weeks: number;
+            /** Exam Papers */
+            exam_papers: string[];
+            /**
+             * Moves
+             * @default []
+             */
+            moves: components["schemas"]["PastPaperMoveIn"][];
+        };
+        /** PastPaperPlanOut */
+        PastPaperPlanOut: {
+            /** Has Teaching Plan */
+            has_teaching_plan: boolean;
+            /**
+             * Today
+             * Format: date
+             */
+            today: string;
+            /** Exam Papers */
+            exam_papers: components["schemas"]["PastPaperExamOut"][];
+            /** Start Date */
+            start_date: string | null;
+            /** Latest Start Date */
+            latest_start_date: string | null;
+            /** Start Options */
+            start_options: components["schemas"]["PastPaperStartOptionOut"][];
+            settings: components["schemas"]["PastPaperSettingsOut"] | null;
+            /** Items */
+            items: components["schemas"]["PlannedPastPaperOut"][];
+            last_change: components["schemas"]["PastPaperPlanChangeOut"] | null;
+        };
+        /**
+         * PastPaperPlanPreviewOut
+         * @description What saving this body would give. Nothing is stored.
+         */
+        PastPaperPlanPreviewOut: {
+            /** Items */
+            items: components["schemas"]["PlannedPastPaperOut"][];
+            /** Moves Dropped */
+            moves_dropped: number;
+            /** Undone Moves */
+            undone_moves: components["schemas"]["UndoneMoveOut"][];
+        };
         /** PastPaperQuestionOut */
         PastPaperQuestionOut: {
             /** Id */
@@ -6631,6 +6797,30 @@ export interface components {
             has_mark_scheme: boolean;
             /** Topics */
             topics: components["schemas"]["TopicOut"][];
+        };
+        /** PastPaperSettingsOut */
+        PastPaperSettingsOut: {
+            /** Weekdays */
+            weekdays: number[];
+            /** Every Weeks */
+            every_weeks: number;
+            /** Exam Papers */
+            exam_papers: string[];
+        };
+        /** PastPaperStartOptionOut */
+        PastPaperStartOptionOut: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "after_break" | "six_weeks_before_revision" | "revision_start";
+            /**
+             * Start Date
+             * Format: date
+             */
+            start_date: string;
+            /** Break Label */
+            break_label: string | null;
         };
         /** PersonContactsOut */
         PersonContactsOut: {
@@ -6854,6 +7044,40 @@ export interface components {
             chapter_id?: number | null;
             /** Start Time */
             start_time?: string | null;
+        };
+        /** PlannedPastPaperOut */
+        PlannedPastPaperOut: {
+            /** Id */
+            id: number | null;
+            /**
+             * Pattern Date
+             * Format: date
+             */
+            pattern_date: string;
+            /**
+             * Scheduled Date
+             * Format: date
+             */
+            scheduled_date: string;
+            /** Moved */
+            moved: boolean;
+            /** Exam Paper */
+            exam_paper: string;
+            /** Exam Date */
+            exam_date: string | null;
+            /**
+             * Due Date
+             * Format: date
+             */
+            due_date: string;
+        };
+        /** PlannedPastPaperUpdate */
+        PlannedPastPaperUpdate: {
+            /**
+             * Scheduled Date
+             * Format: date
+             */
+            scheduled_date: string;
         };
         /** PreferenceItem */
         PreferenceItem: {
@@ -8397,6 +8621,21 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+        };
+        /**
+         * UndoneMoveOut
+         * @description A day the tutor chose that an exam date has since made impossible.
+         */
+        UndoneMoveOut: {
+            /** Exam Paper */
+            exam_paper: string;
+            /**
+             * Moved Date
+             * Format: date
+             */
+            moved_date: string;
+            /** New Date */
+            new_date: string | null;
         };
         /**
          * UpNext
@@ -12516,6 +12755,143 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BookletDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_past_paper_plan_api_v1_groups__group_id__past_paper_plan_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                group_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PastPaperPlanOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_past_paper_plan_api_v1_groups__group_id__past_paper_plan_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                group_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PastPaperPlanIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PastPaperPlanOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_past_paper_plan_api_v1_groups__group_id__past_paper_plan_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                group_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PastPaperPlanIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PastPaperPlanPreviewOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    move_planned_past_paper_api_v1_groups__group_id__past_paper_plan_items__item_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                group_id: number;
+                item_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlannedPastPaperUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PastPaperPlanOut"];
                 };
             };
             /** @description Validation Error */
