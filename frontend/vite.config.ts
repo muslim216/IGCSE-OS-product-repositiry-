@@ -7,7 +7,8 @@ export default defineConfig({
   plugins: [react(), tailwindcss()],
   server: {
     proxy: {
-      "/api": "http://localhost:8000",
+      // API_URL: the browser journeys run their own API (playwright.config.ts).
+      "/api": process.env.API_URL ?? "http://localhost:8000",
     },
   },
   test: {

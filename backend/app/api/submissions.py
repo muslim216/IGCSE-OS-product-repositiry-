@@ -66,6 +66,7 @@ from app.services.attempt_redo import (
     redo_summary,
 )
 from app.services.attempts import open_attempt
+from app.services.erasing import not_erasing
 from app.services.groups import review_queue_predicate
 from app.services.hand_in_gate import class_deleted as _class_deleted
 from app.services.hand_in_gate import homework_open_to
@@ -446,6 +447,7 @@ async def _best_settled_totals(db, assignment_ids: list[int]) -> dict[int, tuple
         .where(
             Assignment.id.in_(assignment_ids),
             Submission.status.in_(SETTLED_STATUSES),
+            not_erasing(Submission.student_id),
         )
         .group_by(Submission.id, Assignment.id)
         .subquery()
@@ -515,7 +517,7 @@ async def list_submissions(
         await db.execute(
             select(Submission, User)
             .join(User, User.id == Submission.student_id)
-            .where(Submission.work_id == assignment.work_id)
+            .where(Submission.work_id == assignment.work_id, not_erasing(User.id))
             .order_by(User.name)
         )
     ).all()

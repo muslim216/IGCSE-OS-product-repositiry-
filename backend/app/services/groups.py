@@ -22,6 +22,7 @@ from app.models import (
 )
 from app.schemas.groups import GroupSummary, NextLesson
 from app.services.class_readiness import LearnerSnapshot, latest_learner_snapshots
+from app.services.erasing import not_erasing
 from app.services.timezones import effective_timezone, now_in
 
 #: Submission states that are waiting on the tutor's eyes, mirroring the
@@ -137,6 +138,7 @@ def review_queue_predicate(organization_id: int):
     return (
         Submission.status == SubmissionStatus.needs_review,
         AssessableWork.organization_id == organization_id,
+        not_erasing(Submission.student_id),
     )
 
 
@@ -208,7 +210,7 @@ async def summaries(
         for row in (
             await session.execute(
                 select(GroupMember.group_id, func.count(GroupMember.id))
-                .where(GroupMember.group_id.in_(group_ids))
+                .where(GroupMember.group_id.in_(group_ids), not_erasing(GroupMember.student_id))
                 .group_by(GroupMember.group_id)
             )
         ).all()
@@ -235,6 +237,7 @@ async def summaries(
                 .where(
                     Assignment.group_id.in_(group_ids),
                     Submission.status.in_(AWAITING_REVIEW),
+                    not_erasing(Submission.student_id),
                 )
                 .group_by(Assignment.group_id)
             )
