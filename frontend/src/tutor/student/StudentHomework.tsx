@@ -116,7 +116,7 @@ export function HomeworkTable({ studentId }: Readonly<{ studentId: number }>) {
       <HomeworkItems studentId={studentId}>
         {(items) => (
           // Long titles wrap, so the four columns fit a phone without scrolling.
-          <table className="mt-3 w-full text-left text-sm [overflow-wrap:anywhere]">
+          <table className="mt-3 w-full text-left text-sm">
             <caption className="sr-only">Homework, latest due date first</caption>
             <thead className="text-xs text-ink-500">
               <tr>
@@ -139,7 +139,7 @@ export function HomeworkTable({ studentId }: Readonly<{ studentId: number }>) {
                 const state = homeworkState(item, timeZone);
                 return (
                   <tr key={item.assignment_id} className="border-t border-line">
-                    <th scope="row" className={`${CELL} font-normal`}>
+                    <th scope="row" className={`${CELL} font-normal [overflow-wrap:anywhere]`}>
                       <PieceLink item={item} />
                     </th>
                     <td className={`${CELL} text-ink-700`}>

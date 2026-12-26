@@ -5,6 +5,13 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import StudentDetailPage from "../tutor/StudentDetailPage";
 import { groupColour } from "../lib/groupColour";
 
+// The tutor's own time zone, or none to use the browser's.
+const zone = vi.hoisted(() => ({ value: null as string | null }));
+vi.mock("../auth/AuthContext", async (original) => ({
+  ...(await original<typeof import("../auth/AuthContext")>()),
+  useMyTimezone: () => zone.value,
+}));
+
 /* What a tutor reads on one student's page (T-137): the facts at the top, the
    homework list in the tutor's words, and who can be reached. Anything not
    measured, not set or not loaded says so, and never reads as 0 (PROD-2). */
@@ -48,6 +55,7 @@ function piece(title: string, over: Json = {}): Json {
     status: "published",
     due_at: "2026-12-20T12:00:00Z",
     submission_status: null,
+    redo_asked: false,
     total_final: null,
     total_max: 41,
     ...over,
@@ -107,6 +115,7 @@ beforeEach(() => {
   vi.setSystemTime(NOW);
 });
 afterEach(() => {
+  zone.value = null;
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
@@ -243,12 +252,23 @@ test("two subjects each keep their own facts, named", async () => {
 const STATES: [string, Json, string, string][] = [
   ["signed off", { submission_status: "finalized", total_final: 31 }, "Returned", "31/41"],
   ["marked alone", { submission_status: "auto_finalized", total_final: 0 }, "Returned", "0/41"],
-  ["just in", { submission_status: "submitted" }, "Being checked", "No mark yet"],
-  ["marking", { submission_status: "marking" }, "Being checked", "No mark yet"],
+  ["just in", { submission_status: "submitted" }, "Being marked", "No mark yet"],
+  ["marking", { submission_status: "marking" }, "Being marked", "No mark yet"],
   // A draft total must never show, even if one were sent.
-  ["draft", { submission_status: "ai_marked", total_final: 30 }, "Being checked", "No mark yet"],
-  ["review", { submission_status: "needs_review", total_final: 9 }, "Being checked", "No mark yet"],
+  [
+    "draft",
+    { submission_status: "ai_marked", total_final: 30 },
+    "Ready for you to check",
+    "No mark yet",
+  ],
+  [
+    "review",
+    { submission_status: "needs_review", total_final: 9 },
+    "Ready for you to check",
+    "No mark yet",
+  ],
   ["failed", { submission_status: "ai_failed" }, "Avora couldn't mark this", "No mark yet"],
+  ["redo", { redo_asked: true }, "Asked to redo", "No mark yet"],
   ["overdue", {}, "Not handed in", "No mark yet"],
   ["later", { due_at: "2026-12-28T12:00:00Z" }, "Due Mon 28 Dec", "No mark yet"],
   ["closed", { due_at: "2026-12-28T12:00:00Z", status: "closed" }, "Not handed in", "No mark yet"],
@@ -266,6 +286,17 @@ test.each(STATES)("homework that is %s says so", async (title, over, state, mark
   const row = (await screen.findByRole("link", { name: title })).closest("tr")!;
   const cells = within(row).getAllByRole("cell");
   expect(cells.map((c) => c.textContent).slice(1)).toEqual([state, mark]);
+});
+
+test("a due day is the tutor's own, not the browser's", async () => {
+  zone.value = "Asia/Kathmandu";
+  open(
+    { homework: [piece("Late at night", { due_at: "2026-12-27T19:00:00Z" })] },
+    "/tutor/students/2?tab=work",
+  );
+  const row = (await screen.findByRole("link", { name: "Late at night" })).closest("tr")!;
+  // 00:45 on the 28th there.
+  expect(row).toHaveTextContent("Due Mon 28 Dec");
 });
 
 test("the list is headed Homework, says how far back it goes, and links each piece", async () => {
@@ -294,7 +325,10 @@ test("on a phone the table wraps instead of scrolling sideways", async () => {
   const table = await screen.findByRole("table");
   expect(table.className).not.toMatch(/min-w/);
   expect(table.closest("[class*='overflow-x']")).toBeNull();
-  expect(table.className).toContain("[overflow-wrap:anywhere]");
+  // The title alone breaks anywhere: "31/41" and "Returned" stay whole.
+  const title = within(table).getByRole("rowheader");
+  expect(title.className).toContain("[overflow-wrap:anywhere]");
+  expect(table.className).not.toContain("overflow-wrap");
 });
 
 test("recent work is the first three of that list, with a way to the rest", async () => {
@@ -309,11 +343,14 @@ test("recent work is the first three of that list, with a way to the rest", asyn
   const area = await section("Recent work");
   expect(await within(area).findByRole("link", { name: "One" })).toBeInTheDocument();
   expect(area).toHaveTextContent("31/41");
-  expect(area).toHaveTextContent("Being checked");
+  expect(area).toHaveTextContent("Being marked");
   expect(within(area).getByRole("link", { name: "Three" })).toBeInTheDocument();
   expect(within(area).queryByText("Four")).not.toBeInTheDocument();
   fireEvent.click(within(area).getByRole("link", { name: "All work" }));
-  expect(screen.getByRole("tab", { selected: true })).toHaveTextContent("All work");
+  // The link went with the tab it was in: focus is on what it opened.
+  const opened = screen.getByRole("tab", { selected: true });
+  expect(opened).toHaveTextContent("All work");
+  expect(opened).toHaveFocus();
 });
 
 test.each([
@@ -390,8 +427,11 @@ test("the contact box shows each address and whether it is confirmed, and the li
   expect(within(area).getByText("Omar Ali").parentElement).toHaveTextContent("Parent");
   expect(within(area).getByText("No number or email yet.")).toBeInTheDocument();
   expect(within(area).queryByText("No parent is linked.")).not.toBeInTheDocument();
-  fireEvent.click(within(area).getByRole("link", { name: "Change contact details" }));
+  const change = within(area).getByRole("link", { name: "Change contact details" });
+  change.focus();
+  fireEvent.click(change);
   expect(await screen.findByRole("region", { name: "Account and data" })).toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: "Account and data" })).toHaveFocus();
 });
 
 test("no linked parent is said, and a failed contact load never says it", async () => {

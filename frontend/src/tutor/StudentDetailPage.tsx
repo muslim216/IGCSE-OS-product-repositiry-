@@ -23,6 +23,7 @@ type TabId = (typeof TABS)[number]["id"];
 /** `?tab=about`: Account and data. Not one of the tabs, so the controls that
  *  delete a child's record are never one arrow key from the daily work. */
 const ACCOUNT = "about";
+const ACCOUNT_HEADING = "account-and-data";
 
 /** Where updates to parents live today: when they go out, and which did not
  *  arrive. */
@@ -48,14 +49,23 @@ function StudentDetail() {
   const tab: TabId = TABS.find((t) => t.id === params.get("tab"))?.id ?? "summary";
   const onAccount = params.get("tab") === ACCOUNT;
 
-  // Coming back from Account and data turns the link just pressed into the way
-  // out to Students, so focus moves to the name and a second Enter goes nowhere.
-  const wasOnAccount = useRef(onAccount);
+  // A link that opens another part of this page can go with the part it was in
+  // ("All work", "Change"), and focus with it: it then moves to what opened,
+  // which also brings that into view. Coming back from Account and data turns the
+  // link just pressed into the way out to Students, so focus moves to the name
+  // and a second Enter goes nowhere.
+  const place = onAccount ? ACCOUNT : tab;
+  const lastPlace = useRef<string>(place);
   useEffect(() => {
-    if (wasOnAccount.current && !onAccount)
-      document.querySelector<HTMLElement>("main h1, h1")?.focus();
-    wasOnAccount.current = onAccount;
-  }, [onAccount]);
+    const from = lastPlace.current;
+    lastPlace.current = place;
+    if (from === place) return;
+    if (from === ACCOUNT) document.querySelector<HTMLElement>("main h1, h1")?.focus();
+    else if (document.activeElement === document.body)
+      document
+        .getElementById(place === ACCOUNT ? ACCOUNT_HEADING : `student-tab-${place}`)
+        ?.focus();
+  }, [place]);
 
   const readiness = useQuery({
     queryKey: ["student-readiness", sid],
@@ -185,8 +195,8 @@ function StudentDetail() {
       />
 
       {onAccount ? (
-        <section aria-labelledby="account-and-data">
-          <h2 id="account-and-data" className="mb-4 text-xl text-ink-900">
+        <section aria-labelledby={ACCOUNT_HEADING}>
+          <h2 id={ACCOUNT_HEADING} tabIndex={-1} className="mb-4 text-xl text-ink-900">
             Account and data
           </h2>
           <AboutTab studentId={sid} name={r.student_name} />

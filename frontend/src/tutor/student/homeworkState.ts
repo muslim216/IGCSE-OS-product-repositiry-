@@ -32,8 +32,12 @@ export function homeworkState(item: StudentHomework, timeZone: string | null): H
     // Nobody is checking this one until the tutor steps in, so it says so.
     if (status === "ai_failed")
       return { label: REASON_LABELS.ai_failed, classes: "text-risk-600", mark: null };
-    return { label: "Being checked", classes: "text-warn-700", mark: null };
+    // Marked, and waiting for the tutor to look: the Students list's words.
+    if (status === "ai_marked" || status === "needs_review")
+      return { label: "Ready for you to check", classes: "text-warn-700", mark: null };
+    return { label: "Being marked", classes: "text-ink-700", mark: null };
   }
+  if (item.redo_asked) return { label: "Asked to redo", classes: "text-ink-700", mark: null };
   const due = dueDay(item, timeZone);
   if (item.status === "closed" || (item.due_at && new Date(item.due_at) <= new Date()))
     return { label: "Not handed in", classes: "text-risk-600", mark: null };
