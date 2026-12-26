@@ -69,6 +69,7 @@ function stub(assignment: unknown, status = 200, rows: unknown[] = [MARKED_ROW])
           next_lesson: null,
         });
       }
+      if (url.pathname === "/api/v1/me/organization") return json({ timezone: "Asia/Qatar" });
       if (url.pathname === "/api/v1/subjects/3/topics") return json([TOPIC]);
       if (url.pathname === "/api/v1/assignments/4/submissions") {
         return json(rows);
@@ -159,4 +160,17 @@ test("and stops once every hand-in is settled, failed or waiting on the tutor", 
   } finally {
     vi.useRealTimers();
   }
+});
+
+test("the due day and time are at the top, and no date is said as no date", async () => {
+  // Already the next day where the tutor is.
+  stub({ ...ASSIGNMENT, due_at: "2099-12-26T22:30:00Z" });
+  renderPage();
+  expect(await screen.findByText("Due Sun 27 Dec 2099 at 01:30")).toBeInTheDocument();
+});
+
+test("homework with no due date says that", async () => {
+  stub(ASSIGNMENT);
+  renderPage();
+  expect(await screen.findByText("No due date")).toBeInTheDocument();
 });
