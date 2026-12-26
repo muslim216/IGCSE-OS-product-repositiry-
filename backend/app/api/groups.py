@@ -47,6 +47,7 @@ from app.services.ai import (
     text_complete,
 )
 from app.services.class_report import FutureSince, build_class_report
+from app.services.erasing import is_erasing, not_erasing
 from app.services.groups import summaries as group_summaries
 from app.services.invites import build_invite, revoke_live_join_links
 from app.services.narrative import enqueue_narratives_for_group
@@ -165,11 +166,7 @@ async def group_detail(group_id: int, db: DbSession, user: CurrentUser) -> Group
             select(User)
             .join(GroupMember, GroupMember.student_id == User.id)
             # A child waiting to be erased drops out of the class at once (P-3).
-            .where(
-                GroupMember.group_id == group.id,
-                User.erasure_requested_at.is_(None),
-                User.deleted_at.is_(None),
-            )
+            .where(GroupMember.group_id == group.id, not_erasing(User.id))
             .order_by(User.name)
         )
     ).all()
@@ -263,6 +260,7 @@ async def list_removals(group_id: int, db: DbSession, user: TutorUser) -> list[R
             .where(
                 GroupRemoval.group_id == group.id,
                 GroupRemoval.organization_id == group.organization_id,
+                not_erasing(User.id),
             )
             .order_by(GroupRemoval.removed_at.desc(), GroupRemoval.id.desc())
         )
@@ -281,8 +279,7 @@ async def add_member(group_id: int, body: MemberAdd, db: DbSession, user: TutorU
         or student.role != UserRole.student
         or student.organization_id != user.organization_id
         # Not back into a class while waiting to be erased, or once wiped (P-3).
-        or student.erasure_requested_at is not None
-        or student.deleted_at is not None
+        or is_erasing(student)
     ):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Student not found")
     await _clear_removal(db, group.id, student.id)

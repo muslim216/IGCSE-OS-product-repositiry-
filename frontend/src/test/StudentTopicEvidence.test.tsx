@@ -78,7 +78,7 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
 
 afterEach(() => vi.unstubAllGlobals());
 
-function openTopic(evidence: () => Response) {
+function openTopic(evidence: () => Response, subjects: unknown[] = [SUBJECT]) {
   vi.stubGlobal(
     "fetch",
     vi.fn(async (input: RequestInfo | URL) => {
@@ -86,9 +86,10 @@ function openTopic(evidence: () => Response) {
       if (path.endsWith("/attendance"))
         return json({ lessons: 0, present: 0, absent: 0, not_taken: 0, rate: null, classes: [] });
       if (path === "/api/v1/readiness/students/2")
-        return json({ student_id: 2, student_name: "Sara", subjects: [SUBJECT] });
+        return json({ student_id: 2, student_name: "Sara", subjects });
       if (path === "/api/v1/readiness/students/2/topics/10/evidence") return evidence();
       if (path === "/api/v1/students/2/mistakes") return json(NO_MISTAKES);
+      if (path === "/api/v1/students/2/crm") return json({ homework: [] });
       return json([]);
     }),
   );
@@ -132,4 +133,17 @@ test.each([
   const heading = await screen.findByText("Behind the score: Atomic structure");
   const panel = heading.closest("section")!;
   expect(await within(panel).findByText(line)).toBeInTheDocument();
+});
+
+// With two subjects the work behind a score opens under the card it explains,
+// not after the last one.
+test("the work behind a topic opens right under its own subject", async () => {
+  openTopic(
+    () => json(EVIDENCE),
+    [SUBJECT, { ...SUBJECT, subject_id: 4, subject_name: "Physics", topics: [] }],
+  );
+  fireEvent.click(await screen.findByRole("button", { name: /Atomic structure/ }));
+  const panel = await screen.findByText("Behind the score: Atomic structure");
+  const physics = screen.getByRole("heading", { name: "Physics" });
+  expect(panel.compareDocumentPosition(physics)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
 });

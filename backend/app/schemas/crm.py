@@ -89,6 +89,7 @@ class CrmHomeworkItem(BaseModel):
     status: str
     due_at: datetime | None
     submission_status: str | None
+    redo_asked: bool
     total_final: int | None
     total_max: int
 

@@ -51,6 +51,7 @@ from app.services.custom_criteria import (
     set_score,
     subject_names,
 )
+from app.services.erasing import is_erasing
 from app.services.groups import (
     live_classes_taught_by,
     student_in_organization,
@@ -144,7 +145,7 @@ async def create_parent_code(student_id: int, db: DbSession, user: CurrentUser) 
     """Generate a code a parent uses to create an account linked to this student."""
     student = await _tutor_student(db, user, student_id)
     # Not for a child waiting to be erased, or already wiped (P-3).
-    if student.erasure_requested_at is not None or student.deleted_at is not None:
+    if is_erasing(student):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Student not found")
     # Single-use: this code hands over one child's whole academic record, and
     # it is meant for one parent. See services/invites.py.
@@ -213,6 +214,7 @@ async def student_crm(student_id: int, db: DbSession, user: CurrentUser) -> Stud
                 status=h.status,
                 due_at=h.due_at,
                 submission_status=h.submission_status,
+                redo_asked=h.redo_asked,
                 total_final=h.total_final,
                 total_max=h.total_max,
             )

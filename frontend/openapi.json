@@ -14733,6 +14733,10 @@
             ],
             "title": "Submission Status"
           },
+          "redo_asked": {
+            "type": "boolean",
+            "title": "Redo Asked"
+          },
           "total_final": {
             "anyOf": [
               {
@@ -14756,6 +14760,7 @@
           "status",
           "due_at",
           "submission_status",
+          "redo_asked",
           "total_final",
           "total_max"
         ],
@@ -24146,13 +24151,26 @@
             },
             "type": "array",
             "title": "Classes"
+          },
+          "erasure_scheduled_for": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Erasure Scheduled For"
           }
         },
         "type": "object",
         "required": [
           "id",
           "name",
-          "classes"
+          "classes",
+          "erasure_scheduled_for"
         ],
         "title": "TutorStudentRow"
       },

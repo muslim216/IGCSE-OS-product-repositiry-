@@ -128,10 +128,10 @@ async def lesson_meeting(lesson_id: int, db: DbSession, user: TutorUser) -> Less
                 email=p.email,
                 duration_seconds=p.duration_seconds,
                 matched_student_id=p.matched_student_id,
-                suggested_student_id=p.suggested_student_id,
+                suggested_student_id=suggested_student_id,
                 resolved=p.resolved_by_id is not None,
             )
-            for p in participants
+            for p, suggested_student_id in participants
         ],
     )
 
