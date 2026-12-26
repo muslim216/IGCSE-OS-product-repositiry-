@@ -79,6 +79,7 @@ from app.models.notifications import (
 )
 from app.models.onboarding import ACCOUNT_ITEMS, SetupAcknowledgement, SetupItem
 from app.models.orgs import Organization
+from app.models.past_paper_plan import PastPaperPlan, PlannedPastPaper
 from app.models.readiness import (
     Assessment,
     AssessmentScore,
@@ -202,8 +203,10 @@ __all__ = [
     "ParentLinkRemoval",
     "PastPaper",
     "PastPaperAttempt",
+    "PastPaperPlan",
     "PastPaperQuestion",
     "PastPaperQuestionTopic",
+    "PlannedPastPaper",
     "PlanBreak",
     "AttendanceSource",
     "AttendanceState",
