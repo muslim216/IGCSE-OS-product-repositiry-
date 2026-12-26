@@ -24,6 +24,7 @@ from app.models import (
     UserRole,
 )
 from app.schemas.activity import ActivityItem, ActivitySummary
+from app.services.erasing import not_erasing
 from app.services.groups import AWAITING_REVIEW
 
 #: Most recent items returned; the summary's `count` is the true total.
@@ -82,6 +83,7 @@ def tutor_scope(user: User) -> Select:
         .where(
             Submission.status.in_(AWAITING_REVIEW),
             AssessableWork.organization_id == user.organization_id,
+            not_erasing(Submission.student_id),
         )
     )
 
