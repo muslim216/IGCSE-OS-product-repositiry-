@@ -228,6 +228,18 @@ async def test_returned_with_no_question_marked_has_no_figures(client, tutor, an
     assert (row["average"], row["recent"]) == (None, [])
 
 
+async def test_a_mark_with_no_question_behind_it_is_left_out(client, tutor, ann):
+    """One such row must not break the list, or lift the average of the piece it is in."""
+    good = await _returned(ann, [(5, 10)], day=1)
+    alone = await _returned(ann, [], day=2)
+    async with async_session() as s:
+        s.add_all([QuestionMark(submission_id=i, final_marks=9) for i in (good, alone)])
+        await s.commit()
+    row = await _class(client, tutor, ann["id"])
+    assert (row["average"], row["recent"]) == (50.0, [50.0])
+    assert row["last_homework"]["awarded"] is None
+
+
 @pytest.mark.parametrize("due_at", [None, NOW + timedelta(days=3), NOW - timedelta(days=3)])
 async def test_not_handed_in_carries_its_due_date(client, tutor, ann, due_at):
     await _set_homework(ann, due_at=due_at)

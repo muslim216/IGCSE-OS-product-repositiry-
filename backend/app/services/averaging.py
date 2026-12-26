@@ -163,6 +163,9 @@ async def fetch_marked_rows_for(
             AssessableWork.organization_id == Subject.organization_id,
             Submission.status.in_(SETTLED_STATUSES),
             QuestionMark.final_marks.is_not(None),
+            # A mark whose question is gone is out of nothing, so it is no part
+            # of a percentage.
+            max_marks.is_not(None),
         )
         .group_by(
             Submission.id,

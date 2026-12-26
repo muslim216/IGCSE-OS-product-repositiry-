@@ -524,6 +524,10 @@ test("on a phone each row stacks, with every fact labelled and nothing to scroll
   ]);
   for (const label of labels) expect(label).toHaveClass("lg:hidden");
   expect(row.closest(".overflow-x-auto")).toBeNull();
+  // Stacked blocks stop being a table to some browsers, so each part says what it is.
+  const table = row.closest("table")!;
+  for (const part of [table, ...table.querySelectorAll("thead, tbody, tr, th, td")])
+    expect(part).toHaveAttribute("role");
 });
 
 test("the students table has no axe violations", async () => {

@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { memo, useMemo, useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { myOrganization } from "../api/auth";
@@ -106,21 +106,32 @@ function Fact({
   children,
 }: Readonly<{ label: string; className?: string; children: ReactNode }>) {
   return (
-    <td className={`py-3 pr-4 align-top max-lg:p-0 ${className}`}>
+    <td role="cell" className={`py-3 pr-4 align-top max-lg:p-0 ${className}`}>
       <span className="block text-[13px] text-ink-500 lg:hidden">{label}</span>
       {children}
     </td>
   );
 }
 
-function StudentRow({ row, timeZone }: Readonly<{ row: Row; timeZone: string | null }>) {
+// Kept between keystrokes of the search: there can be hundreds.
+const StudentRow = memo(function StudentRow({
+  row,
+  timeZone,
+}: Readonly<{ row: Row; timeZone: string | null }>) {
   const { student, group } = row;
   // Their work is not sent while they wait to be deleted, so these cells say
   // nothing rather than "No marks yet", which would not be true.
   const waiting = Boolean(student.erasure_scheduled_for);
   return (
-    <tr className="border-t border-line max-lg:grid max-lg:grid-cols-2 max-lg:gap-x-4 max-lg:gap-y-2.5 max-lg:py-4">
-      <th scope="row" className="py-3 pr-4 align-top font-normal max-lg:col-span-2 max-lg:p-0">
+    <tr
+      role="row"
+      className="border-t border-line max-lg:grid max-lg:grid-cols-2 max-lg:gap-x-4 max-lg:gap-y-2.5 max-lg:py-4"
+    >
+      <th
+        scope="row"
+        role="rowheader"
+        className="py-3 pr-4 align-top font-normal max-lg:col-span-2 max-lg:p-0"
+      >
         <span className="flex items-start gap-2.5">
           <InitialsAvatar name={student.name} size="sm" />
           <span className="min-w-0 pt-1">
@@ -174,20 +185,23 @@ function StudentRow({ row, timeZone }: Readonly<{ row: Row; timeZone: string | n
       </Fact>
     </tr>
   );
-}
+});
 
 const COLUMNS = ["Student", "Group", "Last homework", "Average", "Last 5", "Parent"];
 
 function StudentTable({ rows, timeZone }: Readonly<{ rows: Row[]; timeZone: string | null }>) {
   return (
-    <table className="w-full text-left text-sm text-ink-900 max-lg:block">
+    // Named roles, because a browser may stop calling a restyled table a table:
+    // on a phone the rows are stacked blocks.
+    <table role="table" className="w-full text-left text-sm text-ink-900 max-lg:block">
       <caption className="sr-only">Your students, one row for each group they are in</caption>
-      <thead className="max-lg:sr-only">
-        <tr className="text-[13px] text-ink-500">
+      <thead role="rowgroup" className="max-lg:sr-only">
+        <tr role="row" className="text-[13px] text-ink-500">
           {COLUMNS.map((name) => (
             <th
               key={name}
               scope="col"
+              role="columnheader"
               className={`py-2 pr-4 font-medium last:pr-0 ${name === "Average" ? "text-right" : ""}`}
             >
               {name}
@@ -195,7 +209,7 @@ function StudentTable({ rows, timeZone }: Readonly<{ rows: Row[]; timeZone: stri
           ))}
         </tr>
       </thead>
-      <tbody className="max-lg:block">
+      <tbody role="rowgroup" className="max-lg:block">
         {rows.map((row) => (
           <StudentRow
             key={`${row.student.id}:${row.group.group_id}`}
