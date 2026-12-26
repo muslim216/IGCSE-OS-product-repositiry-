@@ -264,7 +264,7 @@ export default function SetupChecklist({
             {/* The time zone is in another section of Settings than the other two. */}
             <p className={ROW_TEXT}>
               Check your{" "}
-              <Link to="/tutor/settings#account" className={LINK}>
+              <Link to="/tutor/settings#account" className="text-brand-600 underline">
                 time zone
               </Link>
               , AI language and weekly send day.

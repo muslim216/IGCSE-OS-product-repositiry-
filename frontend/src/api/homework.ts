@@ -167,8 +167,10 @@ export interface StudentSubmissionView {
   marks: StudentMarkRow[];
 }
 
-export const listClassifieds = (subjectId?: number) =>
-  api<ListedClassified[]>(`/api/v1/classifieds${subjectId ? `?subject_id=${subjectId}` : ""}`);
+export const listClassifieds = (subjectId?: number) => {
+  const query = subjectId ? `?subject_id=${subjectId}` : "";
+  return api<ListedClassified[]>(`/api/v1/classifieds${query}`);
+};
 
 /** Re-file a classified under a chapter and rewrite its marking notes. A full
  *  replacement of that pair, not a partial patch — the editor holds both. */

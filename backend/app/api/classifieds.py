@@ -79,7 +79,7 @@ async def upload_classified(
     return ClassifiedOut.model_validate(classified)
 
 
-@router.get("", response_model=list[ListedClassifiedOut])
+@router.get("")
 async def list_classifieds(
     db: DbSession, user: TutorUser, subject_id: int | None = None
 ) -> list[ListedClassifiedOut]:

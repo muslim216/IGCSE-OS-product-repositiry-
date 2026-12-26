@@ -72,7 +72,8 @@ async def test_homework_not_set_yet_and_a_deleted_class_are_left_out(
     await _set_homework(classified, subject, org, draft, status=AssignmentStatus.review)
     await _set_homework(classified, subject, org, gone)
     async with async_session() as s:
-        (await s.get(Group, gone)).deleted_at = utcnow()
+        deleted = await s.get(Group, gone)
+        deleted.deleted_at = utcnow()
         await s.commit()
     assert await _uses(client, tutor["headers"]) == []
 
