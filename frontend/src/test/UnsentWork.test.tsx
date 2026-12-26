@@ -260,21 +260,56 @@ test("half an hour after a send that failed, the page still says so", async () =
   }
 });
 
-test("a connection that drops for good leaves the work and the reason on screen", async () => {
-  stubXhr(() => ({ status: 500, body: { detail: "Down" } }));
-  start("/student/homework/4");
-  add(await photos(), page("1.pdf"));
-  const asked = vi.fn(async () => {
-    throw new TypeError("Failed to fetch");
-  });
-  vi.stubGlobal("fetch", asked);
-  fireEvent.click(screen.getByRole("button", { name: "Submit work" }));
+const HAND_INS = [
+  ["homework", "/student/homework/4", "Submit work"],
+  ["a mock", "/student/mocks/4", "Hand in"],
+  ["a past paper", "/student/past-papers/4", "Hand in"],
+];
 
-  await waitFor(() => expect(asked).toHaveBeenCalled());
-  expect(await screen.findByRole("alert")).toHaveTextContent("Something went wrong on our side");
-  expect(screen.getByText("1.pdf")).toBeInTheDocument();
-  expect(screen.queryByText("Couldn't load this homework.")).not.toBeInTheDocument();
-});
+test.each(HAND_INS)(
+  "%s: a connection that drops for good leaves the work and the reason on screen",
+  async (_, path, button) => {
+    stubXhr(() => ({ status: 500, body: { detail: "Down" } }));
+    const client = start(path);
+    add(await photos(), page("1.pdf"));
+    await waitFor(() => expect(screen.getByRole("button", { name: button })).toBeEnabled());
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        throw new TypeError("Failed to fetch");
+      }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: button }));
+    await screen.findByRole("alert");
+    // As coming back to the tab does.
+    await act(() => client.refetchQueries());
+
+    expect(screen.getByRole("button", { name: button })).toBeEnabled();
+    expect(screen.getByText("1.pdf")).toBeInTheDocument();
+    expect(
+      screen
+        .getAllByRole("alert")
+        .some((a) => /Something went wrong on our side/.test(a.textContent!)),
+    ).toBe(true);
+  },
+);
+
+test.each(HAND_INS)(
+  "%s: a send that failed says so though nothing else ever answers",
+  async (_, path, button) => {
+    stubXhr(() => ({ status: 500, body: { detail: "Down" } }));
+    start(path);
+    add(await photos(), page("1.pdf"));
+    await waitFor(() => expect(screen.getByRole("button", { name: button })).toBeEnabled());
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => new Promise(() => {})),
+    );
+    fireEvent.click(screen.getByRole("button", { name: button }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Something went wrong on our side");
+    expect(screen.getByRole("button", { name: button })).toBeEnabled();
+  },
+);
 
 test("with no connection a send is tried and says it failed, not left spinning", async () => {
   const sent = stubXhr(() => ({ status: 500, body: { detail: "Down" } }));

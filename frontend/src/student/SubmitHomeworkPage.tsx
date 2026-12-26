@@ -66,8 +66,12 @@ function SubmitHomework({ id }: Readonly<{ id: number }>) {
       queryClient.invalidateQueries({ queryKey: ["my-submission", id] });
       queryClient.invalidateQueries({ queryKey: ["my-assignments"] });
     },
-    // It may have arrived even so, when only the answer was lost.
-    onError: () => queryClient.invalidateQueries({ queryKey: ["my-submission", id] }),
+    // It may have arrived even so, when only the answer was lost. Not returned: a
+    // send counts as failed only once this settles, and a bad connection may
+    // never answer it, which would leave the page sending with nothing said.
+    onError: () => {
+      void queryClient.invalidateQueries({ queryKey: ["my-submission", id] });
+    },
   });
   const error = sendProblem(failure, "Your work couldn't be sent. Try again.");
   useFocusSubmitOnFailure(up, submit.isPending);

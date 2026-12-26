@@ -100,8 +100,12 @@ function SitMock({ id }: Readonly<{ id: number }>) {
       clear();
       queryClient.invalidateQueries({ queryKey: ["my-mock-submission", id] });
     },
-    // It may have arrived even so, when only the answer was lost.
-    onError: () => queryClient.invalidateQueries({ queryKey: ["my-mock-submission", id] }),
+    // It may have arrived even so, when only the answer was lost. Not returned: a
+    // send counts as failed only once this settles, and a bad connection may
+    // never answer it, which would leave the page sending with nothing said.
+    onError: () => {
+      void queryClient.invalidateQueries({ queryKey: ["my-mock-submission", id] });
+    },
   });
   const error = sendProblem(failure, "Your answers couldn't be handed in. Try again.");
   useFocusSubmitOnFailure(up, submit.isPending);
@@ -121,7 +125,9 @@ function SitMock({ id }: Readonly<{ id: number }>) {
       />
     );
   }
-  if (mock.isError || !mock.data) {
+  // Only when there is nothing to show, or asking again on a bad connection would
+  // take the student's work off the screen.
+  if (!mock.data) {
     return (
       <div className="max-w-2xl">
         <PageHeader title="Mock" back={BACK} />

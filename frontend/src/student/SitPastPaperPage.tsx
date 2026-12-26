@@ -72,8 +72,12 @@ function SitPastPaper({ id }: Readonly<{ id: number }>) {
       clear();
       queryClient.invalidateQueries({ queryKey: ["past-paper-attempt", id] });
     },
-    // It may have arrived even so, when only the answer was lost.
-    onError: () => queryClient.invalidateQueries({ queryKey: ["past-paper-attempt", id] }),
+    // It may have arrived even so, when only the answer was lost. Not returned: a
+    // send counts as failed only once this settles, and a bad connection may
+    // never answer it, which would leave the page sending with nothing said.
+    onError: () => {
+      void queryClient.invalidateQueries({ queryKey: ["past-paper-attempt", id] });
+    },
   });
   const error = sendProblem(failure, "Your answers couldn't be uploaded. Try again.");
   useFocusSubmitOnFailure(up, submit.isPending);
@@ -93,7 +97,9 @@ function SitPastPaper({ id }: Readonly<{ id: number }>) {
       />
     );
   }
-  if (paper.isError || !paper.data) {
+  // Only when there is nothing to show, or asking again on a bad connection would
+  // take the student's work off the screen.
+  if (!paper.data) {
     return (
       <div className="max-w-2xl">
         <PageHeader title="Past paper" back={BACK} />

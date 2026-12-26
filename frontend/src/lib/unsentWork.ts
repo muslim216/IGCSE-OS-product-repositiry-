@@ -62,9 +62,10 @@ export function useUnsentWork<T extends Work>(
   /** Call once the server has it. Safe after the student has left the page. */
   function clear() {
     // Earlier tries are not dropped for being old (`sendAs`), so they go here.
+    // Not the one still finishing: a page may be waiting on it.
     const sends = queryClient.getMutationCache();
-    for (const send of sends.findAll({ mutationKey: sendKey, exact: true, status: "error" }))
-      sends.remove(send);
+    for (const send of sends.findAll({ mutationKey: sendKey, exact: true }))
+      if (send.state.status !== "pending") sends.remove(send);
     queryClient.removeQueries({ queryKey: [UNSENT, kind, id], exact: true });
   }
 
