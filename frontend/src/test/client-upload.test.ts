@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { ApiError, storeTokens, upload } from "../api/client";
+import { ANSWER_TIMEOUT_MS, ApiError, storeTokens, upload } from "../api/client";
 
 class FakeXHR {
   static all: FakeXHR[] = [];
@@ -165,4 +165,60 @@ test("a failure inside the retry path rejects instead of hanging", async () => {
   await vi.waitFor(() => expect(FakeXHR.all).toHaveLength(2));
   FakeXHR.all[1].onerror?.();
   await expect(p).rejects.toBeInstanceOf(TypeError);
+});
+
+test("no answer after everything is sent is a lost connection, not a wait for ever", async () => {
+  vi.useFakeTimers();
+  try {
+    const p = upload("/x", new FormData());
+    const failed = expect(p).rejects.toBeInstanceOf(TypeError);
+    const xhr = FakeXHR.all[0];
+    const abort = vi.spyOn(xhr, "abort");
+    // A slow connection may take as long as it likes to send.
+    vi.advanceTimersByTime(ANSWER_TIMEOUT_MS * 5);
+    expect(abort).not.toHaveBeenCalled();
+    xhr.upload.onload?.();
+    vi.advanceTimersByTime(ANSWER_TIMEOUT_MS - 1);
+    expect(abort).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(abort).toHaveBeenCalledTimes(1);
+    await failed;
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("an answer in time stops the clock", async () => {
+  vi.useFakeTimers();
+  try {
+    const p = upload("/x", new FormData());
+    const xhr = FakeXHR.all[0];
+    const abort = vi.spyOn(xhr, "abort");
+    xhr.upload.onload?.();
+    await xhr.respond(200, { ok: 1 });
+    vi.advanceTimersByTime(ANSWER_TIMEOUT_MS * 2);
+    expect(abort).not.toHaveBeenCalled();
+    await expect(p).resolves.toEqual({ ok: 1 });
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("a sign-in refresh that never answers ends the wait too", async () => {
+  vi.useFakeTimers();
+  try {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => new Promise(() => {})),
+    );
+    const p = upload("/x", new FormData());
+    const failed = expect(p).rejects.toMatchObject({ status: 401 });
+    void FakeXHR.all[0].respond(401, { detail: "expired" });
+    await vi.advanceTimersByTimeAsync(ANSWER_TIMEOUT_MS);
+    await failed;
+    // And it is not sent a second time behind the student's back.
+    expect(FakeXHR.all).toHaveLength(1);
+  } finally {
+    vi.useRealTimers();
+  }
 });

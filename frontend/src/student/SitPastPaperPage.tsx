@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { type FormEvent } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, Clock } from "lucide-react";
@@ -14,11 +14,9 @@ import { ApiError } from "../api/client";
 import { useMyTimezone } from "../auth/AuthContext";
 import { Button, Field, FileInput, Input, UploadStatus } from "../components/controls";
 import { useFocusSubmitOnFailure, useUpload } from "../lib/photoUpload";
-import { isAbort } from "../lib/uploadRefused";
 import { ErrorState, NotFoundState, PageHeader, PageSkeleton } from "../components/page";
 import { SectionCard } from "../components/ui";
-import { friendlyError } from "../lib/errors";
-import { useUnsentWork } from "../lib/unsentWork";
+import { sendProblem, useUnsentWork } from "../lib/unsentWork";
 import { useMarkingRefetchInterval } from "../lib/markingPoll";
 import { formatCalendarDate, formatDateTime } from "../lib/dates";
 
@@ -43,7 +41,7 @@ function SitPastPaper({ id }: Readonly<{ id: number }>) {
 
   // The date, the tick and the minutes are kept with the files: coming back to
   // the pages but not to what was said about them would send the wrong answer.
-  const { work, change, clear, unsent, pickerKey, sendKey, sending } = useUnsentWork(
+  const { work, change, clear, unsent, pickerKey, sendAs, sending, failure } = useUnsentWork(
     "past-paper",
     id,
     () => ({
@@ -53,11 +51,10 @@ function SitPastPaper({ id }: Readonly<{ id: number }>) {
       minutes: "",
     }),
   );
-  const [error, setError] = useState<string | null>(null);
 
   const up = useUpload();
   const submit = useMutation({
-    mutationKey: sendKey,
+    ...sendAs,
     mutationFn: (sent: typeof work) =>
       up.run(sent.files, (prepared, o) =>
         logAttempt(
@@ -75,16 +72,18 @@ function SitPastPaper({ id }: Readonly<{ id: number }>) {
       clear();
       queryClient.invalidateQueries({ queryKey: ["past-paper-attempt", id] });
     },
-    onError: (err) =>
-      setError(
-        isAbort(err) ? null : friendlyError(err, "Your answers couldn't be uploaded. Try again."),
-      ),
+    // It may have arrived even so, when only the answer was lost. Not returned: a
+    // send counts as failed only once this settles, and a bad connection may
+    // never answer it, which would leave the page sending with nothing said.
+    onError: () => {
+      void queryClient.invalidateQueries({ queryKey: ["past-paper-attempt", id] });
+    },
   });
+  const error = sendProblem(failure, "Your answers couldn't be uploaded. Try again.");
   useFocusSubmitOnFailure(up, submit.isPending);
 
   function onSubmit(e: FormEvent) {
     e.preventDefault();
-    setError(null);
     if (unsent) submit.mutate(work);
   }
 
@@ -98,7 +97,9 @@ function SitPastPaper({ id }: Readonly<{ id: number }>) {
       />
     );
   }
-  if (paper.isError || !paper.data) {
+  // Only when there is nothing to show, or asking again on a bad connection would
+  // take the student's work off the screen.
+  if (!paper.data) {
     return (
       <div className="max-w-2xl">
         <PageHeader title="Past paper" back={BACK} />

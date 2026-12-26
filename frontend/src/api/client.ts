@@ -283,6 +283,10 @@ export interface UploadOptions {
   signal?: AbortSignal;
 }
 
+/** How long the server gets to answer once every byte is with it. Far longer
+    than it ever needs, so past this no answer is coming. */
+export const ANSWER_TIMEOUT_MS = 3 * 60_000;
+
 /**
  * `api()` for a multipart body, with upload progress and cancel.
  *
@@ -314,10 +318,22 @@ export function upload<T>(
         onProgress?.(Math.round((e.loaded / e.total) * 100));
       }
     };
-    xhr.upload.onload = () => onSent?.();
     const onAbort = () => xhr.abort();
     signal?.addEventListener("abort", onAbort);
-    const done = () => signal?.removeEventListener("abort", onAbort);
+    let answerTimer: ReturnType<typeof setTimeout> | undefined;
+    const done = () => {
+      clearTimeout(answerTimer);
+      signal?.removeEventListener("abort", onAbort);
+    };
+    xhr.upload.onload = () => {
+      onSent?.();
+      // Cancel is not offered from here on, so a connection that died now would
+      // leave the page sending for ever.
+      answerTimer = setTimeout(() => {
+        reject(new TypeError("No answer from the server"));
+        xhr.abort();
+      }, ANSWER_TIMEOUT_MS);
+    };
     xhr.onabort = () => {
       done();
       reject(aborted());
@@ -330,7 +346,11 @@ export function upload<T>(
     const settle = async () => {
       done();
       if (xhr.status === 401 && tokens && retry) {
-        const fresh = await refreshTokens().catch(() => null);
+        const fresh = await Promise.race([
+          refreshTokens().catch(() => null),
+          // The refresh has no limit of its own, and Cancel is not offered here either.
+          new Promise<null>((give) => setTimeout(() => give(null), ANSWER_TIMEOUT_MS)),
+        ]);
         if (fresh) {
           onReconnect?.();
           resolve(await upload<T>(path, form, opts, false));
