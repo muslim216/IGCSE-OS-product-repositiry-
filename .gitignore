@@ -21,6 +21,7 @@ backend/uploads/
 # Node
 node_modules/
 frontend/dist/
+frontend/e2e-results/
 
 # Editors / OS & AI
 .DS_Store
