@@ -106,8 +106,9 @@ class ExportLimitReached(Exception):
 #: parameters, and years of marks on one child can pass that.
 ID_CHUNK = 5000
 
-#: What a parent's copy leaves out: the tutor's working material, and anything
-#: no family screen shows. The tutor's and an admin's copy hold everything.
+#: What a parent's copy leaves out: the tutor's working material, and rows that
+#: say more than a family's screens do (a mistake's severity, the AI's cost). The
+#: tutor's and an admin's copy hold everything.
 PARENT_EXCLUDED: frozenset[str] = frozenset(
     {
         "tutor_notes",
@@ -383,6 +384,10 @@ _REDO_KEEPS_RETURNED = ("evidence", "past_paper_attempt")
 #: question it is about.
 _REDO_MARK_KEEPS = ("question", "remark_request")
 
+#: What such a record says of the work and of each question.
+_REDO_WORK = ("id", "title")
+_REDO_QUESTION = ("id", "number", "max_marks", "text_summary")
+
 _RETURNED = tuple(status.value for status in SETTLED_STATUSES)
 _WORDING = {status.value: wording for status, wording in PUBLIC_STATUS.items()}
 
@@ -553,11 +558,19 @@ def _factor_for_parent(row: dict) -> dict:
     if row["factor"] == ReadinessFactor.topic_mastery.value:
         return {**row, "detail": {"tutor_estimate": "tutor_estimate" in detail}}
     counts = _keep(detail, ("assignment_count", "submitted_count"))
-    return {**{k: v for k, v in row.items() if k not in ("score", "confidence")}, "detail": counts}
+    unread = ("score", "confidence", "evidence_count")
+    return {**{k: v for k, v in row.items() if k not in unread}, "detail": counts}
+
+
+def _list_for_parent(table: str, rows: object) -> list[dict]:
+    kept = (_keep_columns(table, row) for row in (rows if isinstance(rows, list) else []))
+    return [row for row in kept if row is not None]
 
 
 def _redo_mark(mark: dict, names: tuple[str, ...]) -> dict:
     kept = _keep(mark, names)
+    if isinstance(kept.get("question"), dict):
+        kept["question"] = _keep(kept["question"], _REDO_QUESTION)
     if "remark_request" in kept:
         kept["remark_request"] = _keep_columns("remark_requests", kept["remark_request"])
     return kept
@@ -575,11 +588,11 @@ def _redo_for_parent(redo: dict) -> dict:
     kept = _keep(record, _REDO_KEEPS + (_REDO_KEEPS_RETURNED if returned else ()))
     if "submission" in kept:
         kept["submission"] = _submission_for_parent(submission)
-    if isinstance(kept.get("evidence"), list):
-        rows = (_keep_columns("evidence", row) for row in kept["evidence"])
-        kept["evidence"] = [row for row in rows if row is not None]
-    elif "evidence" in kept:
-        kept["evidence"] = []
+    if "work" in kept:
+        kept["work"] = _keep(kept["work"], _REDO_WORK) if isinstance(kept["work"], dict) else None
+    for name, table in (("files", "submission_files"), ("evidence", "evidence")):
+        if name in kept:
+            kept[name] = _list_for_parent(table, kept[name])
     for name, table in (
         ("past_paper_attempt", "past_paper_attempts"),
         ("mock_opening", "mock_openings"),

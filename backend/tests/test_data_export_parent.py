@@ -287,7 +287,7 @@ async def test_only_the_parts_of_a_readiness_run_the_familys_screens_show(homewo
     by_factor = {r["factor"]: r for r in rows}
     assert by_factor["topic_mastery"]["score"] == 50.0
     # The screens show how much was handed in, not a score for it.
-    assert not {"score", "confidence"} & set(by_factor["homework_performance"])
+    assert not {"score", "confidence", "evidence_count"} & set(by_factor["homework_performance"])
     full = (await _tables(a, "full"))["factor_evaluations"]
     assert len(full) == len(ReadinessFactor) + 1
 
@@ -386,6 +386,11 @@ async def test_a_returned_attempt_that_was_set_aside_keeps_what_the_family_saw(a
     assert record["submission"]["status"] == "marked"
     assert not LEFT_OUT["submissions"] & set(record["submission"])
     assert record["evidence"] == stored.record["evidence"]
+    assert record["work"] == stored.record["work"]
+    assert record["files"] == [
+        {name: file[name] for name in data_export.PARENT_COLUMNS["submission_files"]}
+        for file in stored.record["files"]
+    ]
     assert record.get("past_paper_attempt") == stored.record.get("past_paper_attempt")
     assert len(record["marks"]) == len(stored.record["marks"])
     for mine, original in zip(record["marks"], stored.record["marks"], strict=True):
@@ -397,6 +402,14 @@ async def test_a_returned_attempt_that_was_set_aside_keeps_what_the_family_saw(a
         assert mine == {name: original[name] for name in mine}
     # The stored record is untouched.
     assert (await _only_redo()).record == stored.record
+
+
+async def test_the_pages_of_an_attempt_that_was_set_aside_are_listed_by_name(homework_attempt):
+    assert (await _redo(homework_attempt)).status_code == 201
+    (redo,) = (await _tables(homework_attempt))["attempt_redos"]
+    (page,) = redo["record"]["files"]
+    assert page["name"]
+    assert "path" not in page
 
 
 async def test_a_half_checked_attempt_that_was_set_aside_keeps_the_familys_words_only(
@@ -469,9 +482,18 @@ async def test_a_parents_file_builds_from_a_record_of_an_unexpected_shape(homewo
         ({"submission": {"status": "unheard_of"}}, {"submission": {"status": None}}),
         ({"submission": {"status": ["finalized"]}}, {"submission": {"status": None}}),
         (
-            {"submission": done, "evidence": "text", "past_paper_attempt": 3, "mock_opening": []},
+            {
+                "submission": done,
+                "work": "text",
+                "files": {"id": 1},
+                "evidence": "text",
+                "past_paper_attempt": 3,
+                "mock_opening": [],
+            },
             {
                 "submission": {"status": "marked"},
+                "work": None,
+                "files": [],
                 "evidence": [],
                 "past_paper_attempt": None,
                 "mock_opening": None,
@@ -480,17 +502,29 @@ async def test_a_parents_file_builds_from_a_record_of_an_unexpected_shape(homewo
         (
             {
                 "submission": done,
+                "work": {"id": 1, "new": 2},
+                "files": [{"id": 1, "path": "[stored file]", "new": 2}],
                 "evidence": [{"id": 1, "new": 2}, 5],
                 "past_paper_attempt": {"id": 1, "new": 2},
                 "mock_opening": {"id": 1, "new": 2},
-                "marks": [{"id": 3, "remark_request": {"reason": "look", "new": 2}}],
+                "marks": [
+                    {
+                        "id": 3,
+                        "question": {"number": "1", "new": 2},
+                        "remark_request": {"reason": "look", "new": 2},
+                    }
+                ],
             },
             {
                 "submission": {"status": "marked"},
+                "work": {"id": 1},
+                "files": [{"id": 1}],
                 "evidence": [{"id": 1}],
                 "past_paper_attempt": {"id": 1},
                 "mock_opening": {"id": 1},
-                "marks": [{"id": 3, "remark_request": {"reason": "look"}}],
+                "marks": [
+                    {"id": 3, "question": {"number": "1"}, "remark_request": {"reason": "look"}}
+                ],
             },
         ),
     ]
