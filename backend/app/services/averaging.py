@@ -12,36 +12,41 @@ through the same path as homework, because both are Submission + QuestionMark
 rows (PROD-9, ADR-0004).
 """
 
-from collections.abc import Sequence
+from collections import defaultdict
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass
+from datetime import datetime
 
-from sqlalchemy import select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import (
     SETTLED_STATUSES,
-    Assignment,
+    AssessableWork,
     AssignmentQuestion,
-    Group,
-    Mock,
     MockQuestion,
-    PastPaper,
     PastPaperQuestion,
     QuestionMark,
+    Subject,
     Submission,
 )
 
 
 @dataclass(frozen=True)
 class MarkRow:
-    """One marked question: which piece of work it belongs to, the mark the
-    tutor settled on, and what the question was out of. final_marks is None for
-    a question nobody has marked — carried through rather than filtered at the
-    query, so the pure function below owns the rule about what that means."""
+    """Marks on one piece of work: which piece, the marks settled on, and what
+    they were out of. The database sums a piece's marked questions into one row
+    (`fetch_marked_rows_for`), so a list of 500 students does not bring every
+    question back; several rows for one piece add up the same way. final_marks is
+    None for a question nobody has marked, and the pure function below leaves it
+    out."""
 
     submission_id: int
     final_marks: int | None
     max_marks: int
+    #: When the marks counted, or when the work was handed in if that was never
+    #: recorded. Only for putting pieces in order.
+    returned_at: datetime | None = None
 
 
 @dataclass(frozen=True)
@@ -56,6 +61,21 @@ class Averaging:
     marked_piece_count: int
 
 
+def _percentages(rows: Sequence[MarkRow]) -> dict[int, float]:
+    """One percentage per piece of marked work, by submission id."""
+    # submission_id -> [marks earned, marks available] across its marked questions
+    totals: dict[int, list[int]] = {}
+    for row in rows:
+        # An unmarked question is excluded, never counted as a zero — a blank is
+        # an absence of evidence, not evidence of failure (PROD-2, UX-19).
+        if row.final_marks is None:
+            continue
+        bucket = totals.setdefault(row.submission_id, [0, 0])
+        bucket[0] += row.final_marks
+        bucket[1] += row.max_marks
+    return {piece: got / mx * 100 for piece, (got, mx) in totals.items() if mx > 0}
+
+
 def average_marked_work(rows: Sequence[MarkRow]) -> Averaging:
     """Mean of one percentage per piece of marked work.
 
@@ -67,18 +87,7 @@ def average_marked_work(rows: Sequence[MarkRow]) -> Averaging:
 
     Pure: rows in, values out, no session (BE-4, CODE-3).
     """
-    # submission_id -> [marks earned, marks available] across its marked questions
-    totals: dict[int, list[int]] = {}
-    for row in rows:
-        # An unmarked question is excluded, never counted as a zero — a blank is
-        # an absence of evidence, not evidence of failure (PROD-2, UX-19).
-        if row.final_marks is None:
-            continue
-        bucket = totals.setdefault(row.submission_id, [0, 0])
-        bucket[0] += row.final_marks
-        bucket[1] += row.max_marks
-
-    percentages = [got / mx * 100 for got, mx in totals.values() if mx > 0]
+    percentages = _percentages(rows).values()
     if not percentages:
         return Averaging(score=None, marked_piece_count=0)
     return Averaging(
@@ -87,81 +96,96 @@ def average_marked_work(rows: Sequence[MarkRow]) -> Averaging:
     )
 
 
-async def fetch_marked_rows(db: AsyncSession, student_id: int, subject_id: int) -> list[MarkRow]:
-    """Every settled marked question this student has in this subject, from all
-    three kinds of submission.
+def recent_percentages(rows: Sequence[MarkRow], count: int) -> list[float]:
+    """The last `count` pieces' percentages, oldest first. The same pieces and
+    the same percentages the average is made of, so a bar and the average beside
+    it cannot disagree. Every row must carry `returned_at`."""
+    percentages = _percentages(rows)
+    pieces = sorted(
+        (row for row in rows if row.submission_id in percentages),
+        key=lambda row: (row.returned_at, row.submission_id),
+    )
+    return [round(percentages[row.submission_id], 1) for row in pieces[-count:]]
 
-    The three queries are what keeps `Submission`'s polymorphism honest
-    (`API-20`): each joins through the identifier its own kind uses, so a
-    past-paper submission — which answers a different piece of work — is excluded from the
-    homework query by the join itself rather than by reading a column that may
-    be null. A subject reaches homework through the group it was set to, and
-    past papers and mocks directly.
 
-    A missing arm here does not raise. It drops that kind of work out of the
-    averaging grade silently, which is a number a student and their parent are
-    shown as "what they have actually been getting" — so a kind omitted here is
-    a wrong answer presented as a right one (`PROD-1`).
+async def fetch_marked_rows_for(
+    db: AsyncSession, pairs: Collection[tuple[int, int]]
+) -> dict[tuple[int, int], list[MarkRow]]:
+    """Settled marked work for exactly these (student, subject) pairs, one row per
+    piece, in one query however many pairs. A pair with none is not a key.
+
+    `AssessableWork` carries the subject and the organization for every kind of
+    work, so homework, past papers and mocks are read together (`API-20`). Each
+    kind keeps its questions in a table of its own, and a mark names a question
+    in exactly one of them, so all three are joined and the one that matched says
+    what the question was out of. A kind missing there would not raise: its
+    pieces would drop out of a number a student and their parent are shown as
+    "what they have actually been getting" (`PROD-1`).
+
+    Work counts only in the organization its subject belongs to (`SEC-7`). Exact
+    pairs, never every student with every subject: a student's other subject may
+    be somebody else's class (`SEC-8`).
     """
-    homework = (
-        await db.execute(
-            select(
-                QuestionMark.submission_id,
-                QuestionMark.final_marks,
-                AssignmentQuestion.max_marks,
-            )
-            .join(Submission, Submission.id == QuestionMark.submission_id)
-            .join(AssignmentQuestion, AssignmentQuestion.id == QuestionMark.question_id)
-            .join(Assignment, Assignment.work_id == Submission.work_id)
-            .join(Group, Group.id == Assignment.group_id)
-            .where(
-                Submission.student_id == student_id,
-                Submission.status.in_(SETTLED_STATUSES),
-                Group.subject_id == subject_id,
-            )
+    if not pairs:
+        return {}
+    students_of: dict[int, set[int]] = defaultdict(set)
+    for student_id, subject_id in pairs:
+        students_of[subject_id].add(student_id)
+    max_marks = func.coalesce(
+        AssignmentQuestion.max_marks, PastPaperQuestion.max_marks, MockQuestion.max_marks
+    )
+    rows = await db.execute(
+        select(
+            Submission.student_id,
+            AssessableWork.subject_id,
+            Submission.id,
+            func.sum(QuestionMark.final_marks),
+            func.sum(max_marks),
+            func.coalesce(Submission.finalized_at, Submission.submitted_at),
         )
-    ).all()
-
-    past_papers = (
-        await db.execute(
-            select(
-                QuestionMark.submission_id,
-                QuestionMark.final_marks,
-                PastPaperQuestion.max_marks,
-            )
-            .join(Submission, Submission.id == QuestionMark.submission_id)
-            .join(
-                PastPaperQuestion,
-                PastPaperQuestion.id == QuestionMark.past_paper_question_id,
-            )
-            .join(PastPaper, PastPaper.work_id == Submission.work_id)
-            .where(
-                Submission.student_id == student_id,
-                Submission.status.in_(SETTLED_STATUSES),
-                PastPaper.subject_id == subject_id,
-            )
+        .join(QuestionMark, QuestionMark.submission_id == Submission.id)
+        .join(AssessableWork, AssessableWork.id == Submission.work_id)
+        .join(Subject, Subject.id == AssessableWork.subject_id)
+        .outerjoin(AssignmentQuestion, AssignmentQuestion.id == QuestionMark.question_id)
+        .outerjoin(PastPaperQuestion, PastPaperQuestion.id == QuestionMark.past_paper_question_id)
+        .outerjoin(MockQuestion, MockQuestion.id == QuestionMark.mock_question_id)
+        .where(
+            # Already implied by the pairs below. Said plainly so the index on
+            # `submissions.student_id` can be used, which an OR over two tables
+            # does not allow.
+            Submission.student_id.in_({student_id for student_id, _ in pairs}),
+            or_(
+                *(
+                    and_(AssessableWork.subject_id == subject_id, Submission.student_id.in_(ids))
+                    for subject_id, ids in students_of.items()
+                )
+            ),
+            AssessableWork.organization_id == Subject.organization_id,
+            Submission.status.in_(SETTLED_STATUSES),
+            QuestionMark.final_marks.is_not(None),
         )
-    ).all()
-
-    mocks = (
-        await db.execute(
-            select(
-                QuestionMark.submission_id,
-                QuestionMark.final_marks,
-                MockQuestion.max_marks,
-            )
-            .join(Submission, Submission.id == QuestionMark.submission_id)
-            .join(MockQuestion, MockQuestion.id == QuestionMark.mock_question_id)
-            .join(Mock, Mock.work_id == Submission.work_id)
-            .where(
-                Submission.student_id == student_id,
-                Submission.status.in_(SETTLED_STATUSES),
-                Mock.subject_id == subject_id,
-            )
+        .group_by(
+            Submission.id,
+            Submission.student_id,
+            AssessableWork.subject_id,
+            Submission.finalized_at,
+            Submission.submitted_at,
         )
-    ).all()
+        # The mean adds floating-point numbers, so their order is part of the
+        # answer: the same for one student as for five hundred.
+        .order_by(Submission.id)
+    )
+    found: dict[tuple[int, int], list[MarkRow]] = defaultdict(list)
+    for student_id, subject_id, *piece in rows:
+        found[(student_id, subject_id)].append(MarkRow(*piece))
+    return dict(found)
 
-    return [MarkRow(*row) for row in (*homework, *past_papers, *mocks)]
+
+async def fetch_marked_rows(db: AsyncSession, student_id: int, subject_id: int) -> list[MarkRow]:
+    """One student in one subject, through the query the Students list uses, so
+    that list and the student's own page cannot disagree."""
+    pair = (student_id, subject_id)
+    return (await fetch_marked_rows_for(db, [pair])).get(pair, [])
 
 
 async def subject_averaging(db: AsyncSession, student_id: int, subject_id: int) -> Averaging:

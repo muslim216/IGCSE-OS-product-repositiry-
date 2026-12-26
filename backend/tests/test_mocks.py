@@ -695,10 +695,12 @@ async def test_a_marked_mock_counts_toward_the_averaging_grade(
         client, tutor, student, subject, group, monkeypatch, fake_ai
     )
     rows = await _mark_every_question_and_finalize(client, tutor, submission_id)
+    assert len(rows) > 1
 
     async with async_session() as session:
         marked = await fetch_marked_rows(session, student["user"]["id"], subject["id"])
-    assert [r.submission_id for r in marked] == [submission_id] * len(rows)
+    # One row for the piece, summed over its questions, not one per question.
+    assert [r.submission_id for r in marked] == [submission_id]
 
 
 # --- assigning a group after creation (S2, AV-116) --------------------------

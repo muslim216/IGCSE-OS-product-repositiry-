@@ -84,7 +84,8 @@ _BY_LINK = "one piece of work, opened by its own link"
 #   attendance._enrolled_ids: decides whose mark may be saved.
 #   today.auto_marked_count and the agreement rate in analytics.group_analytics:
 #     they measure the AI, not the class.
-#   averaging, student_crm, data_export, erasure: one child, not a class.
+#   student_crm, data_export, erasure: one child, not a class.
+#   averaging: one child, or the Students list, which asks for nobody waiting.
 
 #: Routes that still show the child while the deletion is pending, each with why.
 #: Exact: a route that stops showing them must leave this list.
