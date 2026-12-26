@@ -36,7 +36,9 @@ const muted = (words: string) => <span className="text-ink-500">{words}</span>;
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
-function markScheme(attached: boolean, path: string, title: string) {
+const MISSING = <span className="text-warn-700">Missing</span>;
+
+function markScheme(attached: boolean, path: string, title: string, none: ReactNode = MISSING) {
   return attached ? (
     <AuthFileLink
       path={path}
@@ -44,7 +46,7 @@ function markScheme(attached: boolean, path: string, title: string) {
       ariaLabel={`Attached, open mark scheme for ${title}`}
     />
   ) : (
-    <span className="text-warn-700">Missing</span>
+    none
   );
 }
 
@@ -96,7 +98,13 @@ export function classifiedRows(classifieds: ListedClassified[], chapters: Chapte
       about: `Classified · Added ${formatDate(c.created_at)}`,
       chapter: chapter ? `${chapter.code} ${chapter.title}` : noChapter,
       // No count: questions are read from the part a homework sets, not the whole file.
-      scheme: markScheme(Boolean(c.mark_scheme_name), classifiedMarkSchemePath(c.id), c.title),
+      // Not "Missing": a classified may have its answers in the same file.
+      scheme: markScheme(
+        Boolean(c.mark_scheme_name),
+        classifiedMarkSchemePath(c.id),
+        c.title,
+        muted("No separate file"),
+      ),
       usedIn:
         c.used_in.length === 0
           ? muted("Not used in your classes")
@@ -123,12 +131,13 @@ function paperQuestions(p: PastPaper) {
 function openToSubject(subjectId: number, groups: Group[] | undefined) {
   if (!groups) return muted("Every class doing the subject");
   const mine = groups.filter((g) => g.subject.id === subjectId);
-  if (mine.length === 0) return muted("Not used in your classes");
+  if (mine.length === 0) return muted("No class does this subject");
   return mine.map((g) => (
     <span key={g.id} className="block">
       <Link to={`/tutor/groups/${g.id}/past-papers`} className={linkClass}>
         {g.name}
       </Link>
+      {muted(" · open to the class")}
     </span>
   ));
 }

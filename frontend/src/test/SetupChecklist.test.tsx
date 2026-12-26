@@ -166,9 +166,12 @@ test("each kind of row shows with its link, and the counts are the server's", as
   const card = await screen.findByRole("region", { name: "Later, when you want" });
 
   expect(within(card).getByText(/Avora works without any of this/)).toBeInTheDocument();
-  expect(
-    within(card).getByText(/Check your time zone, AI language and weekly send day/),
-  ).toBeInTheDocument();
+  // The time zone is in a section of Settings that "Review" does not open.
+  const zone = within(card).getByRole("link", { name: "time zone" });
+  expect(zone).toHaveAttribute("href", "/tutor/settings#account");
+  expect(zone.closest("p")).toHaveTextContent(
+    "Check your time zone, AI language and weekly send day.",
+  );
   expect(within(card).getByRole("link", { name: /Review account settings/ })).toHaveAttribute(
     "href",
     "/tutor/settings",

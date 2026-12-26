@@ -217,14 +217,26 @@ const EMPTY: Record<Kind, { title: string; hint: string; to: string; action: str
 function Nothing({
   kind,
   subject,
+  cut,
   onAllSubjects,
-}: Readonly<{ kind: Kind | null; subject: Subject | null; onAllSubjects: () => void }>) {
+}: Readonly<{
+  kind: Kind | null;
+  subject: Subject | null;
+  /** Only the newest were looked through, so there may be older ones. */
+  cut: boolean;
+  onAllSubjects: () => void;
+}>) {
   let empty: ReactNode;
   if (subject)
     empty = (
       <EmptyState
         title={
           kind ? `No ${kindWords(kind)} for ${subject.name}.` : `Nothing for ${subject.name} yet.`
+        }
+        hint={
+          cut
+            ? `Among the ${LIBRARY_RESOURCE_LIMIT} most recent. There may be older ones.`
+            : undefined
         }
         action={
           <Button variant="secondary" size="sm" onClick={onAllSubjects}>
@@ -346,7 +358,12 @@ export default function LibraryPage() {
         </div>
       )}
       {settled && rows.length === 0 && failures.length === 0 && (
-        <Nothing kind={kind} subject={subject} onAllSubjects={() => setSubject("")} />
+        <Nothing
+          kind={kind}
+          subject={subject}
+          cut={shown.some(library.isCut)}
+          onAllSubjects={() => setSubject("")}
+        />
       )}
       {shown.filter(library.isCut).map((k) => (
         <p key={k} className="mt-3 text-[13px] text-ink-500">

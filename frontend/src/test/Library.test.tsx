@@ -271,7 +271,9 @@ test("a row says its kind, subject and chapter, questions, mark scheme and class
   expect(bonding.getByText(/1 piece of homework/)).toBeInTheDocument();
 
   const states = row("States set");
-  expect(states.getByText("Missing")).toBeInTheDocument();
+  // Its answers may be in the same file, so it is not called missing.
+  expect(states.getByText("No separate file")).toBeInTheDocument();
+  expect(states.queryByText("Missing")).not.toBeInTheDocument();
   expect(states.getByText("Not used in your classes")).toBeInTheDocument();
 
   const read = row("Paper 4, June 2024");
@@ -285,6 +287,8 @@ test("a row says its kind, subject and chapter, questions, mark scheme and class
   expect(row("scan.pdf").getByText("Still being read")).toBeInTheDocument();
   expect(row("Blurry").getByText("Couldn't be read")).toBeInTheDocument();
   expect(row("Blurry").getByText("Missing")).toBeInTheDocument();
+  // Every class doing the subject can sit it, which is not the same as having used it.
+  expect(row("Blurry").getAllByText("· open to the class", { exact: false })).not.toHaveLength(0);
 
   expect(row("Chapter 2 test").getByText("Class test")).toBeInTheDocument();
   expect(row("Chapter 2 test").getByText("10 · 40 marks")).toBeInTheDocument();
@@ -633,6 +637,18 @@ test("the cap line shows at exactly 200 rows and not at 199", async () => {
     screen.getByText(
       /Showing the 200 most recent files\. Older ones are in each class.s Materials tab\./,
     ),
+  ).toBeInTheDocument();
+});
+
+test("a subject with no file among the newest 200 does not say there are none at all", async () => {
+  const files = Array.from({ length: 200 }, (_, i) =>
+    resource({ id: 100 + i, title: `File ${i}` }),
+  );
+  stub({ ...NOTHING, files });
+  renderPage("/tutor/library?kind=files&subject=8");
+  expect(await screen.findByText(/^No files for /)).toBeInTheDocument();
+  expect(
+    screen.getByText("Among the 200 most recent. There may be older ones."),
   ).toBeInTheDocument();
 });
 
