@@ -142,6 +142,21 @@ test("a page can be taken out, and focus is not lost with its button", () => {
   expect(input).toHaveFocus();
 });
 
+test("only the page asked for is taken out, when all have the same name", () => {
+  const onFiles = vi.fn();
+  render(
+    <Field label="Your answers">
+      <FileInput multiple onFiles={onFiles} />
+    </Field>,
+  );
+  const [one, two, three] = [1, 2, 3].map((n) => page("image.jpg", `page ${n}`, n));
+  choose(screen.getByLabelText("Your answers"), one, two, three);
+
+  fireEvent.click(screen.getByRole("button", { name: "Remove file 2, image.jpg" }));
+
+  expectSent(onFiles, one, three);
+});
+
 test("closing the picker without choosing keeps the pages, and the same page is not added twice", () => {
   const onFiles = vi.fn();
   render(
