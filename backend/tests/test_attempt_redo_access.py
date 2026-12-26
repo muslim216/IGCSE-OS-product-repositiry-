@@ -55,6 +55,9 @@ from tests.redo_world import (  # noqa: F401 — fixtures and helpers shared by 
     past_paper_attempt,
 )
 
+# A redo is of work whose marks have counted, which is where these tests start.
+pytestmark = pytest.mark.usefixtures("marks_count_at_once")
+
 # ---- what is refused -----------------------------------------------------------------
 
 
