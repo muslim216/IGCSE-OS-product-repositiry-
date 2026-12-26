@@ -342,6 +342,8 @@ function UploadDetail({ id, onBack }: { id: number; onBack: () => void }) {
       queryClient.invalidateQueries({ queryKey: ["syllabus-upload", id] });
       queryClient.invalidateQueries({ queryKey: ["syllabus-uploads"] });
       queryClient.invalidateQueries({ queryKey: ["subjects"] });
+      // The list of sections beside this one says how many there are.
+      queryClient.invalidateQueries({ queryKey: ["chapters"] });
       // A subject with chapters is what makes the syllabus step done.
       queryClient.invalidateQueries({ queryKey: ["onboarding"] });
     },

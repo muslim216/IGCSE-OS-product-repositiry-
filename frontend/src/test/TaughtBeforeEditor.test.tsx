@@ -175,7 +175,7 @@ test("a failed save keeps the ticks and shows the error", async () => {
 test("a subject with no topics points to its syllabus and offers no checkboxes", async () => {
   topics = [];
   renderEditor();
-  const link = await screen.findByRole("link", { name: /Add the syllabus in Subject setup/ });
+  const link = await screen.findByRole("link", { name: /Add the syllabus in Subjects/ });
   expect(link).toHaveAttribute("href", "/tutor/subject-setup?subject=7#syllabus");
   expect(screen.queryAllByRole("checkbox")).toHaveLength(0);
   expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument();

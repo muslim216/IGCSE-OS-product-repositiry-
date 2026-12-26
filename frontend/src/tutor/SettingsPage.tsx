@@ -8,7 +8,7 @@ import MyTimezoneSetting from "../components/MyTimezoneSetting";
 import ChangePasswordForm from "../components/ChangePasswordForm";
 import { PageHeader } from "../components/page";
 import SetupState from "./SetupState";
-import { hashTarget, PlainSection, SectionIndex, useFollowHash } from "./SectionedPage";
+import { hashTarget, PlainSection, SectionedLayout } from "./SectionedPage";
 import { SUBJECT_SETUP_SECTIONS } from "./SubjectSetupPage";
 
 /**
@@ -27,6 +27,9 @@ import { SUBJECT_SETUP_SECTIONS } from "./SubjectSetupPage";
  *
  * This was `ClassroomSettingsPage` until 0.5 (AV-58) hid the Google Classroom
  * surface; the account half (time zones, criteria, integrations) stays last.
+ *
+ * One section is open at a time, as on Subjects (T-138), so a link about the
+ * account half must name it: `/tutor/settings#account`.
  */
 export const SETTINGS_SECTIONS = [
   { id: "messages", label: "Messages" },
@@ -37,7 +40,6 @@ const MOVED_TO_SUBJECT_SETUP = new Set<string>(SUBJECT_SETUP_SECTIONS.map((s) =>
 
 export default function SettingsPage() {
   const { hash, search } = useLocation();
-  useFollowHash();
 
   const moved = hashTarget(hash);
   if (MOVED_TO_SUBJECT_SETUP.has(moved)) {
@@ -45,10 +47,10 @@ export default function SettingsPage() {
   }
 
   return (
-    <div className="max-w-3xl">
+    <div>
       <PageHeader
         title="Settings"
-        description="The messages Avora sends you, and the time zones, criteria and integrations behind your account. What belongs to a subject is in Subject setup."
+        description="The messages Avora sends you, and the time zones, criteria and integrations behind your account. What belongs to a subject is in Subjects."
       />
       {/* The server's word on whether weekday, hour and AI language are still on
           Avora's defaults; nothing is shown while that is unknown. */}
@@ -61,8 +63,7 @@ export default function SettingsPage() {
         </Link>{" "}
         <span className="text-ink-500">A short look round, on a sample class.</span>
       </p>
-      <SectionIndex label="Settings sections" sections={SETTINGS_SECTIONS} />
-      <div className="space-y-10">
+      <SectionedLayout label="Settings sections" sections={SETTINGS_SECTIONS}>
         <PlainSection id="messages" label="Messages">
           <div className="space-y-6">
             <WeeklySendSetting />
@@ -78,7 +79,7 @@ export default function SettingsPage() {
             <IntegrationsSetting />
           </div>
         </PlainSection>
-      </div>
+      </SectionedLayout>
     </div>
   );
 }

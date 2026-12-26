@@ -9,6 +9,8 @@ import type { Topic } from "./syllabus";
  *  mark scheme. Aliased from the generated schema rather than hand-mirrored
  *  (`FE-4`). */
 export type Classified = components["schemas"]["ClassifiedOut"];
+/** One from the tutor's own list, which also says which classes use it. */
+export type ListedClassified = components["schemas"]["ListedClassifiedOut"];
 
 /** Mirrors `MAX_CLASSIFIED_NOTES` in backend/app/schemas/homework.py, which is
  *  the control — this one is so the tutor sees the limit while typing rather
@@ -165,8 +167,10 @@ export interface StudentSubmissionView {
   marks: StudentMarkRow[];
 }
 
-export const listClassifieds = (subjectId?: number) =>
-  api<Classified[]>(`/api/v1/classifieds${subjectId ? `?subject_id=${subjectId}` : ""}`);
+export const listClassifieds = (subjectId?: number) => {
+  const query = subjectId ? `?subject_id=${subjectId}` : "";
+  return api<ListedClassified[]>(`/api/v1/classifieds${query}`);
+};
 
 /** Re-file a classified under a chapter and rewrite its marking notes. A full
  *  replacement of that pair, not a partial patch — the editor holds both. */

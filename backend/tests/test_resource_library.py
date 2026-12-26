@@ -79,6 +79,8 @@ async def test_lists_files_and_recordings_across_classes_newest_first(client, tu
     ]
     assert rows[2]["kind"] == "file" and rows[2]["file_name"] == "y.pdf"
     assert rows[0]["url"] == "https://example.com/r"
+    # The class's subject, so the Library can filter material by it.
+    assert {r["subject_id"] for r in rows} == {subject["id"]}
 
 
 async def test_kind_filter_and_an_invalid_kind(client, tutor, subject):

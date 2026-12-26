@@ -125,7 +125,10 @@ async def list_my_resources(
         organization_id=user.organization_id,
         kind=_parse_kind(kind),
     )
-    return [LibraryResourceOut(**_out(r).model_dump(), group_name=name) for r, name in rows]
+    return [
+        LibraryResourceOut(**_out(r).model_dump(), group_name=g.name, subject_id=g.subject_id)
+        for r, g in rows
+    ]
 
 
 @router.get("/groups/{group_id}/resources", response_model=list[ResourceOut])

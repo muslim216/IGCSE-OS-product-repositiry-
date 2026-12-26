@@ -5101,6 +5101,18 @@ export interface components {
             /** Notes */
             notes: string;
         };
+        /**
+         * ClassifiedUseOut
+         * @description One of the tutor's classes with homework set from a classified.
+         */
+        ClassifiedUseOut: {
+            /** Group Id */
+            group_id: number;
+            /** Group Name */
+            group_name: string;
+            /** Homework Count */
+            homework_count: number;
+        };
         /** ContactOut */
         ContactOut: {
             /** Id */
@@ -5711,6 +5723,8 @@ export interface components {
             created_at: string;
             /** Group Name */
             group_name: string;
+            /** Subject Id */
+            subject_id: number;
         };
         /**
          * LinkedParentOut
@@ -5731,6 +5745,38 @@ export interface components {
              * Format: date-time
              */
             linked_at: string;
+        };
+        /**
+         * ListedClassifiedOut
+         * @description A classified as the tutor's own list shows it. Its own shape because only
+         *     the list works out `used_in`: an upload or an edit answers without it, and an
+         *     empty list there would say "not used" of one that is.
+         */
+        ListedClassifiedOut: {
+            /** Id */
+            id: number;
+            /** Subject Id */
+            subject_id: number;
+            /** Title */
+            title: string;
+            /** File Name */
+            file_name: string;
+            /** Mark Scheme Name */
+            mark_scheme_name: string | null;
+            /** Chapter Id */
+            chapter_id?: number | null;
+            /**
+             * Notes
+             * @default
+             */
+            notes: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Used In */
+            used_in: components["schemas"]["ClassifiedUseOut"][];
         };
         /** LoginRequest */
         LoginRequest: {
@@ -9568,7 +9614,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ClassifiedOut"][];
+                    "application/json": components["schemas"]["ListedClassifiedOut"][];
                 };
             };
             /** @description Validation Error */
