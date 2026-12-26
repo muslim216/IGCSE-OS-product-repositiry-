@@ -63,6 +63,7 @@ from app.models import (
     ParentLinkRemoval,
     PastPaperAttempt,
     QuestionMark,
+    ReadinessFactor,
     ReadinessSnapshot,
     RemarkRequest,
     Report,
@@ -125,8 +126,8 @@ PARENT_EXCLUDED: frozenset[str] = frozenset(
 #: In a parent's copy only for work the tutor has returned (`SETTLED_STATUSES`).
 PARENT_SETTLED_ONLY: frozenset[str] = frozenset({"question_marks"})
 
-#: In a parent's copy whatever state the work is in. `PARENT_COLUMNS`,
-#: `_for_parent` and the row filters in `collect` still trim some of them.
+#: In a parent's copy whatever state the work is in, trimmed to `PARENT_COLUMNS`
+#: and by the row filters in `collect`.
 PARENT_WHOLE: frozenset[str] = frozenset(
     {
         "student_profiles",
@@ -158,18 +159,33 @@ PARENT_WHOLE: frozenset[str] = frozenset(
     }
 )
 
-#: A parent's copy of these tables keeps these columns only, so a new column
+#: Every table in a parent's copy keeps these columns only, so a new column
 #: stays out until it is added here. A mark keeps what the student's own page
-#: shows (`StudentMarkRow`) and the ids that say which question it is.
+#: shows (`StudentMarkRow`) and the ids that say which question it is. Staff
+#: ids, delivery details and which model wrote a text are left out throughout.
 PARENT_COLUMNS: dict[str, tuple[str, ...]] = {
-    "question_marks": (
+    "student_profiles": (
         "id",
-        "submission_id",
-        "question_id",
-        "mock_question_id",
-        "past_paper_question_id",
-        "final_marks",
-        "final_feedback",
+        "student_id",
+        "organization_id",
+        "school",
+        "year_group",
+        "parent_name",
+        "parent_email",
+        "parent_phone",
+        "updated_at",
+        "created_at",
+    ),
+    "student_subjects": ("id", "student_id", "subject_id", "target_grade", "created_at"),
+    "lesson_attendance": (
+        "id",
+        "organization_id",
+        "lesson_id",
+        "student_id",
+        "state",
+        "source",
+        "recorded_at",
+        "created_at",
     ),
     "submissions": (
         "id",
@@ -186,6 +202,79 @@ PARENT_COLUMNS: dict[str, tuple[str, ...]] = {
         "finalized_at",
         "created_at",
     ),
+    "submission_files": ("id", "submission_id", "position", "name", "mime"),
+    "question_marks": (
+        "id",
+        "submission_id",
+        "question_id",
+        "mock_question_id",
+        "past_paper_question_id",
+        "final_marks",
+        "final_feedback",
+    ),
+    "remark_requests": (
+        "id",
+        "question_mark_id",
+        "requested_by_id",
+        "reason",
+        "status",
+        "created_at",
+        "resolved_at",
+    ),
+    "attempt_redos": (
+        "id",
+        "organization_id",
+        "work_id",
+        "student_id",
+        "created_at",
+        "previous_submission_id",
+        "previous_final_marks",
+        "previous_max_marks",
+        "record",
+    ),
+    "evidence": (
+        "id",
+        "student_id",
+        "topic_id",
+        "source_type",
+        "score_pct",
+        "max_marks",
+        "occurred_at",
+        "source_ref",
+        "label",
+    ),
+    "assessment_scores": (
+        "id",
+        "assessment_id",
+        "student_id",
+        "topic_id",
+        "marks",
+        "max_marks",
+    ),
+    "past_paper_attempts": (
+        "id",
+        "past_paper_id",
+        "student_id",
+        "raw_marks",
+        "max_marks",
+        "timed",
+        "time_taken_minutes",
+        "attempted_at",
+        "created_at",
+    ),
+    "factor_evaluations": (
+        "id",
+        "evaluation_run_id",
+        "student_id",
+        "subject_id",
+        "topic_id",
+        "factor",
+        "score",
+        "confidence",
+        "evidence_count",
+        "detail",
+        "created_at",
+    ),
     "readiness_snapshots": (
         "id",
         "evaluation_run_id",
@@ -194,12 +283,95 @@ PARENT_COLUMNS: dict[str, tuple[str, ...]] = {
         "status",
         "score",
         "predicted_grade",
-        "weak_topics",
         "rationale",
         "recommended_revision",
         "created_at",
     ),
+    "reports": (
+        "id",
+        "student_id",
+        "subject_id",
+        "audience",
+        "status",
+        "title",
+        "content",
+        "generated_at",
+        "created_at",
+    ),
+    "narratives": ("id", "organization_id", "audience", "student_id", "text", "generated_at"),
+    "custom_criterion_scores": (
+        "id",
+        "organization_id",
+        "student_id",
+        "criterion_id",
+        "score",
+        "updated_at",
+    ),
+    "mock_openings": ("id", "mock_id", "student_id", "opened_at"),
+    "group_members": ("id", "group_id", "student_id", "created_at"),
+    "group_removals": (
+        "id",
+        "organization_id",
+        "group_id",
+        "user_id",
+        "removed_at",
+        "created_at",
+    ),
+    "parent_links": ("created_at",),
+    "parent_link_removals": ("created_at", "removed_by_role"),
+    "meeting_participants": (
+        "id",
+        "organization_id",
+        "lesson_id",
+        "provider",
+        "display_name",
+        "email",
+        "duration_seconds",
+        "matched_student_id",
+        "created_at",
+    ),
+    "notifications": (
+        "id",
+        "organization_id",
+        "recipient_user_id",
+        "kind",
+        "channel",
+        "template",
+        "params",
+        "link_path",
+        "status",
+        "sent_at",
+        "created_at",
+    ),
+    "contact_points": (
+        "id",
+        "organization_id",
+        "user_id",
+        "channel",
+        "address",
+        "confirmed_at",
+        "suppressed_at",
+        "created_at",
+    ),
+    "notification_preferences": ("id", "user_id", "kind", "channel", "enabled", "created_at"),
+    "dismissed_prompts": ("id", "organization_id", "user_id", "key", "created_at"),
+    "weekly_sends": (
+        "id",
+        "organization_id",
+        "recipient_user_id",
+        "audience",
+        "week_start",
+        "week_end",
+        "facts",
+        "paragraphs",
+        "created_at",
+    ),
 }
+
+#: The parts of a readiness run a family's screens read
+#: (`services/readiness_summary_v2.py`): the topic bars and how much homework
+#: was handed in.
+_FACTORS_SHOWN = (ReadinessFactor.topic_mastery, ReadinessFactor.homework_performance)
 
 #: What a parent's copy keeps of an `attempt_redos` record (its shape is
 #: `services/attempt_redo_record.py`), and what it adds when the attempt had
@@ -357,12 +529,37 @@ def _keep(row: dict, names: tuple[str, ...]) -> dict:
     return {name: value for name, value in row.items() if name in names}
 
 
+def _keep_columns(table: str, row: object) -> dict | None:
+    """One row of `table`, live or inside a redo record, with a parent's columns."""
+    if not isinstance(row, dict):
+        return None
+    return _keep(row, (*PARENT_COLUMNS[table], "self_declared"))
+
+
 def _submission_for_parent(row: dict) -> dict:
     """The columns decided for a parent, with the state in the words the
     student is shown (`PUBLIC_STATUS`)."""
-    kept = _keep(row, (*PARENT_COLUMNS["submissions"], "self_declared"))
+    kept = _keep_columns("submissions", row) or {}
     if "status" in kept:
-        kept["status"] = _WORDING.get(kept["status"])
+        state = kept["status"]
+        kept["status"] = _WORDING.get(state) if isinstance(state, str) else None
+    return kept
+
+
+def _factor_for_parent(row: dict) -> dict:
+    """What a screen reads from the row: a topic's score and whether it rests on
+    the tutor's own estimate (`PROD-8`), or the homework set and handed in."""
+    detail = row["detail"] if isinstance(row["detail"], dict) else {}
+    if row["factor"] == ReadinessFactor.topic_mastery.value:
+        return {**row, "detail": {"tutor_estimate": "tutor_estimate" in detail}}
+    counts = _keep(detail, ("assignment_count", "submitted_count"))
+    return {**{k: v for k, v in row.items() if k not in ("score", "confidence")}, "detail": counts}
+
+
+def _redo_mark(mark: dict, names: tuple[str, ...]) -> dict:
+    kept = _keep(mark, names)
+    if "remark_request" in kept:
+        kept["remark_request"] = _keep_columns("remark_requests", kept["remark_request"])
     return kept
 
 
@@ -378,11 +575,22 @@ def _redo_for_parent(redo: dict) -> dict:
     kept = _keep(record, _REDO_KEEPS + (_REDO_KEEPS_RETURNED if returned else ()))
     if "submission" in kept:
         kept["submission"] = _submission_for_parent(submission)
+    if isinstance(kept.get("evidence"), list):
+        rows = (_keep_columns("evidence", row) for row in kept["evidence"])
+        kept["evidence"] = [row for row in rows if row is not None]
+    elif "evidence" in kept:
+        kept["evidence"] = []
+    for name, table in (
+        ("past_paper_attempt", "past_paper_attempts"),
+        ("mock_opening", "mock_openings"),
+    ):
+        if name in kept:
+            kept[name] = _keep_columns(table, kept[name])
     if "marks" in kept:
         names = _REDO_MARK_KEEPS + (PARENT_COLUMNS["question_marks"] if returned else ())
         marks = kept["marks"] if isinstance(kept["marks"], list) else []
         kept["marks"] = [
-            _keep(mark, names)
+            _redo_mark(mark, names)
             for mark in marks
             if isinstance(mark, dict) and (returned or mark.get("remark_request"))
         ]
@@ -394,9 +602,10 @@ def _for_parent(tables: dict[str, list[dict]], asked_about: dict[int, dict]) -> 
     """Trim the plain dicts to what a parent's copy keeps; the stored rows are
     never touched. `asked_about` says where each contested mark is, because the
     mark itself may not be in the file."""
-    for name in ("question_marks", "readiness_snapshots"):
-        tables[name] = [_keep(row, PARENT_COLUMNS[name]) for row in tables[name]]
+    for name, rows in tables.items():
+        tables[name] = [_keep(row, (*PARENT_COLUMNS[name], "self_declared")) for row in rows]
     tables["submissions"] = [_submission_for_parent(row) for row in tables["submissions"]]
+    tables["factor_evaluations"] = [_factor_for_parent(row) for row in tables["factor_evaluations"]]
     tables["attempt_redos"] = [_redo_for_parent(row) for row in tables["attempt_redos"]]
     tables["remark_requests"] = [
         {**row, **asked_about[row["question_mark_id"]]} for row in tables["remark_requests"]
@@ -464,15 +673,20 @@ async def collect(
     """
     parent = audience == "parent"
     # A parent sees only the reports written for parents and finished, and the
-    # evidence the family's screens show.
+    # evidence and parts of a readiness run the family's screens show.
     parent_rows: dict[type, tuple] = {
         Report: (Report.audience == ReportAudience.parent, Report.status == ReportStatus.ready),
         Evidence: (COUNTS_FOR_READINESS,),
+        FactorEvaluation: (
+            FactorEvaluation.factor.in_(_FACTORS_SHOWN),
+            FactorEvaluation.chapter_id.is_(None),
+        ),
     }
     objects: dict[str, list] = {}
     for model, column in _BY_STUDENT:
         name = model.__tablename__  # type: ignore[attr-defined]
-        if parent and name in PARENT_EXCLUDED:
+        # A table nobody has decided about stays out, as an undecided column does.
+        if parent and name not in PARENT_COLUMNS:
             continue
         extra = parent_rows.get(model, ()) if parent else ()
         objects[name] = await _rows(session, model, column, student.id, *extra)

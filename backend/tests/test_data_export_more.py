@@ -488,7 +488,9 @@ async def test_a_parent_copy_of_a_redone_attempt_leaves_out_the_tutors_mark_chan
     _, full = await _redo_record_in(a.client, a.tutor, sid)
     raw_kept, kept = await _redo_record_in(a.client, parent, sid, parent=True)
 
-    # The tutor's copy still carries every change; the parent's has none.
+    # The tutor's copy is the whole record, storage keys aside; the parent's has
+    # none of the changes.
+    assert full[0]["record"] == data_export._scrub(stored)
     assert full[0]["record"]["marks"][0]["override_audit"] == carried.audit
     assert len(kept) == 1
     for mark in kept[0]["record"]["marks"]:

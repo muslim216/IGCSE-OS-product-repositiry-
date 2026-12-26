@@ -4,8 +4,8 @@ can see on screen, plus their own words. The tutor's copy holds every row."""
 import json
 
 import pytest
+from sqlalchemy import delete, select
 from sqlalchemy import inspect as sa_inspect
-from sqlalchemy import select
 
 from app.config import get_settings
 from app.db import async_session
@@ -14,9 +14,13 @@ from app.models import (
     AiSynthesisStatus,
     AttemptRedo,
     Base,
+    Chapter,
     Evidence,
     EvidenceSource,
+    FactorConfidence,
+    FactorEvaluation,
     QuestionMark,
+    ReadinessFactor,
     ReadinessSnapshot,
     RemarkRequest,
     Submission,
@@ -62,7 +66,26 @@ LEFT_OUT = {
         "overridden",
     },
     "submissions": {"mistakes_analysed_at", "finalized_by_id", "ai_error", "typed_flag_reason"},
-    "readiness_snapshots": {"error"},
+    "readiness_snapshots": {"error", "weak_topics"},
+    "factor_evaluations": {"chapter_id"},
+    "submission_files": {"path"},
+    "lesson_attendance": {"recorded_by_id"},
+    "attempt_redos": {"allowed_by_id"},
+    "reports": {"generated_by_id", "error"},
+    "narratives": {"group_id", "prompt_version", "model"},
+    "custom_criterion_scores": {"updated_by_id"},
+    "parent_links": {"id", "parent_id", "student_id"},
+    "parent_link_removals": {
+        "id",
+        "organization_id",
+        "link_id",
+        "parent_id",
+        "student_id",
+        "removed_by_id",
+    },
+    "meeting_participants": {"suggested_student_id", "resolved_by_id"},
+    "notifications": {"idempotency_key", "provider_message_id", "error", "attempts"},
+    "contact_points": {"confirmed_by_id", "suppressed_reason"},
 }
 
 
@@ -171,6 +194,13 @@ async def test_each_state_of_a_piece_of_work(homework_attempt, status, wording, 
     assert len(tables["question_marks"]) == (2 if returned else 0)
 
 
+async def test_a_table_nobody_has_decided_about_stays_out(homework_attempt, monkeypatch):
+    columns = dict(data_export.PARENT_COLUMNS)
+    del columns["group_members"]
+    monkeypatch.setattr(data_export, "PARENT_COLUMNS", columns)
+    assert "group_members" not in await _tables(homework_attempt)
+
+
 def test_every_state_has_a_wording():
     assert set(PUBLIC_STATUS) == set(SubmissionStatus)
 
@@ -223,6 +253,56 @@ async def test_notes_written_for_the_tutor_are_left_out_and_the_answer_is_kept(h
     (snapshot,) = tables["readiness_snapshots"]
     assert snapshot["status"] == "failed"
     assert "error" not in snapshot
+
+
+async def test_only_the_parts_of_a_readiness_run_the_familys_screens_show(homework_attempt):
+    a = homework_attempt
+    shown = {
+        ReadinessFactor.topic_mastery: (
+            {"tutor_estimate": {"pct": 60.0, "share": 0.5}, "half_life_days": 30.0},
+            {"tutor_estimate": True},
+        ),
+        ReadinessFactor.homework_performance: (
+            {"assignment_count": 4, "submitted_count": 3, "accuracy": 71.0},
+            {"assignment_count": 4, "submitted_count": 3},
+        ),
+    }
+    async with async_session() as session:
+        await session.execute(delete(FactorEvaluation))
+        chapter = Chapter(subject_id=a.subject["id"], code="99", title="Forces")
+        session.add(chapter)
+        await session.flush()
+        for factor in ReadinessFactor:
+            topic = a.subject["topic1"] if factor is ReadinessFactor.topic_mastery else None
+            detail = shown[factor][0] if factor in shown else {"by_category": {"Careless": 3}}
+            session.add(_factor(a, factor, topic_id=topic, detail=detail))
+        rolled_up = _factor(a, ReadinessFactor.topic_mastery, chapter_id=chapter.id, detail={})
+        session.add(rolled_up)
+        await session.commit()
+    rows = (await _tables(a))["factor_evaluations"]
+    assert {r["factor"]: r["detail"] for r in rows} == {
+        factor.value: kept for factor, (_, kept) in shown.items()
+    }
+    assert len(rows) == len(shown)
+    by_factor = {r["factor"]: r for r in rows}
+    assert by_factor["topic_mastery"]["score"] == 50.0
+    # The screens show how much was handed in, not a score for it.
+    assert not {"score", "confidence"} & set(by_factor["homework_performance"])
+    full = (await _tables(a, "full"))["factor_evaluations"]
+    assert len(full) == len(ReadinessFactor) + 1
+
+
+def _factor(a, factor: ReadinessFactor, **values) -> FactorEvaluation:
+    return FactorEvaluation(
+        evaluation_run_id="run",
+        student_id=a.student["user"]["id"],
+        subject_id=a.subject["id"],
+        factor=factor,
+        score=50.0,
+        confidence=FactorConfidence.high,
+        evidence_count=2,
+        **values,
+    )
 
 
 # ---- evidence and re-mark requests -------------------------------------------
@@ -387,6 +467,32 @@ async def test_a_parents_file_builds_from_a_record_of_an_unexpected_shape(homewo
             {"submission": {"status": "marked"}, "marks": [{"id": 3}]},
         ),
         ({"submission": {"status": "unheard_of"}}, {"submission": {"status": None}}),
+        ({"submission": {"status": ["finalized"]}}, {"submission": {"status": None}}),
+        (
+            {"submission": done, "evidence": "text", "past_paper_attempt": 3, "mock_opening": []},
+            {
+                "submission": {"status": "marked"},
+                "evidence": [],
+                "past_paper_attempt": None,
+                "mock_opening": None,
+            },
+        ),
+        (
+            {
+                "submission": done,
+                "evidence": [{"id": 1, "new": 2}, 5],
+                "past_paper_attempt": {"id": 1, "new": 2},
+                "mock_opening": {"id": 1, "new": 2},
+                "marks": [{"id": 3, "remark_request": {"reason": "look", "new": 2}}],
+            },
+            {
+                "submission": {"status": "marked"},
+                "evidence": [{"id": 1}],
+                "past_paper_attempt": {"id": 1},
+                "mock_opening": {"id": 1},
+                "marks": [{"id": 3, "remark_request": {"reason": "look"}}],
+            },
+        ),
     ]
     async with async_session() as session:
         base = await session.scalar(select(AttemptRedo))
@@ -419,15 +525,17 @@ def test_every_exported_table_is_decided_for_a_parent_exactly_once():
     assert frozenset().union(*sets) == data_export.EXPORTED - {"users"}
 
 
-@pytest.mark.parametrize("table", sorted(LEFT_OUT))
-def test_every_column_of_a_trimmed_table_is_decided_for_a_parent(table):
-    kept = set(data_export.PARENT_COLUMNS[table])
-    assert not kept & LEFT_OUT[table]
-    assert kept | LEFT_OUT[table] == set(Base.metadata.tables[table].columns.keys())
+@pytest.mark.parametrize("table", sorted(data_export.PARENT_COLUMNS))
+def test_every_column_of_every_table_is_decided_for_a_parent(table):
+    kept, left_out = set(data_export.PARENT_COLUMNS[table]), LEFT_OUT.get(table, set())
+    assert not kept & left_out
+    assert kept | left_out == set(Base.metadata.tables[table].columns.keys())
 
 
-def test_every_trimmed_table_has_its_left_out_columns_listed():
-    assert set(LEFT_OUT) == set(data_export.PARENT_COLUMNS)
+def test_every_table_in_a_parents_file_has_its_columns_listed():
+    assert set(data_export.PARENT_COLUMNS) == (
+        data_export.PARENT_SETTLED_ONLY | data_export.PARENT_WHOLE
+    )
 
 
 async def test_the_two_copies_side_by_side(homework_attempt):
