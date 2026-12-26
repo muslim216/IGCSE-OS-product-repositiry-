@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
-import { UploadRefused, isAbort } from "./uploadRefused";
+import { LeftWhileSending, UploadRefused, isAbort } from "./uploadRefused";
 
 // Mirrors of the backend's limits, so a bad selection is refused before any
 // bytes leave the phone. Keep in step with:
@@ -211,7 +211,7 @@ export function useUpload() {
           }
           setAttention((n) => n + 1);
         }
-        throw e;
+        throw isAbort(e) && !alive.current ? new LeftWhileSending() : e;
       } finally {
         if (mine()) {
           go("idle");

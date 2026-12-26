@@ -203,3 +203,22 @@ test("an answer in time stops the clock", async () => {
     vi.useRealTimers();
   }
 });
+
+test("a sign-in refresh that never answers ends the wait too", async () => {
+  vi.useFakeTimers();
+  try {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => new Promise(() => {})),
+    );
+    const p = upload("/x", new FormData());
+    const failed = expect(p).rejects.toMatchObject({ status: 401 });
+    void FakeXHR.all[0].respond(401, { detail: "expired" });
+    await vi.advanceTimersByTimeAsync(ANSWER_TIMEOUT_MS);
+    await failed;
+    // And it is not sent a second time behind the student's back.
+    expect(FakeXHR.all).toHaveLength(1);
+  } finally {
+    vi.useRealTimers();
+  }
+});

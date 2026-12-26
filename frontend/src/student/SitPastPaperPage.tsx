@@ -41,7 +41,7 @@ function SitPastPaper({ id }: Readonly<{ id: number }>) {
 
   // The date, the tick and the minutes are kept with the files: coming back to
   // the pages but not to what was said about them would send the wrong answer.
-  const { work, change, clear, unsent, pickerKey, sendKey, sending, failure } = useUnsentWork(
+  const { work, change, clear, unsent, pickerKey, sendAs, sending, failure } = useUnsentWork(
     "past-paper",
     id,
     () => ({
@@ -54,7 +54,7 @@ function SitPastPaper({ id }: Readonly<{ id: number }>) {
 
   const up = useUpload();
   const submit = useMutation({
-    mutationKey: sendKey,
+    ...sendAs,
     mutationFn: (sent: typeof work) =>
       up.run(sent.files, (prepared, o) =>
         logAttempt(
@@ -75,7 +75,7 @@ function SitPastPaper({ id }: Readonly<{ id: number }>) {
     // It may have arrived even so, when only the answer was lost.
     onError: () => queryClient.invalidateQueries({ queryKey: ["past-paper-attempt", id] }),
   });
-  const error = sendProblem(failure, up.cancelled, "Your answers couldn't be uploaded. Try again.");
+  const error = sendProblem(failure, "Your answers couldn't be uploaded. Try again.");
   useFocusSubmitOnFailure(up, submit.isPending);
 
   function onSubmit(e: FormEvent) {

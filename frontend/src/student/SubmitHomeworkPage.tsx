@@ -47,7 +47,7 @@ function SubmitHomework({ id }: Readonly<{ id: number }>) {
   const assignment = assignments.data?.find((a) => a.id === id);
   const title = assignment?.title ?? "Homework";
 
-  const { work, change, clear, unsent, pickerKey, sendKey, sending, failure } = useUnsentWork(
+  const { work, change, clear, unsent, pickerKey, sendAs, sending, failure } = useUnsentWork(
     "homework",
     id,
     () => ({
@@ -58,7 +58,7 @@ function SubmitHomework({ id }: Readonly<{ id: number }>) {
 
   const up = useUpload();
   const submit = useMutation({
-    mutationKey: sendKey,
+    ...sendAs,
     mutationFn: (sent: typeof work) =>
       up.run(sent.files, (prepared, o) => submitWork(id, prepared, sent.typed, o)),
     onSuccess: () => {
@@ -69,7 +69,7 @@ function SubmitHomework({ id }: Readonly<{ id: number }>) {
     // It may have arrived even so, when only the answer was lost.
     onError: () => queryClient.invalidateQueries({ queryKey: ["my-submission", id] }),
   });
-  const error = sendProblem(failure, up.cancelled, "Your work couldn't be sent. Try again.");
+  const error = sendProblem(failure, "Your work couldn't be sent. Try again.");
   useFocusSubmitOnFailure(up, submit.isPending);
 
   function onSubmit(e: FormEvent) {
@@ -88,7 +88,9 @@ function SubmitHomework({ id }: Readonly<{ id: number }>) {
       />
     );
   }
-  if (view.isError || !view.data) {
+  // Only when there is nothing to show: asking again after a failed send can fail
+  // too, and must not take the student's work and the reason off the screen.
+  if (!view.data) {
     return (
       <div className="max-w-2xl">
         <PageHeader title={title} back={BACK} />

@@ -82,7 +82,7 @@ function SitMock({ id }: Readonly<{ id: number }>) {
     return () => clearInterval(t);
   }, []);
 
-  const { work, change, clear, unsent, pickerKey, sendKey, sending, failure } = useUnsentWork(
+  const { work, change, clear, unsent, pickerKey, sendAs, sending, failure } = useUnsentWork(
     "mock",
     id,
     () => ({
@@ -93,7 +93,7 @@ function SitMock({ id }: Readonly<{ id: number }>) {
 
   const up = useUpload();
   const submit = useMutation({
-    mutationKey: sendKey,
+    ...sendAs,
     mutationFn: (sent: typeof work) =>
       up.run(sent.files, (prepared, o) => sitMock(id, prepared, sent.typed, o)),
     onSuccess: () => {
@@ -103,11 +103,7 @@ function SitMock({ id }: Readonly<{ id: number }>) {
     // It may have arrived even so, when only the answer was lost.
     onError: () => queryClient.invalidateQueries({ queryKey: ["my-mock-submission", id] }),
   });
-  const error = sendProblem(
-    failure,
-    up.cancelled,
-    "Your answers couldn't be handed in. Try again.",
-  );
+  const error = sendProblem(failure, "Your answers couldn't be handed in. Try again.");
   useFocusSubmitOnFailure(up, submit.isPending);
 
   function onSubmit(e: FormEvent) {

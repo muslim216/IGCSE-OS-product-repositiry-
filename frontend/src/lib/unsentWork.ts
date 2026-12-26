@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useMutationState, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { friendlyError } from "./errors";
-import { isAbort } from "./uploadRefused";
+import { LeftWhileSending, isAbort } from "./uploadRefused";
 
 const UNSENT = "unsent-work";
 
@@ -61,6 +61,10 @@ export function useUnsentWork<T extends Work>(
 
   /** Call once the server has it. Safe after the student has left the page. */
   function clear() {
+    // Earlier tries are not dropped for being old (`sendAs`), so they go here.
+    const sends = queryClient.getMutationCache();
+    for (const send of sends.findAll({ mutationKey: sendKey, exact: true, status: "error" }))
+      sends.remove(send);
     queryClient.removeQueries({ queryKey: [UNSENT, kind, id], exact: true });
   }
 
@@ -80,11 +84,17 @@ export function useUnsentWork<T extends Work>(
     [queryClient, kind, id],
   );
 
+  const sendKey = [UNSENT, kind, id];
+  /** How a page sends this work. A failed send is kept for as long as the work
+      is, or a student back after five minutes would find their photos and no word
+      of why. And it is tried even when the browser thinks it is offline: waiting
+      for a connection would leave the page sending, with nothing said. */
+  const sendAs = { mutationKey: sendKey, gcTime: Infinity, networkMode: "always" as const };
+
   // True on every page for this work, not only the one it was sent from: a
   // student who left while it was going and came back must not send it twice.
   // The page holds everything still meanwhile, so what is cleared at the end is
   // exactly what was sent.
-  const sendKey = [UNSENT, kind, id];
   const lastSend = useMutationState({
     filters: { mutationKey: sendKey, exact: true },
     select: (send) => send.state,
@@ -100,21 +110,19 @@ export function useUnsentWork<T extends Work>(
     clear,
     unsent: hasWork(work),
     pickerKey: cleared,
-    sendKey,
+    sendAs,
     sending,
     failure,
   };
 }
 
-/** What to say about a send that did not arrive, or null. A cancel on this page
-    is already explained by `UploadStatus`; one from an earlier visit means the
-    student left while their photos were still going. */
-export function sendProblem(failure: Error | null, cancelledHere: boolean, fallback: string) {
-  if (!failure) return null;
-  if (!isAbort(failure)) return friendlyError(failure, fallback);
-  return cancelledHere
-    ? null
-    : "This wasn't sent, because you left the page while it was going. Press the button to send it.";
+/** What to say about a send that did not arrive, or null. A cancel is what the
+    student asked for, and `UploadStatus` has already said so. */
+export function sendProblem(failure: Error | null, fallback: string) {
+  if (!failure || isAbort(failure)) return null;
+  if (failure instanceof LeftWhileSending)
+    return "This wasn't sent, because you left the page while it was going. Press the button to send it.";
+  return friendlyError(failure, fallback);
 }
 
 function keptWork<T>(queryClient: QueryClient, kind: string, id: number) {

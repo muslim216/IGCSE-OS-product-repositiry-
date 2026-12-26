@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider, onlineManager } from "@tanstack/react-query";
 import { Link, MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, expect, test, vi } from "vitest";
 import App from "../App";
@@ -225,6 +225,69 @@ test("leaving half-way through sending says it was not sent, and why", async () 
   );
   expect(screen.getByText("1.pdf")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Submit work" })).toBeEnabled();
+});
+
+test("a cancel is not called leaving the page", async () => {
+  slowServer({ sent: 0.5 });
+  start("/student/homework/4");
+  add(await photos(), page("1.pdf"));
+  fireEvent.click(screen.getByRole("button", { name: "Submit work" }));
+  fireEvent.click(await screen.findByRole("button", { name: /Cancel/ }));
+  await waitFor(() => expect(screen.getByRole("button", { name: "Submit work" })).toBeEnabled());
+  go("Away");
+  go("Back to it");
+
+  await photos();
+  expect(screen.getByText("1.pdf")).toBeInTheDocument();
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+});
+
+test("half an hour after a send that failed, the page still says so", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  try {
+    stubXhr(() => ({ status: 500, body: { detail: "Down" } }));
+    start("/student/homework/4");
+    add(await photos(), page("1.pdf"));
+    fireEvent.click(screen.getByRole("button", { name: "Submit work" }));
+    await screen.findByRole("alert");
+    go("Away");
+    act(() => vi.advanceTimersByTime(30 * 60_000));
+    go("Back to it");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Something went wrong on our side");
+    expect(screen.getByText("1.pdf")).toBeInTheDocument();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("a connection that drops for good leaves the work and the reason on screen", async () => {
+  stubXhr(() => ({ status: 500, body: { detail: "Down" } }));
+  start("/student/homework/4");
+  add(await photos(), page("1.pdf"));
+  const asked = vi.fn(async () => {
+    throw new TypeError("Failed to fetch");
+  });
+  vi.stubGlobal("fetch", asked);
+  fireEvent.click(screen.getByRole("button", { name: "Submit work" }));
+
+  await waitFor(() => expect(asked).toHaveBeenCalled());
+  expect(await screen.findByRole("alert")).toHaveTextContent("Something went wrong on our side");
+  expect(screen.getByText("1.pdf")).toBeInTheDocument();
+  expect(screen.queryByText("Couldn't load this homework.")).not.toBeInTheDocument();
+});
+
+test("with no connection a send is tried and says it failed, not left spinning", async () => {
+  const sent = stubXhr(() => ({ status: 500, body: { detail: "Down" } }));
+  start("/student/homework/4");
+  add(await photos(), page("1.pdf"));
+  onlineManager.setOnline(false);
+  try {
+    fireEvent.click(screen.getByRole("button", { name: "Submit work" }));
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    expect(sent).toHaveLength(1);
+  } finally {
+    onlineManager.setOnline(true);
+  }
 });
 
 test("what comes back is what is sent, every page in order", async () => {

@@ -346,7 +346,11 @@ export function upload<T>(
     const settle = async () => {
       done();
       if (xhr.status === 401 && tokens && retry) {
-        const fresh = await refreshTokens().catch(() => null);
+        const fresh = await Promise.race([
+          refreshTokens().catch(() => null),
+          // The refresh has no limit of its own, and Cancel is not offered here either.
+          new Promise<null>((give) => setTimeout(() => give(null), ANSWER_TIMEOUT_MS)),
+        ]);
         if (fresh) {
           onReconnect?.();
           resolve(await upload<T>(path, form, opts, false));
