@@ -10,16 +10,11 @@ from app.models.syllabus import Chapter, Subject
 from app.models.users import TUTOR_ROLES, User, UserRole
 from app.schemas.homework import MAX_CLASSIFIED_NOTES, MAX_TYPED_ANSWER, clean_notes
 from app.security import decode_token
+from app.services.erasing import is_erasing
 
 bearer_scheme = HTTPBearer(auto_error=False)
 
 DbSession = Annotated[AsyncSession, Depends(get_db)]
-
-
-def is_erasing(user: User) -> bool:
-    """True for a child whose data is waiting to be erased, or already was (P-3):
-    they cannot sign in or hold a session."""
-    return user.erasure_requested_at is not None or user.deleted_at is not None
 
 
 async def get_current_user(

@@ -38,6 +38,7 @@ from app.schemas.notifications import (
     SelfContactSet,
     UndeliveredOut,
 )
+from app.services.erasing import not_erasing
 from app.services.groups import live_classes_taught_by
 from app.services.notifications.contacts import confirm_contact, contacts_for, set_contact
 from app.services.notifications.service import channel_registry
@@ -230,6 +231,7 @@ async def undelivered(db: DbSession, user: TutorUser) -> list[UndeliveredOut]:
             Notification.organization_id == user.organization_id,
             Notification.status.not_in([NotificationStatus.sent, NotificationStatus.queued]),
             Notification.created_at >= utcnow() - UNDELIVERED_WINDOW,
+            not_erasing(Notification.recipient_user_id),
         )
         .order_by(Notification.created_at.desc(), Notification.id.desc())
         .limit(UNDELIVERED_SCAN)
