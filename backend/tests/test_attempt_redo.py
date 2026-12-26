@@ -67,6 +67,9 @@ from tests.redo_world import (  # noqa: F401 — fixtures and helpers shared by 
 )
 from tests.test_authorization import _iter_api_routes
 
+# A redo is of work whose marks have counted, which is where these tests start.
+pytestmark = pytest.mark.usefixtures("marks_count_at_once")
+
 
 async def test_foreign_keys_really_are_enforced_in_this_module():
     """Guards the fixture above: if enforcement silently stopped, the delete-order

@@ -1847,6 +1847,7 @@ def _no_mistakes_tagged(monkeypatch, fake_ai):
     )
 
 
+@pytest.mark.usefixtures("marks_count_at_once")
 async def test_a_page_replaced_through_the_redo_route_is_deleted_with_the_child(
     _no_mistakes_tagged, homework_attempt, caplog
 ):

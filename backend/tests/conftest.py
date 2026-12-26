@@ -27,11 +27,10 @@ os.environ["DB_NULL_POOL"] = str(
 os.environ["JWT_SECRET"] = "test-secret-key-0123456789-abcdefghijklmnop"
 os.environ["UPLOAD_DIR"] = tempfile.mkdtemp(prefix="igcse-test-uploads-")
 os.environ["REFRESH_COOKIE_SECURE"] = "false"
-# The suite was written against AI-11's auto-finalize path, which stays built
-# and must keep working for the day it is switched back on. The beta default
-# (off: a tutor signs off every mark) is covered in test_auto_marking.py by
-# turning the switch off there.
-os.environ["MARKING_AUTO_FINALIZE"] = "true"
+# As the live app runs: a tutor signs off every mark. AI-11's auto-finalize path
+# stays built and must keep working for the day it is switched back on, so tests
+# of it ask for it by name (`marks_count_at_once`).
+os.environ["MARKING_AUTO_FINALIZE"] = "false"
 # A shell on Render has RENDER=true, which makes a weak sign-in secret stop
 # startup; the suite builds settings with short test secrets of its own.
 os.environ.pop("RENDER", None)
@@ -88,6 +87,18 @@ def _fake_structured_complete(parsed, *, model: str = "test-model", tokens: int 
         )
 
     return _call
+
+
+@pytest.fixture
+def marks_count_at_once(monkeypatch):
+    """Marking with the tutor's check switched off, which the live app never
+    does: a confident, scheme-backed mark is final as soon as it is made. For
+    tests of that switch, and of what follows a settled mark, where it saves
+    returning the work by hand. Opt in with
+    `@pytest.mark.usefixtures("marks_count_at_once")`."""
+    from app.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "marking_auto_finalize", True)
 
 
 @pytest.fixture

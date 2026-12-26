@@ -79,6 +79,7 @@ async def failed_attempt(client, student, assignment_all_scheme, ai_fails):  # n
     return sid
 
 
+@pytest.mark.usefixtures("marks_count_at_once")
 async def test_a_tutor_can_send_failed_work_back_to_the_ai(client, tutor, failed_attempt, ai_marks):
     response = await client.post(
         f"{API}/submissions/{failed_attempt}/retry-marking", headers=tutor["headers"]
