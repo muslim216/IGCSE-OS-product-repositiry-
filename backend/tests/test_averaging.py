@@ -12,6 +12,9 @@ from app.models import (
     AssignmentQuestion,
     AssignmentStatus,
     Group,
+    Mock,
+    MockQuestion,
+    MockStatus,
     PastPaperQuestion,
     QuestionMark,
     Subject,
@@ -200,6 +203,53 @@ async def add_past_paper(world, marks, *, status=SubmissionStatus.finalized):
         await session.commit()
 
 
+async def add_mock(world, marks, *, status=SubmissionStatus.finalized):
+    """The same, as a mock."""
+    async with async_session() as session:
+        work = await create_work(
+            session,
+            kind=WorkKind.mock,
+            organization_id=world["org_id"],
+            subject_id=world["subject_id"],
+            title="Mock",
+        )
+        group = await session.get(Group, world["group_id"])
+        mock = Mock(
+            work_id=work.id,
+            organization_id=world["org_id"],
+            tutor_id=group.tutor_id,
+            subject_id=world["subject_id"],
+            paper_path="x",
+            paper_name="x.pdf",
+            paper_mime="application/pdf",
+            title="Mock",
+            status=MockStatus.published,
+        )
+        session.add(mock)
+        await session.flush()
+        submission = Submission(student_id=world["student_id"], status=status, work_id=work.id)
+        session.add(submission)
+        await session.flush()
+        for position, (final_marks, max_marks) in enumerate(marks):
+            question = MockQuestion(
+                mock_id=mock.id,
+                position=position,
+                number=str(position + 1),
+                text_summary="Q",
+                max_marks=max_marks,
+            )
+            session.add(question)
+            await session.flush()
+            session.add(
+                QuestionMark(
+                    submission_id=submission.id,
+                    mock_question_id=question.id,
+                    final_marks=final_marks,
+                )
+            )
+        await session.commit()
+
+
 async def averaging_for(world):
     async with async_session() as session:
         return await subject_averaging(session, world["student_id"], world["subject_id"])
@@ -219,6 +269,23 @@ async def test_draft_marks_excluded(client, tutor, world):
     result = await averaging_for(world)
     assert result.score is None
     assert result.marked_piece_count == 0
+
+
+@pytest.mark.parametrize("add", [add_homework, add_past_paper, add_mock])
+@pytest.mark.parametrize(
+    "status",
+    [SubmissionStatus.submitted, SubmissionStatus.ai_marked, SubmissionStatus.needs_review],
+)
+async def test_marks_the_tutor_has_not_returned_are_in_no_average(
+    client, tutor, world, add, status
+):
+    # The AI's mark is already filled in as the final one, waiting for the tutor.
+    # Each kind of work is read by its own query, so each is checked.
+    await add(world, [(9, 10)], status=status)
+    assert (await averaging_for(world)).marked_piece_count == 0
+    await add(world, [(5, 10)])
+    result = await averaging_for(world)
+    assert (result.score, result.marked_piece_count) == (50.0, 1)
 
 
 async def test_auto_finalized_work_counts(client, tutor, world):

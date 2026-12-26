@@ -5,6 +5,13 @@ import { afterEach, expect, test, vi } from "vitest";
 import SubmitHomeworkPage from "../student/SubmitHomeworkPage";
 import type { StudentMarkRow, StudentSubmissionView } from "../api/homework";
 
+// Nobody's own clock is at this offset by chance: the time shown is the zone in
+// the student's account, not the browser's.
+vi.mock("../auth/AuthContext", async (original) => ({
+  ...(await original<typeof import("../auth/AuthContext")>()),
+  useMyTimezone: () => "Asia/Kathmandu",
+}));
+
 /* A student's marked homework, question by question. A remark request contests
    a mark that counted, so it is offered only where there is one: the server
    refuses a request on an unmarked question with a 409, and a button that can
@@ -75,8 +82,8 @@ test("an unmarked question offers no remark request", async () => {
 });
 
 test.each([
-  ["submitted", /^Submitted \d.* at \d\d:\d\d\. You can send it again/],
-  ["being_marked", /^Sent \d.* at \d\d:\d\d\. Your work is in/],
+  ["submitted", /^Submitted 24 Dec.* at 15:50\. You can send it again/],
+  ["being_marked", /^Sent 24 Dec.* at 15:50\. Your work is in/],
 ])("work that is %s says when it was sent", async (status, words) => {
   stubFetch({
     submission_id: 9,

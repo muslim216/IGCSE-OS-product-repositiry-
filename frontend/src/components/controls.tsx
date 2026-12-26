@@ -328,34 +328,48 @@ export function FileInput({
   );
 }
 
+/** Three times its size on the page, for a sharp phone screen. */
+const THUMB_WIDTH = 120;
+
 /** The photo itself, small, so a student can see which page is which: a phone
     calls every one "image.jpg". A PDF, or a photo this browser cannot show, gets
     a page icon. Decorative, since the name is beside it. */
 function FileThumb({ file }: Readonly<{ file: File }>) {
-  const [url, setUrl] = useState<string | null>(null);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const [drawn, setDrawn] = useState(false);
   useEffect(() => {
-    if (!file.type.startsWith("image/")) return;
-    const own = URL.createObjectURL(file);
-    setUrl(own);
-    return () => URL.revokeObjectURL(own);
-  }, [file]);
-  const box = "h-10 w-10 shrink-0 rounded border border-line";
-  if (url === null) {
-    return (
-      <span aria-hidden className={`${box} grid place-items-center text-ink-500`}>
-        <FileText className="h-4 w-4" />
-      </span>
+    if (!file.type.startsWith("image/") || !("createImageBitmap" in window)) return;
+    let gone = false;
+    createImageBitmap(file, { resizeWidth: THUMB_WIDTH }).then(
+      (small) => {
+        const el = canvas.current;
+        if (el && !gone) {
+          // Sized here too, in case a browser ignores the width asked for: ten
+          // camera photos must not stay in memory full size.
+          el.width = THUMB_WIDTH;
+          el.height = Math.round((small.height / small.width) * THUMB_WIDTH);
+          el.getContext("2d")?.drawImage(small, 0, 0, el.width, el.height);
+          setDrawn(true);
+        }
+        small.close();
+      },
+      () => {
+        // A photo this browser cannot read keeps the page icon.
+      },
     );
-  }
+    return () => {
+      gone = true;
+      setDrawn(false);
+    };
+  }, [file]);
   return (
-    <img
-      src={url}
-      alt=""
-      loading="lazy"
-      decoding="async"
-      className={`${box} object-cover`}
-      onError={() => setUrl(null)}
-    />
+    <span
+      aria-hidden
+      className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded border border-line text-ink-500"
+    >
+      <canvas ref={canvas} hidden={!drawn} className="h-full w-full object-cover" />
+      {!drawn && <FileText className="h-4 w-4" />}
+    </span>
   );
 }
 
