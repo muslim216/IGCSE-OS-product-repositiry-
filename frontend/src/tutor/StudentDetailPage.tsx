@@ -1,23 +1,32 @@
-import { useState } from "react";
-import { useParams, useSearchParams } from "react-router-dom";
+import { useEffect, useRef, useState } from "react";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createObservation, seedStudentReadiness, studentReadiness } from "../api/readiness";
 import { ApiError } from "../api/client";
 import { ErrorState, NotFoundState, PageHeader, PageSkeleton } from "../components/page";
-import { Tabs } from "../components/ui";
-import StudentSummary from "./student/StudentSummary";
-import ProgressTab from "./student/ProgressTab";
+import { buttonClasses } from "../components/controls";
+import { InitialsAvatar, Tabs } from "../components/ui";
+import { listMyStudents } from "../api/students";
+import { groupColour } from "../lib/groupColour";
+import SummaryTab from "./student/SummaryTab";
 import WorkTab from "./student/WorkTab";
 import NotesTab, { type ObsDraft, type SeedDraft } from "./student/NotesTab";
 import AboutTab from "./student/AboutTab";
 
 const TABS = [
-  { id: "progress", label: "Progress" },
-  { id: "work", label: "Work" },
+  { id: "summary", label: "Summary" },
+  { id: "work", label: "All work" },
   { id: "notes", label: "Notes" },
-  { id: "about", label: "About" },
 ] as const;
 type TabId = (typeof TABS)[number]["id"];
+
+/** `?tab=about`: Account and data. Not one of the tabs, so the controls that
+ *  delete a child's record are never one arrow key from the daily work. */
+const ACCOUNT = "about";
+
+/** Where updates to parents live today: when they go out, and which did not
+ *  arrive. */
+const PARENT_UPDATES = "/tutor/settings#messages";
 
 // Keyed on the student, so the drafts, the picked topic and the pending saves
 // below never carry from one student to the next when only the URL changes.
@@ -34,13 +43,28 @@ function StudentDetail() {
   const groupId = params.get("group");
   const subjectIdParam = params.get("subject");
   // The open tab is in the URL so Back and a shared link both land on it; an
-  // unknown value is the default rather than an empty page.
-  const tab: TabId = TABS.find((t) => t.id === params.get("tab"))?.id ?? "progress";
+  // unknown value is the default rather than an empty page (`progress`, what
+  // Summary was called, included).
+  const tab: TabId = TABS.find((t) => t.id === params.get("tab"))?.id ?? "summary";
+  const onAccount = params.get("tab") === ACCOUNT;
+
+  // Coming back from Account and data turns the link just pressed into the way
+  // out to Students, so focus moves to the name and a second Enter goes nowhere.
+  const wasOnAccount = useRef(onAccount);
+  useEffect(() => {
+    if (wasOnAccount.current && !onAccount)
+      document.querySelector<HTMLElement>("main h1, h1")?.focus();
+    wasOnAccount.current = onAccount;
+  }, [onAccount]);
 
   const readiness = useQuery({
     queryKey: ["student-readiness", sid],
     queryFn: () => studentReadiness(sid),
   });
+  // Which classes they sit in: the same list the Students page has just loaded.
+  // Shown when known and left out otherwise; nothing here claims "no classes".
+  const roster = useQuery({ queryKey: ["students", "mine"], queryFn: listMyStudents });
+  const classes = roster.data?.items?.find((s) => s.id === sid)?.classes ?? [];
   const [selectedTopic, setSelectedTopic] = useState<number | null>(null);
   // Drafts live here, not in the tabs, so unsaved text survives a tab switch.
   const [obs, setObs] = useState<ObsDraft>({ topic_id: "", comment: "", rating: "" });
@@ -78,20 +102,23 @@ function StudentDetail() {
     ? Number(subjectIdParam)
     : readiness.data?.subjects[0]?.subject_id;
 
+  function withTab(id: TabId | typeof ACCOUNT) {
+    const next = new URLSearchParams(params);
+    next.set("tab", id);
+    return next;
+  }
+  const pathTo = (id: TabId | typeof ACCOUNT) => `/tutor/students/${sid}?${withTab(id)}`;
+
   function open(id: TabId) {
     // Already open: nothing to change, so no history entry for Back to step
-    // through (this includes Progress on a bare URL).
-    if (id !== tab) {
-      const next = new URLSearchParams(params);
-      next.set("tab", id);
-      setParams(next);
-    }
+    // through (this includes Summary on a bare URL).
+    if (id !== tab) setParams(withTab(id));
   }
 
   if (readiness.isLoading) return <PageSkeleton label="Loading the student" />;
   const back = groupId
     ? { to: `/tutor/groups/${groupId}/students`, label: "Back to class" }
-    : { to: "/tutor/classes", label: "All classes" };
+    : { to: "/tutor/students", label: "Students" };
   if (readiness.isError && readiness.error instanceof ApiError && readiness.error.status === 404) {
     return (
       <NotFoundState
@@ -114,45 +141,97 @@ function StudentDetail() {
 
   return (
     <div>
-      <PageHeader title={r.student_name} back={back} />
-      <StudentSummary readiness={r} />
-
-      <Tabs
-        label="Student sections"
-        idPrefix="student"
-        items={[...TABS]}
-        selected={tab}
-        onSelect={(id) => open(id as TabId)}
-        className="mb-6"
+      <PageHeader
+        title={
+          <span className="inline-flex items-center gap-3">
+            <InitialsAvatar name={r.student_name} />
+            <span className="min-w-0 [overflow-wrap:anywhere]">{r.student_name}</span>
+          </span>
+        }
+        documentTitle={r.student_name}
+        back={onAccount ? { to: pathTo("summary"), label: `Back to ${r.student_name}` } : back}
+        meta={
+          classes.length > 0 && (
+            <ul className="flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-ink-500">
+              {classes.map((c) => (
+                <li key={c.group_id} className="inline-flex items-center gap-2">
+                  {/* The same colour the class has in the sidebar. */}
+                  <span
+                    aria-hidden
+                    data-swatch={groupColour(c.group_id)}
+                    className="h-[9px] w-[9px] shrink-0 rounded-full"
+                    style={{ backgroundColor: groupColour(c.group_id) }}
+                  />
+                  {c.group_name}
+                </li>
+              ))}
+            </ul>
+          )
+        }
+        actions={
+          <>
+            <Link to={PARENT_UPDATES} className={buttonClasses("secondary")}>
+              Parent updates
+            </Link>
+            <Link
+              to={pathTo(ACCOUNT)}
+              aria-current={onAccount ? "page" : undefined}
+              className={buttonClasses("secondary")}
+            >
+              Account and data
+            </Link>
+          </>
+        }
       />
 
-      {/* Only the open tab is mounted, so a closed tab asks for nothing. */}
-      <div role="tabpanel" id={`student-panel-${tab}`} aria-labelledby={`student-tab-${tab}`}>
-        {/* The sections below start at h3 in places; this keeps the outline h1, h2, h3. */}
-        <h2 className="sr-only">{TABS.find((t) => t.id === tab)?.label}</h2>
-        {tab === "progress" && (
-          <ProgressTab
-            studentId={sid}
-            readiness={r}
-            selectedTopic={selectedTopic}
-            setSelectedTopic={setSelectedTopic}
+      {onAccount ? (
+        <section aria-labelledby="account-and-data">
+          <h2 id="account-and-data" className="mb-4 text-xl text-ink-900">
+            Account and data
+          </h2>
+          <AboutTab studentId={sid} name={r.student_name} />
+        </section>
+      ) : (
+        <>
+          <Tabs
+            label="Student sections"
+            idPrefix="student"
+            items={[...TABS]}
+            selected={tab}
+            onSelect={(id) => open(id as TabId)}
+            className="mb-6"
           />
-        )}
-        {tab === "work" && <WorkTab studentId={sid} />}
-        {tab === "notes" && (
-          <NotesTab
-            studentId={sid}
-            subjectId={subjectId}
-            obs={obs}
-            setObs={setObs}
-            seed={seed}
-            setSeed={setSeed}
-            addObservation={addObservation}
-            seedReadiness={seedReadiness}
-          />
-        )}
-        {tab === "about" && <AboutTab studentId={sid} name={r.student_name} />}
-      </div>
+
+          {/* Only the open tab is mounted, so a closed tab asks for nothing. */}
+          <div role="tabpanel" id={`student-panel-${tab}`} aria-labelledby={`student-tab-${tab}`}>
+            {/* The sections below start at h3 in places; this keeps the outline h1, h2, h3. */}
+            <h2 className="sr-only">{TABS.find((t) => t.id === tab)?.label}</h2>
+            {tab === "summary" && (
+              <SummaryTab
+                studentId={sid}
+                readiness={r}
+                selectedTopic={selectedTopic}
+                setSelectedTopic={setSelectedTopic}
+                workPath={pathTo("work")}
+                accountPath={pathTo(ACCOUNT)}
+              />
+            )}
+            {tab === "work" && <WorkTab studentId={sid} />}
+            {tab === "notes" && (
+              <NotesTab
+                studentId={sid}
+                subjectId={subjectId}
+                obs={obs}
+                setObs={setObs}
+                seed={seed}
+                setSeed={setSeed}
+                addObservation={addObservation}
+                seedReadiness={seedReadiness}
+              />
+            )}
+          </div>
+        </>
+      )}
     </div>
   );
 }
