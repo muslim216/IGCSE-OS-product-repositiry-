@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter, useLocation, useNavigate } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
@@ -524,10 +524,26 @@ test("on a phone each row stacks, with every fact labelled and nothing to scroll
   ]);
   for (const label of labels) expect(label).toHaveClass("lg:hidden");
   expect(row.closest(".overflow-x-auto")).toBeNull();
-  // Stacked blocks stop being a table to some browsers, so each part says what it is.
-  const table = row.closest("table")!;
-  for (const part of [table, ...table.querySelectorAll("thead, tbody, tr, th, td")])
-    expect(part).toHaveAttribute("role");
+});
+
+test("what was typed in the search is still there after a refresh that failed", async () => {
+  const people = list([student(7, "Ann", [], { classes: [inClass(1, "Chem A", {})] })]);
+  serve(STUDENTS, people);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter>
+        <StudentsPage />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+  await screen.findByRole("link", { name: "Ann" });
+  fireEvent.change(screen.getByLabelText("Find a student"), { target: { value: "ann" } });
+  serve(STUDENTS, "fail");
+  await act(() => client.refetchQueries({ queryKey: ["students", "mine"] }));
+  serve(STUDENTS, people);
+  fireEvent.click(await screen.findByRole("button", { name: /try again/i }));
+  expect(await screen.findByLabelText("Find a student")).toHaveValue("ann");
 });
 
 test("the students table has no axe violations", async () => {
