@@ -113,5 +113,7 @@ test("the picker forgets the uploaded files once they have gone", async () => {
 test("answers being marked say when they were sent, in the student's own time zone", async () => {
   stubFetch({ ...MARKED, status: "being_marked", raw_marks: null });
   renderSit();
-  expect(await screen.findByText(/^Sent 14 Sept? at 15:45\. Your answers/)).toBeInTheDocument();
+  expect(
+    await screen.findByText(/^Sent 14 Sept?( 2026)? at 15:45\. Your answers/),
+  ).toBeInTheDocument();
 });

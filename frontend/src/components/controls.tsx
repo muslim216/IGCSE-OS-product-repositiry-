@@ -328,6 +328,9 @@ export function FileInput({
   );
 }
 
+/** Three times its size on the page, for a sharp phone screen. */
+const THUMB_WIDTH = 120;
+
 /** The photo itself, small, so a student can see which page is which: a phone
     calls every one "image.jpg". A PDF, or a photo this browser cannot show, gets
     a page icon. Decorative, since the name is beside it. */
@@ -337,14 +340,15 @@ function FileThumb({ file }: Readonly<{ file: File }>) {
   useEffect(() => {
     if (!file.type.startsWith("image/") || !("createImageBitmap" in window)) return;
     let gone = false;
-    // Shrunk as it is read, so ten camera photos do not stay in memory full size.
-    createImageBitmap(file, { resizeWidth: 120 }).then(
+    createImageBitmap(file, { resizeWidth: THUMB_WIDTH }).then(
       (small) => {
         const el = canvas.current;
         if (el && !gone) {
-          el.width = small.width;
-          el.height = small.height;
-          el.getContext("2d")?.drawImage(small, 0, 0);
+          // Sized here too, in case a browser ignores the width asked for: ten
+          // camera photos must not stay in memory full size.
+          el.width = THUMB_WIDTH;
+          el.height = Math.round((small.height / small.width) * THUMB_WIDTH);
+          el.getContext("2d")?.drawImage(small, 0, 0, el.width, el.height);
           setDrawn(true);
         }
         small.close();

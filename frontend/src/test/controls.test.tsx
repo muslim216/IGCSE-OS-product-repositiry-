@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { expect, test, vi, type Mock } from "vitest";
+import { afterEach, expect, test, vi, type Mock } from "vitest";
 import { Field, FileInput, Input, Select, Textarea } from "../components/controls";
 
 /* The shared form controls. Their classes are the contract — Tailwind can only
@@ -219,6 +219,11 @@ test("a picker for one file still replaces its choice", () => {
   expect(screen.queryByRole("listitem")).not.toBeInTheDocument();
 });
 
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
 /** The browser reading a photo, answered by hand. */
 function photoReader() {
   const answers: { good: (b: ImageBitmap) => void; bad: () => void }[] = [];
@@ -247,10 +252,11 @@ const jpeg = () => new File(["a"], "image.jpg", { type: "image/jpeg" });
 test("a photo is drawn small beside its name, and anything else gets a page icon", async () => {
   const { read, answers } = photoReader();
   const drawImage = vi.fn();
-  const context = vi
-    .spyOn(HTMLCanvasElement.prototype, "getContext")
-    .mockReturnValue({ drawImage } as unknown as CanvasRenderingContext2D);
-  const small = { width: 120, height: 160, close: vi.fn() };
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({
+    drawImage,
+  } as unknown as CanvasRenderingContext2D);
+  // The full photo, as from a browser that ignores the size asked for.
+  const small = { width: 3000, height: 4000, close: vi.fn() };
   const [photo, pdf] = pickPhotos(jpeg(), new File(["b"], "scan.pdf", { type: "application/pdf" }));
   expect(read).toHaveBeenCalledTimes(1);
   expect(photo.querySelector("canvas")).toHaveAttribute("hidden");
@@ -259,11 +265,9 @@ test("a photo is drawn small beside its name, and anything else gets a page icon
   const picture = photo.querySelector("canvas")!;
   expect(picture).not.toHaveAttribute("hidden");
   expect([picture.width, picture.height]).toEqual([120, 160]);
-  expect(drawImage).toHaveBeenCalledWith(small, 0, 0);
+  expect(drawImage).toHaveBeenCalledWith(small, 0, 0, 120, 160);
   expect(small.close).toHaveBeenCalledTimes(1);
   expect(pdf.querySelector("canvas")).toHaveAttribute("hidden");
-  context.mockRestore();
-  vi.unstubAllGlobals();
 });
 
 test("a photo the browser cannot read keeps the page icon and its name", async () => {
@@ -272,7 +276,6 @@ test("a photo the browser cannot read keeps the page icon and its name", async (
   await act(async () => answers[0].bad());
   expect(photo.querySelector("canvas")).toHaveAttribute("hidden");
   expect(photo).toHaveTextContent("image.jpg");
-  vi.unstubAllGlobals();
 });
 
 test("a photo taken out before it was read is let go", async () => {
@@ -282,5 +285,12 @@ test("a photo taken out before it was read is let go", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Remove file 1, image.jpg" }));
   await act(async () => answers[0].good(small as unknown as ImageBitmap));
   expect(small.close).toHaveBeenCalledTimes(1);
-  vi.unstubAllGlobals();
+});
+
+test("a browser that cannot shrink photos shows the page icon", () => {
+  vi.stubGlobal("createImageBitmap", undefined);
+  Reflect.deleteProperty(window, "createImageBitmap");
+  const [photo] = pickPhotos(jpeg());
+  expect(photo.querySelector("canvas")).toHaveAttribute("hidden");
+  expect(photo).toHaveTextContent("image.jpg");
 });

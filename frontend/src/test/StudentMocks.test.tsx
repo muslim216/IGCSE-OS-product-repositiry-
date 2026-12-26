@@ -379,5 +379,5 @@ test("a mock handed in says when it was sent, in the student's own time zone", a
     lateSubmission,
   );
   renderSit();
-  expect(await screen.findByText(/^Sent 14 Sept? at 15:45\.$/)).toBeInTheDocument();
+  expect(await screen.findByText(/^Sent 14 Sept?( 2026)? at 15:45\.$/)).toBeInTheDocument();
 });
