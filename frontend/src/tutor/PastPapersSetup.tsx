@@ -242,9 +242,9 @@ function SetupForm({ groupId, plan }: Readonly<{ groupId: number; plan: PastPape
           >
             Your past paper plan
           </h3>
-          <p id={statusId} role="status" className="mt-1 text-sm text-ink-700">
+          <output id={statusId} className="mt-1 block text-sm text-ink-700">
             {statusText(wanted, preview)}
-          </p>
+          </output>
           {preview.error && !refused && (
             <Button
               variant="secondary"
@@ -288,11 +288,15 @@ function SetupForm({ groupId, plan }: Readonly<{ groupId: number; plan: PastPape
       </fieldset>
 
       <div className="border-t border-line-strong pt-4">
-        <div role="status" className="space-y-1 text-sm text-ink-700">
-          {dirty && movedBack > 0 && <p>{movedBackText(movedBack)}</p>}
+        <output className="block space-y-1 text-sm text-ink-700">
+          {dirty && movedBack > 0 && <span className="block">{movedBackText(movedBack)}</span>}
           {preview.current &&
-            preview.shown?.undone_moves.map((u) => <p key={undoneText(u)}>{undoneText(u)}</p>)}
-        </div>
+            preview.shown?.undone_moves.map((u) => (
+              <span key={undoneText(u)} className="block">
+                {undoneText(u)}
+              </span>
+            ))}
+        </output>
         {save.isError && (
           <p role="alert" className="mt-2 text-sm text-risk-600">
             {friendlyError(save.error)}

@@ -118,7 +118,8 @@ export default function PastPaperChoices({
       </Question>
 
       <Question title="How often?" hint="Pick the days, then how often.">
-        <div role="group" aria-label="Days" className="flex flex-wrap gap-2">
+        <fieldset className="flex flex-wrap gap-2">
+          <legend className="sr-only">Days</legend>
           {WEEKDAYS.map((day, weekday) => {
             const on = values.weekdays.includes(weekday);
             return (
@@ -136,7 +137,7 @@ export default function PastPaperChoices({
               </button>
             );
           })}
-        </div>
+        </fieldset>
         <div role="radiogroup" aria-label="How often" className="flex flex-wrap gap-2">
           {[1, 2, 3, 4].map((n) => (
             <Choice

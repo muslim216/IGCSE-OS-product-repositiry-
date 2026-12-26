@@ -203,7 +203,9 @@ async def test_a_class_with_only_a_start_date_opens_setup_with_it_filled_in(clie
     )
     seen = await _get(client, tutor, group)
     assert seen["has_teaching_plan"] is True
-    assert seen["settings"] is None and seen["items"] == [] and seen["last_change"] is None
+    assert seen["settings"] is None
+    assert seen["items"] == []
+    assert seen["last_change"] is None
     assert seen["start_date"] == monday(3).isoformat()
     assert seen["today"] == server_today().isoformat()
     assert seen["latest_start_date"] == P2_EXAM.isoformat()
@@ -229,8 +231,10 @@ async def test_a_class_with_only_a_start_date_opens_setup_with_it_filled_in(clie
 async def test_today_is_the_organizations_day_not_the_tutors(client, tutor, group, live):
     # Twenty-six hours apart, so the two are never on the same day.
     async with async_session() as s:
-        (await s.scalar(select(Organization))).timezone = "Pacific/Kiritimati"
-        (await s.get(User, tutor["user"]["id"])).time_zone = "Etc/GMT+12"
+        organization = await s.scalar(select(Organization))
+        organization.timezone = "Pacific/Kiritimati"
+        me = await s.get(User, tutor["user"]["id"])
+        me.time_zone = "Etc/GMT+12"
         await s.commit()
     seen = await _get(client, tutor, group)
     assert seen["today"] == now_in("Pacific/Kiritimati").date().isoformat()
@@ -408,9 +412,10 @@ async def test_the_number_of_queries_does_not_grow_with_the_plan(client, tutor, 
         return await _preview(client, tutor, group)
 
     await _saved(client, tutor, group, every_weeks=4)
-    few = await count(read), await count(preview)
+    few = (await count(read), await count(preview))
     await _saved(client, tutor, group, weekdays=[0, 1, 2, 3, 4, 5, 6])
-    assert (await count(read), await count(preview)) == few
+    many = (await count(read), await count(preview))
+    assert many == few
 
 
 # --- Moving one date -----------------------------------------------------------
@@ -456,7 +461,8 @@ async def test_a_paper_already_past_can_still_be_moved_to_a_later_day(client, tu
     item = _day(saved["items"], monday(1))
     gone = server_today() - timedelta(days=3)
     async with async_session() as s:
-        (await s.get(PlannedPastPaper, item["id"])).scheduled_date = gone
+        planned = await s.get(PlannedPastPaper, item["id"])
+        planned.scheduled_date = gone
         await s.commit()
     resp = await _patch(client, tutor, group, item["id"], monday(2))
     assert resp.status_code == 200, resp.text
@@ -581,7 +587,8 @@ async def test_a_class_without_a_past_paper_plan_accepts_as_before(client, tutor
     await _waiting_draft(group, tutor, start=monday())
     await _accept(client, tutor, group)
     seen = await _get(client, tutor, group)
-    assert seen["settings"] is None and seen["start_date"] == monday().isoformat()
+    assert seen["settings"] is None
+    assert seen["start_date"] == monday().isoformat()
 
 
 # --- The start date stays when lesson settings are saved -------------------------

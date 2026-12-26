@@ -75,21 +75,20 @@ function MoveForm({
   }
 
   return (
-    <form
-      ref={form}
-      noValidate
-      onSubmit={submit}
-      onKeyDown={(e) => {
-        if (e.key === "Escape" && !pending) onCancel();
-      }}
-      className="flex flex-wrap items-end gap-2"
-    >
+    <form ref={form} noValidate onSubmit={submit} className="flex flex-wrap items-end gap-2">
       <Field
         label={`New date for this ${item.exam_paper} past paper`}
         error={error && friendlyError(error)}
         className="w-full max-w-sm"
       >
-        <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+        <Input
+          type="date"
+          value={date}
+          onChange={(e) => setDate(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Escape" && !pending) onCancel();
+          }}
+        />
       </Field>
       <Button type="submit" disabled={!date} loading={pending}>
         Move

@@ -91,8 +91,8 @@ export function stubApi(
     vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const call: Call = {
         method: (init?.method ?? "GET").toUpperCase(),
-        path: new URL(String(input), "http://localhost").pathname,
-        body: init?.body ? JSON.parse(String(init.body)) : undefined,
+        path: new URL(input instanceof Request ? input.url : input, "http://localhost").pathname,
+        body: typeof init?.body === "string" ? JSON.parse(init.body) : undefined,
         signal: init?.signal,
       };
       calls.push(call);

@@ -34,13 +34,13 @@ def _refusals() -> Iterator[None]:
         raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
 
 
-@router.get("", response_model=PastPaperPlanOut)
+@router.get("")
 async def get_past_paper_plan(group_id: int, db: DbSession, user: TutorUser) -> PastPaperPlanOut:
     group = await _owned_group(db, user, group_id)
     return await service.view(db, group)
 
 
-@router.put("", response_model=PastPaperPlanOut)
+@router.put("")
 async def save_past_paper_plan(
     group_id: int, body: PastPaperPlanIn, db: DbSession, user: TutorUser
 ) -> PastPaperPlanOut:
@@ -50,7 +50,7 @@ async def save_past_paper_plan(
     return await service.view(db, group)
 
 
-@router.post("/preview", response_model=PastPaperPlanPreviewOut)
+@router.post("/preview")
 async def preview_past_paper_plan(
     group_id: int, body: PastPaperPlanIn, db: DbSession, user: TutorUser
 ) -> PastPaperPlanPreviewOut:
@@ -61,7 +61,7 @@ async def preview_past_paper_plan(
         return await service.preview(db, group, body)
 
 
-@router.patch("/items/{item_id}", response_model=PastPaperPlanOut)
+@router.patch("/items/{item_id}")
 async def move_planned_past_paper(
     group_id: int, item_id: int, body: PlannedPastPaperUpdate, db: DbSession, user: TutorUser
 ) -> PastPaperPlanOut:

@@ -73,7 +73,8 @@ def test_every_n_weeks_across_a_new_year_and_a_break(every):
             if day < date(2027, 5, 4) and not winter.start <= day <= winter.end:
                 expected.append(day)
     assert got == expected
-    assert any(d.year == 2026 for d in got) and any(d.year == 2027 for d in got)
+    assert any(d.year == 2026 for d in got)
+    assert any(d.year == 2027 for d in got)
 
 
 def test_both_ends_of_a_break_are_off_and_the_days_beside_it_are_on():
@@ -134,7 +135,8 @@ def test_laying_out_twice_changes_nothing():
     first = plan(moves={w(2): w(2) + timedelta(days=2)})
     again = plan(existing=first.rows)
     assert again.rows == first.rows
-    assert again.moves_dropped == 0 and again.undone_moves == ()
+    assert again.moves_dropped == 0
+    assert again.undone_moves == ()
 
 
 def test_dates_up_to_today_are_the_record_whatever_changes():
@@ -148,7 +150,8 @@ def test_dates_up_to_today_are_the_record_whatever_changes():
         today=today,
     )
     assert changed.rows[:3] == first.rows[:3]
-    assert all(r.pattern_date > today and r.exam_paper == "Paper 4" for r in changed.rows[3:])
+    assert all(r.pattern_date > today for r in changed.rows[3:])
+    assert {r.exam_paper for r in changed.rows[3:]} == {"Paper 4"}
 
 
 def test_saving_later_still_counts_the_weeks_from_the_start():
@@ -170,7 +173,8 @@ def test_moving_one_date_changes_no_other_row():
     assert {d: r for d, r in by_day(after).items() if d != w(1)} == {
         d: r for d, r in by_day(before).items() if d != w(1)
     }
-    assert by_day(after)[w(1)].moved and not by_day(after)[w(2)].moved
+    assert by_day(after)[w(1)].moved
+    assert not by_day(after)[w(2)].moved
 
 
 @pytest.mark.parametrize(
@@ -200,7 +204,8 @@ def test_a_date_moved_again_with_the_new_pattern_is_not_counted_as_dropped():
 def test_the_same_pattern_keeps_the_moved_dates():
     moved = plan(moves={w(2): w(2) + timedelta(days=1)})
     layout = plan(existing=moved.rows, saved_pattern=WEEKLY)
-    assert layout.rows == moved.rows and layout.moves_dropped == 0
+    assert layout.rows == moved.rows
+    assert layout.moves_dropped == 0
 
 
 def test_unticking_a_paper_keeps_the_moved_date_and_gives_it_the_next_ticked_paper():
@@ -280,14 +285,16 @@ def test_no_ticked_paper_left_removes_what_is_ahead_and_keeps_the_record():
     ],
 )
 def test_a_move_outside_the_plan_is_refused_in_plain_words(target, today, says):
+    moves = {w(1): target}
     with pytest.raises(MoveRefused, match=says):
-        plan(moves={w(1): target}, today=today)
+        plan(moves=moves, today=today)
 
 
 def test_a_mistyped_year_is_refused_even_when_there_is_no_exam_to_stop_at():
     row = PlannedPaper(w(1), w(1), "Paper 9")
+    mistyped = date(9999, 12, 31)
     with pytest.raises(MoveRefused, match="too far away"):
-        check_move(row, date(9999, 12, 31), None, MON, BEFORE, in_pattern=True)
+        check_move(row, mistyped, None, MON, BEFORE, in_pattern=True)
     check_move(row, w(60), None, MON, BEFORE, in_pattern=True)
 
 
@@ -297,8 +304,9 @@ def test_the_day_before_the_exam_the_start_and_today_are_all_allowed():
 
 
 def test_a_move_for_a_day_the_plan_does_not_have_is_refused():
+    moves = {w(1) + timedelta(days=1): w(2)}
     with pytest.raises(MoveRefused, match="The dates have changed"):
-        plan(moves={w(1) + timedelta(days=1): w(2)})
+        plan(moves=moves)
 
 
 def test_sending_a_saved_move_again_is_not_a_new_move():
@@ -311,9 +319,10 @@ def test_sending_a_saved_move_again_is_not_a_new_move():
 
 def test_moving_back_to_its_own_day_undoes_a_move_unless_that_day_is_now_a_break():
     row = PlannedPaper(w(2), w(3) + timedelta(days=1), "Paper 2")
-    check_move(row, w(2), P2.exam_date, MON, BEFORE, in_pattern=True)
+    own_day = w(2)
+    check_move(row, own_day, P2.exam_date, MON, BEFORE, in_pattern=True)
     with pytest.raises(MoveRefused, match="That day is not in the plan any more"):
-        check_move(row, w(2), P2.exam_date, MON, BEFORE, in_pattern=False)
+        check_move(row, own_day, P2.exam_date, MON, BEFORE, in_pattern=False)
 
 
 # --- the limit -----------------------------------------------------------------
@@ -335,7 +344,8 @@ def test_a_date_typed_centuries_away_is_over_the_limit_without_walking_every_day
     papers = (ExamPaper("Paper 2", date(9999, 12, 31)),)
     layout = plan(pattern=Pattern(MON, (0,), 4), papers=papers)
     # Five years of every fourth Monday, not two hundred of them.
-    assert layout.over_limit and len(layout.rows) == 66
+    assert layout.over_limit
+    assert len(layout.rows) == 66
 
 
 # --- start_options -------------------------------------------------------------

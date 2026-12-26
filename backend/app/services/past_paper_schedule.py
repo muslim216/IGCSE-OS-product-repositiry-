@@ -225,24 +225,30 @@ def lay_out(
                 undone.append(lost)
             if row is None:
                 continue
-        target = moves.get(day, row.scheduled_date)
-        # The saved day sent again is not a new move, so it is not checked as one.
-        if target != row.scheduled_date:
-            exam = exams.get(row.exam_paper)
-            check_move(
-                row,
-                target,
-                exam.exam_date if exam else None,
-                pattern.start,
-                today,
-                in_pattern=day in fresh,
-            )
-            row = PlannedPaper(day, target, row.exam_paper)
+        row = _moved(row, moves.get(day), exams, pattern.start, today, in_pattern=day in fresh)
         rows.append(row)
         previous = row.exam_paper
 
     over = cut or len(rows) > MAX_PLANNED
     return Layout(_first(rows, records), dropped, tuple(undone), over)
+
+
+def _moved(
+    row: PlannedPaper,
+    target: date | None,
+    exams: Mapping[str, ExamPaper],
+    start: date,
+    today: date,
+    *,
+    in_pattern: bool,
+) -> PlannedPaper:
+    """`row` on the day the tutor picked now, if they did. The saved day sent again
+    is not a new move, so it is not checked as one."""
+    if target is None or target == row.scheduled_date:
+        return row
+    exam = exams.get(row.exam_paper)
+    check_move(row, target, exam.exam_date if exam else None, start, today, in_pattern=in_pattern)
+    return PlannedPaper(row.pattern_date, target, row.exam_paper)
 
 
 def _deal(
