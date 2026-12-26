@@ -7,6 +7,7 @@ from sqlalchemy import select
 
 from app.db import async_session
 from app.models import Job, JobStatus, Submission
+from tests.factories import as_opened
 from tests.test_auto_marking import _confident_result, _submit, assignment_all_scheme  # noqa: F401
 
 
@@ -70,7 +71,9 @@ async def test_finalizing_an_already_auto_finalized_submission_does_not_queue_a_
     )
 
     second = await client.post(
-        f"/api/v1/submissions/{submission_id}/finalize", headers=tutor["headers"]
+        f"/api/v1/submissions/{submission_id}/finalize",
+        params=await as_opened(client, tutor["headers"], submission_id),
+        headers=tutor["headers"],
     )
     assert second.status_code == 200
 
@@ -110,7 +113,9 @@ async def test_a_finalize_during_a_running_job_queues_again_so_the_tags_match(
         await session.commit()
 
     second = await client.post(
-        f"/api/v1/submissions/{submission_id}/finalize", headers=tutor["headers"]
+        f"/api/v1/submissions/{submission_id}/finalize",
+        params=await as_opened(client, tutor["headers"], submission_id),
+        headers=tutor["headers"],
     )
     assert second.status_code == 200
 

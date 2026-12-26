@@ -16,6 +16,7 @@ from app.services.ai import AIKeyMissingError
 from app.services.marking import ALREADY_MARKING, NOT_RETRYABLE
 from app.workers.jobs import process_one_job
 from tests.conftest import PNG_BYTES
+from tests.factories import as_opened
 from tests.redo_world import _colleague_headers, _headers_for
 from tests.test_auto_marking import _confident_result, assignment_all_scheme  # noqa: F401
 from tests.test_past_papers import _log_attempt, past_paper  # noqa: F401
@@ -235,6 +236,7 @@ async def test_marks_the_tutor_already_entered_survive_the_retry(
     first = detail.json()["marks"][0]
     saved = await client.put(
         f"{API}/submissions/{failed_attempt}/marks",
+        params=await as_opened(client, tutor["headers"], failed_attempt),
         json=[{"question_id": first["question_id"], "final_marks": 1, "final_feedback": "Mine."}],
         headers=tutor["headers"],
     )

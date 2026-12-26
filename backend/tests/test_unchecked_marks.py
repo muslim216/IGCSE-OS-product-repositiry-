@@ -9,7 +9,7 @@ import pytest
 
 from app.workers.jobs import process_one_job
 from tests.conftest import PNG_BYTES
-from tests.factories import register_parent
+from tests.factories import as_opened, register_parent
 from tests.test_auto_marking import _confident_result, assignment_all_scheme  # noqa: F401
 from tests.test_custom_criteria import _second_student
 from tests.test_mocks import _marking_double, mock_paper  # noqa: F401
@@ -32,7 +32,9 @@ async def _hand_in(client, url: str, student) -> int:
 
 async def _return(client, tutor, submission_id: int) -> None:
     resp = await client.post(
-        f"{API}/submissions/{submission_id}/finalize", headers=tutor["headers"]
+        f"{API}/submissions/{submission_id}/finalize",
+        params=await as_opened(client, tutor["headers"], submission_id),
+        headers=tutor["headers"],
     )
     assert resp.status_code == 200, resp.text
 
@@ -173,6 +175,9 @@ async def test_returned_marks_cannot_be_saved_over(
 
     late = await client.put(
         f"{API}/submissions/{homework}/marks",
+        # Opened after it was returned, so the page is up to date: it is refused
+        # because the work has gone back, not for being old.
+        params=await as_opened(client, tutor["headers"], homework),
         json=[
             {"question_id": m["question_id"], "final_marks": 0, "final_feedback": "Late"}
             for m in marks
@@ -181,6 +186,7 @@ async def test_returned_marks_cannot_be_saved_over(
     )
 
     assert late.status_code == 409, late.text
+    assert "out of date" not in late.text
     seen = await client.get(
         f"{API}/assignments/{assignment_all_scheme}/my-submission", headers=student["headers"]
     )

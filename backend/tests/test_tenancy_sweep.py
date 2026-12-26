@@ -328,6 +328,9 @@ BODIES: dict[tuple[str, str], dict] = {
     },
 }
 
+#: The two writes that name the version of the work they are for (T-154).
+MARKS_THE_WORK = re.compile(r"/submissions/(\d+)/(?:marks|finalize)")
+
 #: Routes with an integer path parameter this sweep cannot call as a foreign
 #: workspace, each with the reason. Keyed by (METHOD, path-template).
 UNRESOLVED: dict[tuple[str, str], str] = {}
@@ -1291,12 +1294,28 @@ async def test_every_route_refuses_another_workspace(client, workspaces, capsys)
     leaks, unlisted, controls = [], [], {}
     refusals, control_refusals, silent_200_seen = set(), set(), set()
 
+    async def version_of(submission_id):
+        """The version a submission's own tutor is given."""
+        for ws in workspaces:
+            opened = await client.get(
+                f"{PREFIX}/submissions/{submission_id}", headers=ws["tutor"]["headers"]
+            )
+            if opened.status_code == 200:
+                return {"version": opened.json()["version"]}
+        return {}
+
     async def call(who_ws, who, req):
         stats["calls"] += 1
+        query = req["query"]
+        if marking := MARKS_THE_WORK.fullmatch(req["path"]):
+            # The right version for whoever's submission this is, so an attack is
+            # refused for whose row it is and never for a stale page, and the
+            # owner's own call can succeed.
+            query = {**query, **await version_of(marking[1])}
         return await client.request(
             req["method"],
             PREFIX + req["path"],
-            params=req["query"],
+            params=query,
             json=req["json"],
             data=req["data"],
             files=req["files"],

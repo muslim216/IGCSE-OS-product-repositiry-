@@ -3,6 +3,7 @@ read/unread table."""
 
 from app.workers.jobs import process_one_job
 from tests.conftest import PNG_BYTES
+from tests.factories import as_opened
 
 # Reuse the homework fixtures rather than rebuilding a tutor/group/student.
 
@@ -84,8 +85,17 @@ async def test_a_student_sees_their_marked_work_not_the_tutor_queue(
         {"question_id": m["question_id"], "final_marks": 1, "final_feedback": "ok"}
         for m in detail.json()["marks"]
     ]
-    await client.put(f"/api/v1/submissions/{sid}/marks", json=marks, headers=tutor["headers"])
-    await client.post(f"/api/v1/submissions/{sid}/finalize", headers=tutor["headers"])
+    await client.put(
+        f"/api/v1/submissions/{sid}/marks",
+        params=await as_opened(client, tutor["headers"], sid),
+        json=marks,
+        headers=tutor["headers"],
+    )
+    await client.post(
+        f"/api/v1/submissions/{sid}/finalize",
+        params=await as_opened(client, tutor["headers"], sid),
+        headers=tutor["headers"],
+    )
 
     body = (await client.get("/api/v1/me/activity", headers=student["headers"])).json()
     assert body["count"] == 1
