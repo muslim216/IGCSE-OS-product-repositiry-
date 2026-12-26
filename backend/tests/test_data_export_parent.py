@@ -19,6 +19,7 @@ from app.models import (
     EvidenceSource,
     FactorConfidence,
     FactorEvaluation,
+    ParentLinkRemoval,
     QuestionMark,
     ReadinessFactor,
     ReadinessSnapshot,
@@ -26,10 +27,11 @@ from app.models import (
     Submission,
     SubmissionStatus,
     User,
+    UserRole,
 )
 from app.schemas.homework import StudentMarkRow
 from app.services import data_export
-from tests.factories import register_parent
+from tests.factories import org_id, register_parent
 from tests.redo_world import (  # noqa: F401  (fixtures and helpers)
     API,
     _carry_rows,
@@ -484,6 +486,7 @@ async def test_a_parents_file_builds_from_a_record_of_an_unexpected_shape(homewo
         (
             {
                 "submission": done,
+                "marks": [{"id": 3, "question": "text"}],
                 "work": "text",
                 "files": {"id": 1},
                 "evidence": "text",
@@ -492,6 +495,7 @@ async def test_a_parents_file_builds_from_a_record_of_an_unexpected_shape(homewo
             },
             {
                 "submission": {"status": "marked"},
+                "marks": [{"id": 3, "question": None}],
                 "work": None,
                 "files": [],
                 "evidence": [],
@@ -544,6 +548,39 @@ async def test_a_parents_file_builds_from_a_record_of_an_unexpected_shape(homewo
         await session.commit()
     records = [r["record"] for r in (await _tables(a))["attempt_redos"]]
     assert records[1:] == [expected for _, expected in shapes]
+
+
+@pytest.mark.parametrize(
+    ("role", "copy"),
+    [
+        (None, "parent"),
+        (UserRole.parent, "parent"),
+        (UserRole.tutor, "full"),
+        (UserRole.admin, "full"),
+    ],
+)
+def test_only_a_tutor_or_an_admin_gets_the_full_copy(role, copy):
+    """`None` is somebody whose account has gone since they asked."""
+    assert data_export.audience_for(role and User(role=role)) == copy
+
+
+async def test_neither_copy_names_the_other_adults_of_an_ended_parent_link(homework_attempt):
+    a = homework_attempt
+    async with async_session() as session:
+        session.add(
+            ParentLinkRemoval(
+                organization_id=await org_id(session),
+                link_id=71,
+                parent_id=a.tutor["user"]["id"],
+                student_id=a.student["user"]["id"],
+                removed_by_id=a.tutor["user"]["id"],
+                removed_by_role=UserRole.tutor,
+            )
+        )
+        await session.commit()
+    for audience in ("parent", "full"):
+        (row,) = (await _tables(a, audience))["parent_link_removals"]
+        assert set(row) == {"created_at", "removed_by_role"}
 
 
 # ---- every table and column is decided ---------------------------------------

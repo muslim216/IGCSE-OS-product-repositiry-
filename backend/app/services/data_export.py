@@ -534,11 +534,14 @@ def _keep(row: dict, names: tuple[str, ...]) -> dict:
     return {name: value for name, value in row.items() if name in names}
 
 
+def _named(value: object, names: tuple[str, ...]) -> dict | None:
+    """The named fields of a stored value, or None when it is not the shape expected."""
+    return _keep(value, names) if isinstance(value, dict) else None
+
+
 def _keep_columns(table: str, row: object) -> dict | None:
     """One row of `table`, live or inside a redo record, with a parent's columns."""
-    if not isinstance(row, dict):
-        return None
-    return _keep(row, (*PARENT_COLUMNS[table], "self_declared"))
+    return _named(row, (*PARENT_COLUMNS[table], "self_declared"))
 
 
 def _submission_for_parent(row: dict) -> dict:
@@ -569,8 +572,8 @@ def _list_for_parent(table: str, rows: object) -> list[dict]:
 
 def _redo_mark(mark: dict, names: tuple[str, ...]) -> dict:
     kept = _keep(mark, names)
-    if isinstance(kept.get("question"), dict):
-        kept["question"] = _keep(kept["question"], _REDO_QUESTION)
+    if "question" in kept:
+        kept["question"] = _named(kept["question"], _REDO_QUESTION)
     if "remark_request" in kept:
         kept["remark_request"] = _keep_columns("remark_requests", kept["remark_request"])
     return kept
@@ -589,7 +592,7 @@ def _redo_for_parent(redo: dict) -> dict:
     if "submission" in kept:
         kept["submission"] = _submission_for_parent(submission)
     if "work" in kept:
-        kept["work"] = _keep(kept["work"], _REDO_WORK) if isinstance(kept["work"], dict) else None
+        kept["work"] = _named(kept["work"], _REDO_WORK)
     for name, table in (("files", "submission_files"), ("evidence", "evidence")):
         if name in kept:
             kept[name] = _list_for_parent(table, kept[name])
