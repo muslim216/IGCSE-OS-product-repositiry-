@@ -219,13 +219,17 @@ test("a date moved in the preview is marked, keeps focus, and is saved with the 
 });
 
 /** Asks to move Monday 1 February to the 4th, and holds the server's answer. */
-async function moveHeld() {
+async function moveHeld(...alsoOn: string[]) {
   let answerNow!: () => void;
   await openSaved((body) =>
     body.moves.length > 0
       ? new Promise<Response>((give) => (answerNow = () => give(answerPreview(body))))
       : answerPreview(body),
   );
+  for (const day of alsoOn) {
+    press(day);
+    await screen.findByRole("button", { name: new RegExp(`^${day.slice(0, 3)} .*, move`) });
+  }
   press(/^Mon 1 Feb, move/);
   fireEvent.change(screen.getByLabelText("New date for this Paper 2 past paper"), {
     target: { value: "2027-02-04" },
@@ -238,11 +242,17 @@ async function moveHeld() {
 test("Save waits for a move the server has not answered yet, or it would be lost", async () => {
   const answerNow = await moveHeld();
   expect(saveButton()).toBeDisabled();
-  // Nor can a second date be moved: it would be worked out without the first.
-  for (const date of screen.getAllByRole("button", { name: /, move/ })) expect(date).toBeDisabled();
   await answerNow();
   expect(await screen.findByRole("button", { name: /^Thu 4 Feb, move/ })).toBeInTheDocument();
   await waitFor(() => expect(saveButton()).toBeEnabled());
+});
+
+test("a second date waits for the first, or it would be worked out without it", async () => {
+  const answerNow = await moveHeld("Friday");
+  const friday = () => screen.getByRole("button", { name: /^Fri 5 Feb, move/ });
+  expect(friday()).toBeDisabled();
+  await answerNow();
+  await waitFor(() => expect(friday()).toBeEnabled());
 });
 
 test("a move is dropped when a choice changed meanwhile, even one put back since", async () => {
