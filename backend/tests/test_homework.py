@@ -2,6 +2,7 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 
+from app.config import get_settings
 from app.db import async_session
 from app.models import (
     AssignmentQuestion,
@@ -40,6 +41,7 @@ async def fake_marking(session, submission):
             mark.final_marks = 1
             mark.final_feedback = "Half right"
             mark.auto_finalized = True
+            mark.needs_review = not get_settings().marking_auto_finalize
         else:
             mark.ai_marks = None
             mark.ai_confidence = MarkConfidence.unsure
@@ -215,7 +217,7 @@ async def test_full_marking_lifecycle(client, tutor, student, published_assignme
     assert marks[0]["ai_marks"] == 1
     assert marks[0]["ai_confidence"] == "high"
     assert marks[0]["auto_finalized"] is True
-    assert marks[0]["needs_review"] is False
+    assert marks[0]["needs_review"] is True  # until the tutor agrees
     assert marks[1]["ai_marks"] is None
     assert marks[1]["ai_confidence"] == "unsure"
     assert marks[1]["needs_review"] is True
@@ -346,6 +348,7 @@ async def test_resubmission_before_any_mark_is_final_replaces_the_attempt(
     assert subs.json()[0]["status"] == "submitted"
 
 
+@pytest.mark.usefixtures("marks_count_at_once")
 async def test_resubmission_is_refused_once_one_question_has_a_final_mark(
     client, tutor, student, published_assignment, monkeypatch
 ):
@@ -386,6 +389,7 @@ async def test_resubmission_is_refused_once_one_question_has_a_final_mark(
     assert sorted(after, key=str) == sorted(finals, key=str)
 
 
+@pytest.mark.usefixtures("marks_count_at_once")
 async def test_a_tutor_rule_that_overrode_the_scheme_is_recorded_and_still_counts(
     client, tutor, student, published_assignment, monkeypatch, fake_ai
 ):
@@ -623,6 +627,7 @@ async def test_a_re_mark_replaces_a_stale_conflict_rather_than_keeping_it(
     assert q1["scheme_conflict"] is None
 
 
+@pytest.mark.usefixtures("marks_count_at_once")
 async def test_ai_marking_clamps_marks_and_enforces_mark_scheme_rule(
     client, tutor, student, published_assignment, monkeypatch, fake_ai
 ):
@@ -680,6 +685,7 @@ async def test_ai_marking_clamps_marks_and_enforces_mark_scheme_rule(
     assert q2_mark["needs_review"] is True
 
 
+@pytest.mark.usefixtures("marks_count_at_once")
 async def test_ai_marking_handles_question_missing_from_ai_response(
     client, tutor, student, group, monkeypatch, fake_ai
 ):

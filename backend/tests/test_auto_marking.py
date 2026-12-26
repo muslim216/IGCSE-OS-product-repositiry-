@@ -97,6 +97,7 @@ async def _submit(client, aid, student):  # noqa: F811
     assert await process_one_job() is True
 
 
+@pytest.mark.usefixtures("marks_count_at_once")
 async def test_confident_scheme_backed_marks_auto_finalize_with_no_tutor_action(
     client,
     tutor,
@@ -127,6 +128,7 @@ async def test_confident_scheme_backed_marks_auto_finalize_with_no_tutor_action(
     assert queue.json() == []
 
 
+@pytest.mark.usefixtures("marks_count_at_once")
 async def test_auto_finalizing_enqueues_a_class_narrative_refresh(
     client,
     tutor,
@@ -154,6 +156,7 @@ async def test_auto_finalizing_enqueues_a_class_narrative_refresh(
     )
 
 
+@pytest.mark.usefixtures("marks_count_at_once")
 async def test_auto_finalized_marks_become_readiness_evidence(
     client,
     tutor,
@@ -215,6 +218,7 @@ async def test_auto_finalized_marks_become_readiness_evidence(
         assert (await session.scalar(select(Evidence))) is not None
 
 
+@pytest.mark.usefixtures("marks_count_at_once")
 async def test_a_low_confidence_mark_goes_to_review_even_with_a_scheme(
     client,
     tutor,
@@ -236,6 +240,7 @@ async def test_a_low_confidence_mark_goes_to_review_even_with_a_scheme(
     assert queue[0]["student_name"] == "Sara"
 
 
+@pytest.mark.usefixtures("marks_count_at_once")
 async def test_a_no_scheme_question_is_marked_but_flagged_unsure(
     client,
     tutor,
@@ -287,6 +292,7 @@ async def test_a_no_scheme_question_is_marked_but_flagged_unsure(
     assert no_scheme["needs_review"] is True
 
 
+@pytest.mark.usefixtures("marks_count_at_once")
 async def test_finalize_only_needs_the_unsure_questions_resolved(
     client,
     tutor,
@@ -343,6 +349,7 @@ async def test_finalize_only_needs_the_unsure_questions_resolved(
     assert final.json()["status"] == "finalized"
 
 
+@pytest.mark.usefixtures("marks_count_at_once")
 async def test_overriding_a_mark_that_already_counted_is_audited(
     client,
     tutor,
@@ -385,6 +392,7 @@ async def test_overriding_a_mark_that_already_counted_is_audited(
     assert entries[0]["reason"] is None
 
 
+@pytest.mark.usefixtures("marks_count_at_once")
 async def test_setting_a_mark_for_the_first_time_is_not_an_override(
     client,
     tutor,
@@ -438,6 +446,7 @@ async def test_setting_a_mark_for_the_first_time_is_not_an_override(
         assert (await session.scalar(select(MarkOverrideAudit))) is None
 
 
+@pytest.mark.usefixtures("marks_count_at_once")
 async def test_a_student_can_contest_an_auto_finalized_mark_once(
     client,
     tutor,
@@ -484,6 +493,7 @@ async def test_a_student_can_contest_an_auto_finalized_mark_once(
     assert again.status_code == 409
 
 
+@pytest.mark.usefixtures("marks_count_at_once")
 async def test_resolving_a_remark_request_closes_and_audits_it(
     client,
     tutor,
@@ -638,6 +648,7 @@ async def test_a_student_cannot_see_the_review_queue(client, tutor, student):  #
     assert resp.status_code == 403
 
 
+@pytest.mark.usefixtures("marks_count_at_once")
 async def test_resubmission_is_blocked_once_marks_have_counted(
     client,
     tutor,
@@ -660,6 +671,7 @@ async def test_resubmission_is_blocked_once_marks_have_counted(
     assert resp.status_code == 409
 
 
+@pytest.mark.usefixtures("marks_count_at_once")
 async def test_a_remark_request_does_not_reopen_the_upload(
     client,
     tutor,
@@ -717,6 +729,7 @@ async def test_a_remark_request_does_not_reopen_the_upload(
         assert (await session.scalar(select(RemarkRequest))).status == RemarkRequestStatus.open
 
 
+@pytest.mark.usefixtures("marks_count_at_once")
 async def test_pages_replaced_while_being_marked_are_marked_fresh(
     client,
     tutor,
@@ -775,6 +788,7 @@ async def test_pages_replaced_while_being_marked_are_marked_fresh(
     assert submission.ai_error is None
 
 
+@pytest.mark.usefixtures("marks_count_at_once")
 async def test_a_failure_on_replaced_pages_does_not_mark_the_replacement_failed(
     client,
     tutor,
@@ -864,7 +878,7 @@ def test_marks_wait_for_a_tutor_unless_auto_finalize_is_switched_on():
     assert Settings.model_fields["marking_auto_finalize"].default is False
 
 
-async def test_with_auto_finalize_off_a_confident_mark_waits_for_the_tutor(
+async def test_a_confident_mark_waits_for_the_tutor(
     client,
     tutor,
     student,
@@ -872,9 +886,6 @@ async def test_with_auto_finalize_off_a_confident_mark_waits_for_the_tutor(
     monkeypatch,
     fake_ai,  # noqa: F811
 ):
-    from app.config import get_settings
-
-    monkeypatch.setattr(get_settings(), "marking_auto_finalize", False)
     monkeypatch.setattr("app.services.marking.structured_complete", fake_ai(_confident_result()))
     await _submit(client, assignment_all_scheme, student)
 
@@ -927,7 +938,7 @@ async def test_with_auto_finalize_off_a_confident_mark_waits_for_the_tutor(
     assert remark.status_code == 409
 
 
-async def test_with_auto_finalize_off_one_finalize_accepts_the_ai_marks(
+async def test_one_finalize_accepts_the_ai_marks(
     client,
     tutor,
     student,
@@ -935,9 +946,6 @@ async def test_with_auto_finalize_off_one_finalize_accepts_the_ai_marks(
     monkeypatch,
     fake_ai,  # noqa: F811
 ):
-    from app.config import get_settings
-
-    monkeypatch.setattr(get_settings(), "marking_auto_finalize", False)
     monkeypatch.setattr("app.services.marking.structured_complete", fake_ai(_confident_result()))
     await _submit(client, assignment_all_scheme, student)
     sid = (

@@ -223,6 +223,7 @@ async def test_rules_do_not_leak_into_the_subject_list(client, tutor, subject_id
     assert all("marking_rules" not in s for s in listed)
 
 
+@pytest.mark.usefixtures("marks_count_at_once")
 async def test_marking_now_reads_them_and_av_25_is_still_untouched(client, tutor, subject_id):
     """Task 2.6 shipped this asserting *nothing* read the rules yet. Task 3.2's
     assembler (`E16`) does, so it is turned round rather than deleted.
