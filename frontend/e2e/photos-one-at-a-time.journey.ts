@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { HANDED_IN, makeClassroom, photos, signIn } from "./setup";
+import { expectPages, HANDED_IN, makeClassroom, openToReview, photos, signIn } from "./setup";
 
 // How a phone's camera hands photos over: one at a time.
 test("three photos added one at a time all reach the tutor", async ({ browser, request }) => {
@@ -30,15 +30,7 @@ test("three photos added one at a time all reach the tutor", async ({ browser, r
   await student.getByRole("button", { name: "Submit work" }).click();
   await expect(student.getByText(HANDED_IN)).toBeVisible();
 
-  const review = tutor.getByRole("link", { name: `Review ${room.studentName}'s work` });
-  await expect(async () => {
-    await tutor.reload();
-    await expect(review).toBeVisible({ timeout: 2_000 });
-  }).toPass({ timeout: 60_000 });
-  await review.click();
+  await openToReview(tutor, room.studentName);
   // The page added by mistake was taken out; the rest are all there, in order.
-  await expect(tutor.getByRole("figure")).toHaveCount(3);
-  for (const n of [1, 2, 3]) {
-    await expect(tutor.getByRole("figure").nth(n - 1)).toContainText(`answers-${n}`);
-  }
+  await expectPages(tutor, ["answers-1", "answers-2", "answers-3"]);
 });

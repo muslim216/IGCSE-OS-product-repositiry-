@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { HANDED_IN, makeClassroom, photos, signIn } from "./setup";
+import { expectPages, HANDED_IN, makeClassroom, openToReview, photos, signIn } from "./setup";
 
 test("a student who leaves before handing in finds their work where they left it", async ({
   browser,
@@ -33,4 +33,9 @@ test("a student who leaves before handing in finds their work where they left it
   await expect(student.getByText("2 files added")).toBeVisible();
   await student.getByRole("button", { name: "Submit work" }).click();
   await expect(student.getByText(HANDED_IN)).toBeVisible();
+
+  // Kept on the page is not enough: the photos and the words are what was sent.
+  await openToReview(tutor, room.studentName);
+  await expectPages(tutor, ["answers-1", "answers-2"]);
+  await expect(tutor.getByText("Isotopes are atoms")).toBeVisible();
 });
