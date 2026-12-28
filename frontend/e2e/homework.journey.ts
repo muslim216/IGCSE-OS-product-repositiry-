@@ -1,9 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { answerTo, makeClassroom, photos, pictureBytes, signIn } from "./setup";
-
-/** What the student's page says of work that has arrived: still waiting, or being
-    marked. When it was sent is said beside it, so neither is at the start. */
-const HANDED_IN = /Submitted \d|Your work is in/;
+import { answerTo, HANDED_IN, makeClassroom, photos, pictureBytes, signIn } from "./setup";
 
 test("homework goes out, comes back in, and is returned with the tutor's marks", async ({
   browser,

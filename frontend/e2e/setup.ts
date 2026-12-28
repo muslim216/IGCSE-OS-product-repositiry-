@@ -8,6 +8,10 @@ import {
 
 export const PASSWORD = "journey-password-1";
 
+/** What the student's page says of work that has arrived: still waiting, or being
+    marked. When it was sent is said beside it, so neither is at the start. */
+export const HANDED_IN = /Submitted \d|Your work is in/;
+
 export interface Classroom {
   groupId: number;
   tutorEmail: string;
