@@ -53,6 +53,7 @@ def _marks(request: dict) -> MarkingResult:
     return MarkingResult(
         questions=[
             QuestionMarkDraft(
+                item=1,
                 number="1",
                 transcription=read,
                 proposed_marks=3,
@@ -60,6 +61,7 @@ def _marks(request: dict) -> MarkingResult:
                 confidence="high",
             ),
             QuestionMarkDraft(
+                item=2,
                 number="2",
                 transcription=read,
                 proposed_marks=1,
