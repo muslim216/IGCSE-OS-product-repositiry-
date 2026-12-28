@@ -11,11 +11,13 @@ import {
   type StudentMarkRow,
 } from "../api/homework";
 import { ApiError } from "../api/client";
+import { useMyTimezone } from "../auth/AuthContext";
 import { Button, Field, FileInput, Textarea, UploadStatus } from "../components/controls";
 import { useFocusSubmitOnFailure, useUpload } from "../lib/photoUpload";
 import { isAbort } from "../lib/uploadRefused";
 import { ErrorState, NotFoundState, PageHeader, PageSkeleton } from "../components/page";
 import { SectionCard } from "../components/ui";
+import { formatDateTime } from "../lib/dates";
 import { friendlyError } from "../lib/errors";
 import { useMarkingRefetchInterval } from "../lib/markingPoll";
 import { useUnsentWork } from "../lib/unsentWork";
@@ -31,6 +33,7 @@ export default function SubmitHomeworkPage() {
 
 function SubmitHomework({ id }: Readonly<{ id: number }>) {
   const queryClient = useQueryClient();
+  const myZone = useMyTimezone();
 
   const markingRefetch = useMarkingRefetchInterval(id);
   const view = useQuery({
@@ -101,6 +104,7 @@ function SubmitHomework({ id }: Readonly<{ id: number }>) {
   }
   const v = view.data;
   const subject = assignment?.subject_name;
+  const sentAt = v.submitted_at && formatDateTime(v.submitted_at, myZone);
 
   if (v.status === "marked") {
     return (
@@ -129,7 +133,7 @@ function SubmitHomework({ id }: Readonly<{ id: number }>) {
           <h2 className="avora-label">Question by question</h2>
           {v.marks.map((m) => (
             <MarkedQuestion
-              key={m.number}
+              key={m.question_id}
               submissionId={v.submission_id}
               mark={m}
               assignmentId={id}
@@ -160,8 +164,9 @@ function SubmitHomework({ id }: Readonly<{ id: number }>) {
         >
           <Clock aria-hidden className="mt-0.5 h-4 w-4 shrink-0" />
           <p>
-            Your work is in and is being marked. Your marks and feedback will show here when
-            they&apos;re ready. You can leave this page and come back later.
+            {sentAt && `Sent ${sentAt}. `}Your work is in and is being marked. Your marks and
+            feedback will show here when they&apos;re ready. You can leave this page and come back
+            later.
           </p>
         </div>
       ) : (
@@ -170,8 +175,8 @@ function SubmitHomework({ id }: Readonly<{ id: number }>) {
             <output className="flex gap-3 rounded-xl border border-line bg-ok-100 p-4 text-sm text-ok-700">
               <CheckCircle2 aria-hidden className="mt-0.5 h-4 w-4 shrink-0" />
               <span>
-                Submitted. You can send it again before it&apos;s marked. That replaces everything
-                you sent, so add every page.
+                Submitted{sentAt && ` ${sentAt}`}. You can send it again before it&apos;s marked.
+                That replaces everything you sent, so add every page.
               </span>
             </output>
           )}

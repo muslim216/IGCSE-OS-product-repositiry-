@@ -6,8 +6,9 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, expect, test, vi } from "vitest";
 import StudentDetailPage from "../tutor/StudentDetailPage";
 
-/* The student page is a short summary and four tabs (T-041). Every control the
-   old single page offered must still exist, in the tab the design gives it. */
+/* One student's page: Summary, All work and Notes, with the account and its
+   destructive controls behind a button in the header (T-137). Every control the
+   four-tab page offered must still exist, and its links must still land. */
 
 let calls: string[] = [];
 type Json = Record<string, unknown>;
@@ -75,6 +76,8 @@ function stub(o: StubOpts = {}) {
         return o.postSeed ? o.postSeed() : json({ seeded: 1 });
       if (url.pathname.endsWith("/erasure")) return json(null);
       if (url.pathname.endsWith("/redos")) return json(o.redos ?? []);
+      if (url.pathname.endsWith("/crm")) return json({ homework: [] });
+      if (url.pathname === "/api/v1/students") return json({ items: [], limit: 500 });
       if (url.pathname.includes("/mistakes")) return json({ analysed_questions: 0 });
       if (url.pathname.endsWith("/topics"))
         return json([{ id: 9, code: "1.1", title: "Ionic bonding" }]);
@@ -118,64 +121,84 @@ afterEach(() => vi.unstubAllGlobals());
 const key = (k: string) => fireEvent.keyDown(document.activeElement!, { key: k });
 const tab = (name: string) => screen.findByRole("tab", { name });
 const selected = () => screen.getByRole("tab", { selected: true }).textContent;
+const openAccount = () => fireEvent.click(screen.getByRole("link", { name: "Account and data" }));
+const backToSara = () => fireEvent.click(screen.getByRole("link", { name: "Back to Sara" }));
 
-test("four tabs, Progress is the default, and the summary is above them", async () => {
+test("three tabs, and Summary is the default", async () => {
   stub();
   renderPage();
   expect((await screen.findAllByRole("tab")).map((t) => t.textContent)).toEqual([
-    "Progress",
-    "Work",
+    "Summary",
+    "All work",
     "Notes",
-    "About",
   ]);
-  expect(selected()).toBe("Progress");
+  expect(selected()).toBe("Summary");
   expect(screen.getByText("Needs attention: Chemistry")).toBeInTheDocument();
-  expect(screen.getByRole("tabpanel")).toHaveAccessibleName("Progress");
+  expect(screen.getByRole("tabpanel")).toHaveAccessibleName("Summary");
 });
 
-test("?tab=about opens About and an unknown tab falls back to Progress", async () => {
+test.each([
+  ["progress", "Summary"],
+  ["summary", "Summary"],
+  ["work", "All work"],
+  ["notes", "Notes"],
+  ["junk", "Summary"],
+])("a link to ?tab=%s opens %s", async (id, label) => {
   stub();
-  const first = renderPage("/tutor/students/2?tab=about");
-  await tab("About");
-  expect(selected()).toBe("About");
-  first.unmount();
-  renderPage("/tutor/students/2?tab=junk&group=3");
-  await tab("About");
-  expect(selected()).toBe("Progress");
+  renderPage(`/tutor/students/2?tab=${id}&group=3`);
+  await tab("Summary");
+  expect(selected()).toBe(label);
+});
+
+test("?tab=about opens Account and data, with the way back to the student", async () => {
+  stub();
+  renderPage("/tutor/students/2?tab=about&group=3");
+  expect(await screen.findByRole("heading", { name: "Account and data" })).toBeInTheDocument();
+  expect(screen.queryByRole("tab")).not.toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Account and data" })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  backToSara();
+  expect(selected()).toBe("Summary");
+  expect(screen.getByTestId("loc")).toHaveTextContent("group=3");
+  // The link that was pressed is gone: focus is on the name, not on "Back to class",
+  // where a second Enter would leave the student.
+  expect(screen.getByRole("heading", { level: 1 })).toHaveFocus();
 });
 
 test("arrow keys, Home and End only move focus; Enter or a click opens the tab", async () => {
   stub();
   renderPage();
-  const progress = await tab("Progress");
-  progress.focus();
+  const summaryTab = await tab("Summary");
+  summaryTab.focus();
   key("ArrowRight");
-  expect(screen.getByRole("tab", { name: "Work" })).toHaveFocus();
-  expect(selected()).toBe("Progress");
+  expect(screen.getByRole("tab", { name: "All work" })).toHaveFocus();
+  expect(selected()).toBe("Summary");
   key("End");
-  expect(screen.getByRole("tab", { name: "About" })).toHaveFocus();
+  expect(screen.getByRole("tab", { name: "Notes" })).toHaveFocus();
   key("ArrowRight");
-  expect(progress).toHaveFocus();
+  expect(summaryTab).toHaveFocus();
   key("ArrowLeft");
-  expect(screen.getByRole("tab", { name: "About" })).toHaveFocus();
+  expect(screen.getByRole("tab", { name: "Notes" })).toHaveFocus();
   key("Home");
-  expect(progress).toHaveFocus();
-  expect(selected()).toBe("Progress");
+  expect(summaryTab).toHaveFocus();
+  expect(selected()).toBe("Summary");
   // Opening is a click, which is what Enter and Space send to a button.
   key("ArrowRight");
   fireEvent.click(document.activeElement!);
-  expect(selected()).toBe("Work");
-  expect(screen.getByRole("tab", { name: "Work" })).toHaveAttribute("tabindex", "0");
-  expect(progress).toHaveAttribute("tabindex", "-1");
+  expect(selected()).toBe("All work");
+  expect(screen.getByRole("tab", { name: "All work" })).toHaveAttribute("tabindex", "0");
+  expect(summaryTab).toHaveAttribute("tabindex", "-1");
 });
 
 test("arrowing across the tabs mounts nothing and adds no history entry", async () => {
   stub();
   renderPage();
-  const progress = await tab("Progress");
+  const summaryTab = await tab("Summary");
   await waitFor(() => expect(calls.some((c) => c.includes("/mistakes"))).toBe(true));
   const before = calls.length;
-  progress.focus();
+  summaryTab.focus();
   key("ArrowRight");
   key("ArrowRight");
   key("ArrowRight");
@@ -187,26 +210,26 @@ test("arrowing across the tabs mounts nothing and adds no history entry", async 
   expect(screen.queryByText(/Starting estimate/)).not.toBeInTheDocument();
 });
 
-test("clicking the open tab, or Progress on a bare URL, adds no history entry", async () => {
+test("clicking the open tab, or Summary on a bare URL, adds no history entry", async () => {
   stub();
   renderPage();
-  fireEvent.click(await tab("Progress"));
+  fireEvent.click(await tab("Summary"));
   expect(screen.getByTestId("visits")).toHaveTextContent("1");
   expect(screen.getByTestId("loc").textContent).toBe("");
-  fireEvent.click(screen.getByRole("tab", { name: "Work" }));
-  fireEvent.click(screen.getByRole("tab", { name: "Work" }));
+  fireEvent.click(screen.getByRole("tab", { name: "All work" }));
+  fireEvent.click(screen.getByRole("tab", { name: "All work" }));
   expect(screen.getByTestId("visits")).toHaveTextContent("2");
 });
 
 test("only the selected tab points at a panel, because the others are not rendered", async () => {
   stub();
   renderPage();
-  await tab("Progress");
-  expect(screen.getByRole("tab", { name: "Progress" })).toHaveAttribute(
+  await tab("Summary");
+  expect(screen.getByRole("tab", { name: "Summary" })).toHaveAttribute(
     "aria-controls",
-    "student-panel-progress",
+    "student-panel-summary",
   );
-  for (const n of ["Work", "Notes", "About"])
+  for (const n of ["All work", "Notes"])
     expect(screen.getByRole("tab", { name: n })).not.toHaveAttribute("aria-controls");
 });
 
@@ -217,7 +240,7 @@ test("switching tabs changes the URL and Back restores the previous tab", async 
   expect(screen.getByTestId("loc")).toHaveTextContent("tab=notes");
   expect(screen.getByTestId("loc")).toHaveTextContent("group=3");
   fireEvent.click(screen.getByRole("button", { name: "history back" }));
-  expect(selected()).toBe("Progress");
+  expect(selected()).toBe("Summary");
 });
 
 test("an unsaved note survives a switch to another tab and back", async () => {
@@ -226,14 +249,15 @@ test("an unsaved note survives a switch to another tab and back", async () => {
   fireEvent.change(await screen.findByLabelText(/What did you notice/), {
     target: { value: "needs more practice" },
   });
-  fireEvent.click(screen.getByRole("tab", { name: "About" }));
+  openAccount();
+  backToSara();
   fireEvent.click(screen.getByRole("tab", { name: "Notes" }));
   expect(screen.getByLabelText(/What did you notice/)).toHaveValue("needs more practice");
 });
 
 const DELETE = /delete/i;
 
-test("delete lives only in About, and everything the old page offered is reachable", async () => {
+test("delete lives only in Account and data, and everything the old page offered is reachable", async () => {
   stub({
     redos: [
       {
@@ -249,28 +273,47 @@ test("delete lives only in About, and everything the old page offered is reachab
     ],
   });
   renderPage();
-  await tab("Progress");
+  await tab("Summary");
   // One heading or label per section the old page offered, per tab.
   const where: Record<string, RegExp[]> = {
-    Progress: [/^Chemistry$/, /^Scored by the tutor$/, /^Attendance$/, /Mistakes in Chemistry/],
-    Work: [/Attempts set aside/, /^Reports$/],
+    Summary: [
+      /^Chemistry$/,
+      /^Recent work$/,
+      /^Contact$/,
+      /^Scored by the tutor$/,
+      /^Attendance$/,
+      /Mistakes in Chemistry/,
+    ],
+    "All work": [/^Homework$/, /Attempts set aside/, /^Reports$/],
     Notes: [/Starting estimate/, /^Observations$/, /Save estimate/, /Save observation/],
-    About: [/^Name$/, /Download this student/, /Delete/, /^Messages$/, /Linked parents/],
+  };
+  const holds = async (area: HTMLElement, patterns: RegExp[], name: string) => {
+    for (const p of patterns)
+      expect(
+        (await within(area).findAllByText(p, {}, { timeout: 2000 })).length,
+        `${name}: ${p}`,
+      ).toBeGreaterThan(0);
   };
   for (const [name, patterns] of Object.entries(where)) {
     fireEvent.click(screen.getByRole("tab", { name }));
-    const panel = screen.getByRole("tabpanel");
-    for (const p of patterns) {
-      expect(
-        (await within(panel).findAllByText(p, {}, { timeout: 2000 })).length,
-        `${name}: ${p}`,
-      ).toBeGreaterThan(0);
-    }
-    const hasDelete = within(panel).queryAllByRole("button", { name: DELETE }).length > 0;
-    expect(hasDelete, name).toBe(name === "About");
-    expect(screen.queryAllByRole("button", { name: DELETE }).length > 0, name).toBe(
-      name === "About",
+    await holds(screen.getByRole("tabpanel"), patterns, name);
+    expect(screen.queryAllByRole("button", { name: DELETE }), name).toHaveLength(0);
+    // A real link, so it is a tab stop and Enter opens it, on every tab.
+    const account = screen.getByRole("link", { name: "Account and data" });
+    account.focus();
+    expect(account, name).toHaveFocus();
+    fireEvent.click(account);
+    const area = screen.getByRole("region", { name: "Account and data" });
+    await holds(
+      area,
+      [/^Name$/, /Download this student/, /^Messages$/, /^Linked parents$/],
+      "Account and data",
     );
+    expect(
+      (await within(area).findAllByRole("button", { name: DELETE })).length,
+      name,
+    ).toBeGreaterThan(0);
+    backToSara();
   }
 });
 
@@ -284,9 +327,9 @@ test("a student that does not exist still says so", async () => {
 test("a closed tab asks for nothing", async () => {
   stub();
   renderPage();
-  await tab("Progress");
+  await tab("Summary");
   await waitFor(() => expect(calls.some((c) => c.includes("/mistakes"))).toBe(true));
-  for (const closed of ["/reports", "/redos", "/observations", "/topics", "/contacts", "/erasure"])
+  for (const closed of ["/reports", "/redos", "/observations", "/topics", "/erasure"])
     expect(
       calls.some((c) => c.includes(closed)),
       closed,
@@ -294,14 +337,15 @@ test("a closed tab asks for nothing", async () => {
   expect(calls.some((c) => c.endsWith("/parents"))).toBe(false);
 });
 
-test("a starting estimate typed in Notes survives a trip to About and back", async () => {
+test("a starting estimate typed in Notes survives a trip to Account and data and back", async () => {
   stub();
   renderPage("/tutor/students/2?tab=notes");
   const topic = await screen.findByLabelText(/Topic to estimate/);
   await screen.findAllByRole("option", { name: /Ionic bonding/ });
   fireEvent.change(topic, { target: { value: "9" } });
   fireEvent.change(screen.getByLabelText(/Estimated percentage/), { target: { value: "70" } });
-  fireEvent.click(screen.getByRole("tab", { name: "About" }));
+  openAccount();
+  backToSara();
   fireEvent.click(screen.getByRole("tab", { name: "Notes" }));
   expect(screen.getByLabelText(/Estimated percentage/)).toHaveValue(70);
   await screen.findAllByRole("option", { name: /Ionic bonding/ });
@@ -325,7 +369,8 @@ test("a slow observation save is still pending after a tab switch, so it cannot 
   await waitFor(() =>
     expect(screen.getByRole("button", { name: /Save observation/ })).toBeDisabled(),
   );
-  fireEvent.click(screen.getByRole("tab", { name: "About" }));
+  openAccount();
+  backToSara();
   fireEvent.click(screen.getByRole("tab", { name: "Notes" }));
   expect(screen.getByRole("button", { name: /Save observation/ })).toBeDisabled();
   d.resolve(json({ id: 1 }));
@@ -343,7 +388,8 @@ test("a failed observation save keeps its error for when the tutor comes back", 
   });
   fireEvent.click(screen.getByRole("button", { name: "Save observation" }));
   await screen.findByText("Could not save the observation.");
-  fireEvent.click(screen.getByRole("tab", { name: "About" }));
+  openAccount();
+  backToSara();
   fireEvent.click(screen.getByRole("tab", { name: "Notes" }));
   expect(screen.getByText("Could not save the observation.")).toBeInTheDocument();
   expect(screen.getByLabelText(/What did you notice/)).toHaveValue("needs more practice");
@@ -358,9 +404,10 @@ test("a slow estimate save stays pending across a tab switch, then says it saved
   fireEvent.change(screen.getByLabelText(/Estimated percentage/), { target: { value: "70" } });
   fireEvent.click(screen.getByRole("button", { name: "Save estimate" }));
   await waitFor(() => expect(screen.getByRole("button", { name: /Save estimate/ })).toBeDisabled());
-  fireEvent.click(screen.getByRole("tab", { name: "About" }));
+  openAccount();
   d.resolve(json({ seeded: 1 }));
   await waitFor(() => expect(calls.filter((c) => c.endsWith("/seed-readiness"))).toHaveLength(1));
+  backToSara();
   fireEvent.click(screen.getByRole("tab", { name: "Notes" }));
   expect(await screen.findByText("Estimate saved.")).toBeInTheDocument();
 });
@@ -373,7 +420,8 @@ test("a failed estimate save is still reported after a tab switch", async () => 
   fireEvent.change(screen.getByLabelText(/Estimated percentage/), { target: { value: "70" } });
   fireEvent.click(screen.getByRole("button", { name: "Save estimate" }));
   await screen.findByText("Could not save the estimate.");
-  fireEvent.click(screen.getByRole("tab", { name: "About" }));
+  openAccount();
+  backToSara();
   fireEvent.click(screen.getByRole("tab", { name: "Notes" }));
   expect(screen.getByText("Could not save the estimate.")).toBeInTheDocument();
 });
@@ -390,8 +438,8 @@ test("moving to another student starts with empty drafts", async () => {
   expect(await screen.findByLabelText(/What did you notice/)).toHaveValue("");
 });
 
-/* The summary speaks the shared readiness vocabulary (StatusBadge, the subject
-   card's grade rules, DirectionMark), never words of its own. */
+/* The facts speak the shared readiness vocabulary (StatusBadge, the subject
+   card's grade rules, DirectionMark), never words of their own. */
 const summary = () => screen.getByTestId("student-summary");
 
 test("summary keeps at risk apart from needs attention, most urgent first", async () => {
@@ -403,7 +451,7 @@ test("summary keeps at risk apart from needs attention, most urgent first", asyn
     ],
   });
   renderPage();
-  await tab("Progress");
+  await tab("Summary");
   const lines = within(summary())
     .getAllByTestId("summary-attention")
     .map((e) => e.textContent);
@@ -426,16 +474,16 @@ test("summary grade follows the subject card: failed, updating, no boundaries, n
     ],
   });
   renderPage();
-  await tab("Progress");
+  await tab("Summary");
   const line = (n: string) => within(summary()).getByTestId(`summary-subject-${n}`).textContent;
   expect(line("Failed")).toContain("Couldn't be calculated right now");
-  expect(line("Failed")).not.toContain("grade 5");
-  expect(line("Busy")).toContain("grade 5");
+  expect(line("Failed")).not.toContain("grade5");
+  expect(line("Busy")).toContain("grade5");
   expect(line("Busy")).toContain("Updating…");
-  expect(line("Unbounded")).toContain("no grade boundaries set");
-  expect(line("Unbounded")).not.toContain("no grade yet");
-  expect(line("Empty")).toContain("no grade yet");
-  expect(line("Fine")).toContain("grade 5");
+  expect(line("Unbounded")).toContain("No grade boundaries set");
+  expect(line("Unbounded")).not.toContain("No grade yet");
+  expect(line("Empty")).toContain("No grade yet");
+  expect(line("Fine")).toContain("grade5");
   expect(line("Fine")).not.toContain("Updating");
 });
 
@@ -448,7 +496,7 @@ test("summary direction is the shared mark, and absent when there is no trend", 
     ],
   });
   renderPage();
-  await tab("Progress");
+  await tab("Summary");
   const s = within(summary());
   expect(within(s.getByTestId("summary-subject-Up")).getByRole("img")).toHaveAccessibleName(
     "Trending up",
@@ -458,4 +506,13 @@ test("summary direction is the shared mark, and absent when there is no trend", 
   );
   expect(within(s.getByTestId("summary-subject-None")).queryByRole("img")).toBeNull();
   expect(summary().textContent).not.toMatch(/going up|steady|going down/);
+});
+
+test("the way back from a student opened from Students is Students", async () => {
+  stub();
+  renderPage();
+  expect(await screen.findByRole("link", { name: "Students" })).toHaveAttribute(
+    "href",
+    "/tutor/students",
+  );
 });

@@ -1,7 +1,8 @@
 """A child's data as a ZIP (launch audit P-3, part 2 of 3).
 
 `data.json` holds every row Avora keeps about one student; `files/<submission_id>/`
-holds every page they handed in. The ZIP is built on disk, never in memory
+holds every page they handed in. A parent's copy holds what the family can see on
+screen, plus their own words. The ZIP is built on disk, never in memory
 (`BE-13`), uploaded under a server-generated key (`SEC-16`), and deleted seven
 days after it is ready.
 
@@ -9,7 +10,8 @@ What is collected is a list, not a scan, so a new table is a decision rather tha
 an accident: `EXPORTED` names every table that goes in and `NOT_EXPORTED` names
 every table that holds a student key and stays out, each with its reason.
 `tests/test_data_export.py` fails on a table with a student key in neither, which
-is how the next one gets noticed.
+is how the next one gets noticed. The same goes for a parent's copy: every
+exported table is in exactly one of the three `PARENT_` sets below.
 """
 
 import asyncio
@@ -20,6 +22,7 @@ import re
 import shutil
 import tempfile
 import zipfile
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
@@ -30,6 +33,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import object_mapper
 
 from app.models import (
+    PUBLIC_STATUS,
+    SETTLED_STATUSES,
     AiUsageEvent,
     AssessmentScore,
     AttemptRedo,
@@ -59,6 +64,7 @@ from app.models import (
     ParentLinkRemoval,
     PastPaperAttempt,
     QuestionMark,
+    ReadinessFactor,
     ReadinessSnapshot,
     RemarkRequest,
     Report,
@@ -75,6 +81,9 @@ from app.models import (
     WeeklySend,
 )
 from app.services import storage
+from app.services.attempt_redo_record import questions_by_mark
+from app.services.evidence import COUNTS_FOR_READINESS
+from app.services.submission_kind import SubmissionKind, kind_of
 from app.workers.jobs import enqueue
 
 log = logging.getLogger(__name__)
@@ -98,7 +107,8 @@ class ExportLimitReached(Exception):
 #: parameters, and years of marks on one child can pass that.
 ID_CHUNK = 5000
 
-#: What a parent's copy leaves out: the tutor's private working material. The
+#: What a parent's copy leaves out: the tutor's working material, and rows that
+#: say more than a family's screens do (a mistake's severity, the AI's cost). The
 #: tutor's and an admin's copy hold everything.
 PARENT_EXCLUDED: frozenset[str] = frozenset(
     {
@@ -107,15 +117,280 @@ PARENT_EXCLUDED: frozenset[str] = frozenset(
         "tutor_observations",
         "lesson_observations",
         "mark_override_audit",
+        "mistakes",
+        "mistake_topics",
         "mistake_revision_audit",
+        "custom_criterion_score_audit",
         "ai_usage_events",
     }
 )
 
-#: Fields a parent's copy leaves out of each mark inside an `attempt_redos`
-#: record. A redo moves the tutor's mark-change rows into the record, so the
-#: record holds what `mark_override_audit` (above) is kept from a parent.
-PARENT_EXCLUDED_IN_REDO: tuple[str, ...] = ("override_audit",)
+#: In a parent's copy only for work the tutor has returned (`SETTLED_STATUSES`).
+PARENT_SETTLED_ONLY: frozenset[str] = frozenset({"question_marks"})
+
+#: In a parent's copy whatever state the work is in, trimmed to `PARENT_COLUMNS`
+#: and by the row filters in `collect`.
+PARENT_WHOLE: frozenset[str] = frozenset(
+    {
+        "student_profiles",
+        "student_subjects",
+        "lesson_attendance",
+        "submissions",
+        "submission_files",
+        "remark_requests",
+        "attempt_redos",
+        "evidence",
+        "assessment_scores",
+        "past_paper_attempts",
+        "factor_evaluations",
+        "readiness_snapshots",
+        "reports",
+        "narratives",
+        "custom_criterion_scores",
+        "mock_openings",
+        "group_members",
+        "group_removals",
+        "parent_links",
+        "parent_link_removals",
+        "meeting_participants",
+        "notifications",
+        "contact_points",
+        "notification_preferences",
+        "dismissed_prompts",
+        "weekly_sends",
+    }
+)
+
+#: Every table in a parent's copy keeps these columns only, so a new column
+#: stays out until it is added here. A mark keeps what the student's own page
+#: shows (`StudentMarkRow`) and the ids that say which question it is. Staff
+#: ids, delivery details and which model wrote a text are left out throughout.
+PARENT_COLUMNS: dict[str, tuple[str, ...]] = {
+    "student_profiles": (
+        "id",
+        "student_id",
+        "organization_id",
+        "school",
+        "year_group",
+        "parent_name",
+        "parent_email",
+        "parent_phone",
+        "updated_at",
+        "created_at",
+    ),
+    "student_subjects": ("id", "student_id", "subject_id", "target_grade", "created_at"),
+    "lesson_attendance": (
+        "id",
+        "organization_id",
+        "lesson_id",
+        "student_id",
+        "state",
+        "source",
+        "recorded_at",
+        "created_at",
+    ),
+    "submissions": (
+        "id",
+        "work_id",
+        "student_id",
+        "timed",
+        "time_taken_minutes",
+        "measured_minutes",
+        "submitted_late",
+        "attempted_at",
+        "status",
+        "typed_answer",
+        "submitted_at",
+        "finalized_at",
+        "created_at",
+    ),
+    "submission_files": ("id", "submission_id", "position", "name", "mime"),
+    "question_marks": (
+        "id",
+        "submission_id",
+        "question_id",
+        "mock_question_id",
+        "past_paper_question_id",
+        "final_marks",
+        "final_feedback",
+    ),
+    "remark_requests": (
+        "id",
+        "question_mark_id",
+        "requested_by_id",
+        "reason",
+        "status",
+        "created_at",
+        "resolved_at",
+    ),
+    "attempt_redos": (
+        "id",
+        "organization_id",
+        "work_id",
+        "student_id",
+        "created_at",
+        "previous_submission_id",
+        "previous_final_marks",
+        "previous_max_marks",
+        "record",
+    ),
+    "evidence": (
+        "id",
+        "student_id",
+        "topic_id",
+        "source_type",
+        "score_pct",
+        "max_marks",
+        "occurred_at",
+        "source_ref",
+        "label",
+    ),
+    "assessment_scores": (
+        "id",
+        "assessment_id",
+        "student_id",
+        "topic_id",
+        "marks",
+        "max_marks",
+    ),
+    "past_paper_attempts": (
+        "id",
+        "past_paper_id",
+        "student_id",
+        "raw_marks",
+        "max_marks",
+        "timed",
+        "time_taken_minutes",
+        "attempted_at",
+        "created_at",
+    ),
+    "factor_evaluations": (
+        "id",
+        "evaluation_run_id",
+        "student_id",
+        "subject_id",
+        "topic_id",
+        "factor",
+        "score",
+        "confidence",
+        "evidence_count",
+        "detail",
+        "created_at",
+    ),
+    "readiness_snapshots": (
+        "id",
+        "evaluation_run_id",
+        "student_id",
+        "subject_id",
+        "status",
+        "score",
+        "predicted_grade",
+        "rationale",
+        "recommended_revision",
+        "created_at",
+    ),
+    "reports": (
+        "id",
+        "student_id",
+        "subject_id",
+        "audience",
+        "status",
+        "title",
+        "content",
+        "generated_at",
+        "created_at",
+    ),
+    "narratives": ("id", "organization_id", "audience", "student_id", "text", "generated_at"),
+    "custom_criterion_scores": (
+        "id",
+        "organization_id",
+        "student_id",
+        "criterion_id",
+        "score",
+        "updated_at",
+    ),
+    "mock_openings": ("id", "mock_id", "student_id", "opened_at"),
+    "group_members": ("id", "group_id", "student_id", "created_at"),
+    "group_removals": (
+        "id",
+        "organization_id",
+        "group_id",
+        "user_id",
+        "removed_at",
+        "created_at",
+    ),
+    "parent_links": ("created_at",),
+    "parent_link_removals": ("created_at", "removed_by_role"),
+    "meeting_participants": (
+        "id",
+        "organization_id",
+        "lesson_id",
+        "provider",
+        "display_name",
+        "email",
+        "duration_seconds",
+        "matched_student_id",
+        "created_at",
+    ),
+    "notifications": (
+        "id",
+        "organization_id",
+        "recipient_user_id",
+        "kind",
+        "channel",
+        "template",
+        "params",
+        "link_path",
+        "status",
+        "sent_at",
+        "created_at",
+    ),
+    "contact_points": (
+        "id",
+        "organization_id",
+        "user_id",
+        "channel",
+        "address",
+        "confirmed_at",
+        "suppressed_at",
+        "created_at",
+    ),
+    "notification_preferences": ("id", "user_id", "kind", "channel", "enabled", "created_at"),
+    "dismissed_prompts": ("id", "organization_id", "user_id", "key", "created_at"),
+    "weekly_sends": (
+        "id",
+        "organization_id",
+        "recipient_user_id",
+        "audience",
+        "week_start",
+        "week_end",
+        "facts",
+        "paragraphs",
+        "created_at",
+    ),
+}
+
+#: The parts of a readiness run a family's screens read
+#: (`services/readiness_summary_v2.py`): the topic bars and how much homework
+#: was handed in.
+_FACTORS_SHOWN = (ReadinessFactor.topic_mastery, ReadinessFactor.homework_performance)
+
+#: What a parent's copy keeps of an `attempt_redos` record (its shape is
+#: `services/attempt_redo_record.py`), and what it adds when the attempt had
+#: been returned.
+_REDO_KEEPS = ("version", "kind", "work", "submission", "files", "marks", "mock_opening")
+_REDO_KEEPS_RETURNED = ("evidence", "past_paper_attempt")
+
+#: Of each mark inside such a record: the family's own request, and which
+#: question it is about.
+_REDO_MARK_KEEPS = ("question", "remark_request")
+
+#: What such a record says of the work and of each question.
+_REDO_WORK = ("id", "title")
+_REDO_QUESTION = ("id", "number", "max_marks", "text_summary")
+
+_RETURNED = tuple(status.value for status in SETTLED_STATUSES)
+_WORDING = {status.value: wording for status, wording in PUBLIC_STATUS.items()}
 
 #: Columns left out of every copy. A storage key is an internal address; the
 #: page itself is in files/. `suggested_student_id` names a *different*
@@ -256,17 +531,131 @@ def _convert(objects: dict[str, list[object]]) -> dict[str, list[dict]]:
     return {name: [_row(o) for o in found] for name, found in objects.items()}
 
 
-def _strip_redo_records(tables: dict[str, list[dict]]) -> None:
-    """Drop `PARENT_EXCLUDED_IN_REDO` from each mark of each redo record, in
-    the plain dicts only (the stored record is never touched). Any other shape
-    is left as it is."""
-    for redo in tables.get("attempt_redos", []):
-        record = redo.get("record")
-        marks = record.get("marks") if isinstance(record, dict) else None
-        for mark in marks if isinstance(marks, list) else []:
-            if isinstance(mark, dict):
-                for key in PARENT_EXCLUDED_IN_REDO:
-                    mark.pop(key, None)
+def _keep(row: dict, names: tuple[str, ...]) -> dict:
+    return {name: value for name, value in row.items() if name in names}
+
+
+def _named(value: object, names: tuple[str, ...]) -> dict | None:
+    """The named fields of a stored value, or None when it is not the shape expected."""
+    return _keep(value, names) if isinstance(value, dict) else None
+
+
+def _keep_columns(table: str, row: object) -> dict | None:
+    """One row of `table`, live or inside a redo record, with a parent's columns."""
+    return _named(row, (*PARENT_COLUMNS[table], "self_declared"))
+
+
+def _submission_for_parent(row: object) -> dict:
+    """The columns decided for a parent, with the state in the words the
+    student is shown (`PUBLIC_STATUS`)."""
+    kept = _keep_columns("submissions", row) or {}
+    if "status" in kept:
+        state = kept["status"]
+        kept["status"] = _WORDING.get(state) if isinstance(state, str) else None
+    return kept
+
+
+def _factor_for_parent(row: dict) -> dict:
+    """What a screen reads from the row: a topic's score and whether it rests on
+    the tutor's own estimate (`PROD-8`), or the homework set and handed in."""
+    detail = row["detail"] if isinstance(row["detail"], dict) else {}
+    if row["factor"] == ReadinessFactor.topic_mastery.value:
+        return {**row, "detail": {"tutor_estimate": "tutor_estimate" in detail}}
+    counts = _keep(detail, ("assignment_count", "submitted_count"))
+    unread = ("score", "confidence", "evidence_count")
+    return {**{k: v for k, v in row.items() if k not in unread}, "detail": counts}
+
+
+def _list_for_parent(table: str, rows: object) -> list[dict]:
+    kept = (_keep_columns(table, row) for row in (rows if isinstance(rows, list) else []))
+    return [row for row in kept if row is not None]
+
+
+def _redo_mark(mark: dict, names: tuple[str, ...]) -> dict:
+    kept = _keep(mark, names)
+    if "question" in kept:
+        kept["question"] = _named(kept["question"], _REDO_QUESTION)
+    if "remark_request" in kept:
+        kept["remark_request"] = _keep_columns("remark_requests", kept["remark_request"])
+    return kept
+
+
+def _redo_marks(marks: object, returned: bool) -> list[dict]:
+    """Every mark of a returned attempt; of any other, the re-mark requests."""
+    names = _REDO_MARK_KEEPS + (PARENT_COLUMNS["question_marks"] if returned else ())
+    return [
+        _redo_mark(mark, names)
+        for mark in (marks if isinstance(marks, list) else [])
+        if isinstance(mark, dict) and (returned or mark.get("remark_request"))
+    ]
+
+
+#: How each part of a redo record is trimmed for a parent; `version` and `kind`
+#: are kept as they are.
+_REDO_PARTS: dict[str, Callable[[object], object]] = {
+    "work": lambda value: _named(value, _REDO_WORK),
+    "submission": _submission_for_parent,
+    "files": lambda value: _list_for_parent("submission_files", value),
+    "evidence": lambda value: _list_for_parent("evidence", value),
+    "past_paper_attempt": lambda value: _keep_columns("past_paper_attempts", value),
+    "mock_opening": lambda value: _keep_columns("mock_openings", value),
+}
+
+
+def _redo_for_parent(redo: dict) -> dict:
+    """An attempt the tutor set aside, trimmed as the live tables are. Marks,
+    and all that is worked out from them, stay only when the attempt had been
+    returned; the typed answer and any re-mark request always do, because this
+    record is the only copy. Anything of an unknown shape is left out."""
+    record = redo["record"] if isinstance(redo["record"], dict) else {}
+    submission = record.get("submission")
+    returned = isinstance(submission, dict) and submission.get("status") in _RETURNED
+    kept = _keep(record, _REDO_KEEPS + (_REDO_KEEPS_RETURNED if returned else ()))
+    for name in kept.keys() & _REDO_PARTS.keys():
+        kept[name] = _REDO_PARTS[name](kept[name])
+    if "marks" in kept:
+        kept["marks"] = _redo_marks(kept["marks"], returned)
+    totals = () if returned else ("previous_final_marks", "previous_max_marks")
+    return {**{k: v for k, v in redo.items() if k not in totals}, "record": kept}
+
+
+def _for_parent(tables: dict[str, list[dict]], asked_about: dict[int, dict]) -> None:
+    """Trim the plain dicts to what a parent's copy keeps; the stored rows are
+    never touched. `asked_about` says where each contested mark is, because the
+    mark itself may not be in the file."""
+    for name, rows in tables.items():
+        tables[name] = [_keep(row, (*PARENT_COLUMNS[name], "self_declared")) for row in rows]
+    tables["submissions"] = [_submission_for_parent(row) for row in tables["submissions"]]
+    tables["factor_evaluations"] = [_factor_for_parent(row) for row in tables["factor_evaluations"]]
+    tables["attempt_redos"] = [_redo_for_parent(row) for row in tables["attempt_redos"]]
+    tables["remark_requests"] = [
+        {**row, **asked_about[row["question_mark_id"]]} for row in tables["remark_requests"]
+    ]
+
+
+async def _asked_about(
+    session: AsyncSession,
+    submissions: list[Submission],
+    marks: list[QuestionMark],
+    remarks: list[RemarkRequest],
+) -> dict[int, dict]:
+    """The submission and question number behind each contested mark, by mark id."""
+    contested = {remark.question_mark_id for remark in remarks}
+    kinds = {submission.id: kind_of(submission) for submission in submissions}
+    by_kind: dict[SubmissionKind, list[QuestionMark]] = {}
+    for mark in marks:
+        if mark.id in contested:
+            by_kind.setdefault(kinds[mark.submission_id], []).append(mark)
+    found: dict[int, dict] = {}
+    for kind, asked in by_kind.items():
+        questions = await questions_by_mark(session, kind, asked)
+        for mark in asked:
+            question = questions[mark.id]
+            found[mark.id] = {
+                "submission_id": mark.submission_id,
+                "question_number": question.number if question is not None else None,
+            }
+    return found
 
 
 async def _rows(
@@ -304,31 +693,45 @@ async def collect(
     requester may have them (`SEC-7`); nothing here takes an id from a request.
     """
     parent = audience == "parent"
-    objects: dict[str, list[object]] = {}
+    # A parent sees only the reports written for parents and finished, and the
+    # evidence and parts of a readiness run the family's screens show.
+    parent_rows: dict[type, tuple] = {
+        Report: (Report.audience == ReportAudience.parent, Report.status == ReportStatus.ready),
+        Evidence: (COUNTS_FOR_READINESS,),
+        FactorEvaluation: (
+            FactorEvaluation.factor.in_(_FACTORS_SHOWN),
+            FactorEvaluation.chapter_id.is_(None),
+        ),
+    }
+    objects: dict[str, list] = {}
     for model, column in _BY_STUDENT:
         name = model.__tablename__  # type: ignore[attr-defined]
-        if parent and name in PARENT_EXCLUDED:
+        # A table nobody has decided about stays out, as an undecided column does.
+        if parent and name not in PARENT_COLUMNS:
             continue
-        # A parent sees only the reports written for parents and finished.
-        extra = (
-            (Report.audience == ReportAudience.parent, Report.status == ReportStatus.ready)
-            if parent and model is Report
-            else ()
-        )
+        extra = parent_rows.get(model, ()) if parent else ()
         objects[name] = await _rows(session, model, column, student.id, *extra)
 
-    submission_ids = [s.id for s in objects["submissions"]]  # type: ignore[attr-defined]
-    files = await _rows_in(session, SubmissionFile, "submission_id", submission_ids)
-    marks = await _rows_in(session, QuestionMark, "submission_id", submission_ids)
-    mark_ids = [m.id for m in marks]  # type: ignore[attr-defined]
-    mistake_ids = [m.id for m in objects["mistakes"]]  # type: ignore[attr-defined]
+    submissions = objects["submissions"]
+    files = await _rows_in(session, SubmissionFile, "submission_id", [s.id for s in submissions])
+    marks: list = await _rows_in(
+        session, QuestionMark, "submission_id", [s.id for s in submissions]
+    )
+    mark_ids = [m.id for m in marks]
+    # Read by every mark, returned or not: a request is the family's own words.
+    remarks: list = await _rows_in(session, RemarkRequest, "question_mark_id", mark_ids)
     objects["submission_files"] = files
     objects["question_marks"] = marks
-    objects["remark_requests"] = await _rows_in(
-        session, RemarkRequest, "question_mark_id", mark_ids
-    )
-    objects["mistake_topics"] = await _rows_in(session, MistakeTopic, "mistake_id", mistake_ids)
-    if not parent:
+    objects["remark_requests"] = remarks
+    asked_about: dict[int, dict] = {}
+    if parent:
+        returned = {s.id for s in submissions if s.status in SETTLED_STATUSES}
+        for name in PARENT_SETTLED_ONLY:
+            objects[name] = [row for row in objects[name] if row.submission_id in returned]
+        asked_about = await _asked_about(session, submissions, marks, remarks)
+    else:
+        mistake_ids = [m.id for m in objects["mistakes"]]
+        objects["mistake_topics"] = await _rows_in(session, MistakeTopic, "mistake_id", mistake_ids)
         objects["mark_override_audit"] = await _rows_in(
             session, MarkOverrideAudit, "question_mark_id", mark_ids
         )
@@ -341,8 +744,14 @@ async def collect(
         for f in files
     ]
     tables = await asyncio.to_thread(_convert, objects)
+    notes = [
+        "Rows are as Avora stores them. Fields under `self_declared` were typed in "
+        "by the student or their parent and Avora cannot check them.",
+        "Pages handed in are in the files/ folder, under the submission they belong to.",
+    ]
     if parent:
-        _strip_redo_records(tables)
+        await asyncio.to_thread(_for_parent, tables, asked_about)
+        notes.append("Marks your tutor has not returned yet are not in this file.")
     profile = {
         key: _plain(getattr(student, key))
         for key in ("id", "name", "email", "username", "role", "time_zone", "created_at")
@@ -353,11 +762,7 @@ async def collect(
             "student_id": student.id,
             "audience": audience,
             "generated_at": datetime.now(timezone.utc).isoformat(),
-            "notes": [
-                "Rows are as Avora stores them. Fields under `self_declared` were typed in "
-                "by the student or their parent and Avora cannot check them.",
-                "Pages handed in are in the files/ folder, under the submission they belong to.",
-            ],
+            "notes": notes,
         },
         "profile": profile,
         "tables": tables,

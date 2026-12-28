@@ -30,16 +30,46 @@ const subject = {
   weak_topics: [],
 };
 
+const HOMEWORK = [
+  {
+    assignment_id: 12,
+    title: "Lesson 2 homework",
+    status: "published",
+    due_at: "2026-11-20T15:00:00Z",
+    submission_status: "finalized",
+    total_final: 31,
+    total_max: 41,
+  },
+];
+const PEOPLE = [
+  {
+    user_id: 2,
+    name: "Sara",
+    role: "student",
+    contacts: [
+      {
+        id: 1,
+        channel: "email",
+        address: "sara@example.com",
+        confirmed_at: null,
+        confirmed_by_id: null,
+        suppressed_at: null,
+        suppressed_reason: null,
+      },
+    ],
+  },
+];
+
 // Real content in every tab, so axe sees the cards and forms and not only the
 // skeletons they show while loading.
 const CONTENT: Record<string, RegExp> = {
-  progress: /Mistakes in Chemistry/,
-  work: /^Reports$/,
+  summary: /Lesson 2 homework/,
+  work: /31\/41/,
   notes: /Starting estimate/,
   about: /Linked parents/,
 };
 
-test.each(Object.keys(CONTENT))("the %s tab has no axe violations", async (t) => {
+test.each(Object.keys(CONTENT))("?tab=%s has no axe violations", async (t) => {
   vi.stubGlobal(
     "fetch",
     vi.fn(async (input: RequestInfo | URL) => {
@@ -49,6 +79,8 @@ test.each(Object.keys(CONTENT))("the %s tab has no axe violations", async (t) =>
         body = { student_id: 2, student_name: "Sara", subjects: [subject] };
       else if (url.pathname.includes("/mistakes")) body = { analysed_questions: 0 };
       else if (url.pathname.endsWith("/erasure")) body = null;
+      else if (url.pathname.endsWith("/crm")) body = { homework: HOMEWORK };
+      else if (url.pathname.endsWith("/contacts")) body = PEOPLE;
       return new Response(JSON.stringify(body), { status: 200 });
     }),
   );
@@ -62,8 +94,7 @@ test.each(Object.keys(CONTENT))("the %s tab has no axe violations", async (t) =>
       </MemoryRouter>
     </QueryClientProvider>,
   );
-  await screen.findByRole("tab", { name: "Progress" });
-  await screen.findByRole("tabpanel");
+  await screen.findByRole("heading", { level: 1, name: "Sara" });
   expect((await screen.findAllByText(CONTENT[t], {}, { timeout: 2000 })).length).toBeGreaterThan(0);
   expect(await axeViolations(container)).toEqual([]);
 });

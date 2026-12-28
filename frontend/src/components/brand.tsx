@@ -35,17 +35,6 @@ export function AvoraLockup({ className = "" }: { className?: string }) {
   );
 }
 
-/** A tiny mark used as a section ornament between two thin rules (§23). */
-export function SectionOrnament({ className = "" }: { className?: string }) {
-  return (
-    <div aria-hidden className={`flex items-center gap-3 text-line-strong ${className}`}>
-      <span className="h-px flex-1 bg-line" />
-      <AvoraMark className="h-3 w-3 text-brand-500" />
-      <span className="h-px flex-1 bg-line" />
-    </div>
-  );
-}
-
 /**
  * The full-screen state while the session is being restored on first load: the
  * mark, gently breathing, rather than a line of grey "Loading…" text.
@@ -60,21 +49,5 @@ export function BrandedLoading() {
       <AvoraMark className="h-10 w-10 animate-pulse text-brand-600" />
       <span className="sr-only">Loading…</span>
     </div>
-  );
-}
-
-/**
- * The paper grain overlay — mounted once per top-level layout. An inline SVG
- * turbulence filter (not an external asset), fixed above content only to tint
- * it. Barely visible by design; positioning and blend live in `.avora-grain`.
- */
-export function AvoraGrain() {
-  return (
-    <svg aria-hidden className="avora-grain" xmlns="http://www.w3.org/2000/svg">
-      <filter id="avora-grain-filter">
-        <feTurbulence type="fractalNoise" baseFrequency="0.8" numOctaves="2" stitchTiles="stitch" />
-      </filter>
-      <rect width="100%" height="100%" filter="url(#avora-grain-filter)" />
-    </svg>
   );
 }

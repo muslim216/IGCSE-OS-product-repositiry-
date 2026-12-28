@@ -51,7 +51,11 @@ function renderJoin() {
   );
 }
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  // Whatever state the screen ended in: they have no practice to run.
+  expect(screen.queryByText(/your practice/)).not.toBeInTheDocument();
+  vi.unstubAllGlobals();
+});
 
 test("no connection is not an invalid invitation, and the check can be retried", async () => {
   const preview = stubPreview(() => {

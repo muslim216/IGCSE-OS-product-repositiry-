@@ -20,6 +20,7 @@ const LIST_KEYS = [
   "student-readiness",
   "student-mistakes",
   "student-redos",
+  "student-record",
   "class-overview",
   "analytics",
   "topic-evidence",

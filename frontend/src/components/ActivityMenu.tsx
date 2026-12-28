@@ -32,6 +32,8 @@ function relativeTime(iso: string, timeZone: string | null): string {
  * than a read/unread flag, so it falls as the work is dealt with — there is
  * nothing to mark as seen.
  */
+const PANEL_WIDTH = 352;
+
 /** Where the panel goes, from where the bell is on screen.
  *
  * The bell lives in two places: the foot of the desktop sidebar, and the
@@ -44,11 +46,16 @@ function placementFor(trigger: HTMLElement): CSSProperties {
   const r = trigger.getBoundingClientRect();
   const gap = 8;
   const edge = 16;
-  const style: CSSProperties = {};
+  // Never past either side: on a phone the panel is as wide as the screen
+  // allows, so lining it up with a bell that is not at the edge pushes it off.
+  const width = Math.min(PANEL_WIDTH, window.innerWidth - 2 * edge);
+  const furthest = window.innerWidth - edge - width;
+  const within = (offset: number) => Math.min(Math.max(edge, offset), furthest);
+  const style: CSSProperties = { width };
   if (r.top > window.innerHeight / 2) style.bottom = window.innerHeight - r.top + gap;
   else style.top = r.bottom + gap;
-  if (r.left + r.width / 2 < window.innerWidth / 2) style.left = Math.max(edge, r.left);
-  else style.right = Math.max(edge, window.innerWidth - r.right);
+  if (r.left + r.width / 2 < window.innerWidth / 2) style.left = within(r.left);
+  else style.right = within(window.innerWidth - r.right);
   return style;
 }
 
@@ -132,13 +139,11 @@ export default function ActivityMenu() {
         )}
       </button>
 
-      {/* Clamped to the viewport: the sidebar this sits in is only 240px wide,
-          and the mobile header narrower still. */}
       {open && (
         <div
           id={panelId}
           style={placement}
-          className="fixed z-50 w-[min(22rem,calc(100vw-2rem))] overflow-hidden rounded-xl border border-line bg-surface shadow-lg"
+          className="fixed z-50 overflow-hidden rounded-xl border border-line bg-surface shadow-lg"
         >
           <div className="flex items-baseline justify-between gap-3 border-b border-line px-4 py-3">
             <p className="font-display text-base text-ink-900">Activity</p>

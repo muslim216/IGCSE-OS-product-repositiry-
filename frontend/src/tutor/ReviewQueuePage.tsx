@@ -1,4 +1,4 @@
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { CheckCircle2, ChevronRight } from "lucide-react";
 import { assignmentsNeedingAttention, reviewQueue } from "../api/homework";
@@ -35,6 +35,8 @@ function KindTag({ item }: Readonly<{ item: Parameters<typeof workKind>[0] }>) {
  * above an empty state.
  */
 export default function ReviewQueuePage() {
+  // Set by "Return and finish", which ends on this page.
+  const { state } = useLocation() as { state: { returnedTo?: string } | null };
   const queue = useQuery({ queryKey: ["review-queue"], queryFn: reviewQueue });
   const attention = useQuery({
     queryKey: ["assignments-attention"],
@@ -64,6 +66,11 @@ export default function ReviewQueuePage() {
   return (
     <div>
       <PageHeader title="Work to check" />
+      {state?.returnedTo && (
+        <p className="mb-4 text-sm text-ok-700">
+          Marks returned to {state.returnedTo}. They can see them now.
+        </p>
+      )}
 
       <div className="space-y-6">
         {/* Also held while an empty queue waits on the attention list: what

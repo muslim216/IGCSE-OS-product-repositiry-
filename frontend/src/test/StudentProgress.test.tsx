@@ -122,7 +122,7 @@ test("a weak topic shows its score with the evidence count from its topic row", 
     }),
   ]);
   renderProgress();
-  const why = (await screen.findByRole("heading", { name: "Topics to work on" })).parentElement!;
+  const why = (await screen.findByRole("heading", { name: "Revise these next" })).parentElement!;
   // The topic's name leads; its syllabus code is quiet secondary text. The
   // count is of marked questions — the unit the topic row records.
   expect(within(why).getByText("Rates")).toBeInTheDocument();
@@ -163,7 +163,7 @@ test("a weak topic resting on the tutor's estimate is labelled under Why", async
     }),
   ]);
   renderProgress();
-  expect(await screen.findByText("Includes tutor's estimate")).toBeInTheDocument();
+  expect(await screen.findByText("Includes your tutor's judgement")).toBeInTheDocument();
 });
 
 test("coverage travels with the evidence disclosure", async () => {
@@ -208,7 +208,7 @@ test("a topic resting on the tutor's estimate is labelled under Evidence", async
     }),
   ]);
   const { container } = renderProgress();
-  expect(await screen.findByText("Includes tutor's estimate")).toBeInTheDocument();
+  expect(await screen.findByText("Includes your tutor's judgement")).toBeInTheDocument();
   // The estimate is the one item behind this score, and it is not work the
   // student did: "40% across 1 piece of work" claimed a marked piece nobody
   // marked (PROD-8).
@@ -259,7 +259,7 @@ test("a topic's count of work leaves out the tutor's estimate", async () => {
   ]);
   renderProgress();
   expect(await screen.findByText("55% across 3 marked questions")).toBeInTheDocument();
-  expect(screen.getByText("Includes tutor's estimate")).toBeInTheDocument();
+  expect(screen.getByText("Includes your tutor's judgement")).toBeInTheDocument();
 });
 
 test("a gap between the two grades is explained, not only stated", async () => {
@@ -294,7 +294,7 @@ test("each grade is labelled as what it is", async () => {
   renderProgress();
   expect(await screen.findByText("Predicted grade")).toBeInTheDocument();
   expect(screen.getByText("Average of your marked work")).toBeInTheDocument();
-  expect(screen.getByText("72% ready")).toBeInTheDocument();
+  expect(screen.getByText("72% exam ready")).toBeInTheDocument();
 });
 
 test("a score with no grades set up says no grade yet, in both tiles", async () => {

@@ -38,7 +38,7 @@ export default function JoinPage() {
 
   if (preview.isLoading) {
     return (
-      <AuthLayout documentTitle="Invitation" title="Checking your invitation…">
+      <AuthLayout joining documentTitle="Invitation" title="Checking your invitation…">
         <SectionSkeleton rows={3} label="Checking invitation" />
       </AuthLayout>
     );
@@ -47,7 +47,7 @@ export default function JoinPage() {
   // the invitation is invalid (see inviteRefused).
   if (preview.isError && !inviteRefused(preview.error)) {
     return (
-      <AuthLayout documentTitle="Invitation" title="Join a class">
+      <AuthLayout joining documentTitle="Invitation" title="Join a class">
         <ErrorState
           title="We couldn't check this invitation."
           error={preview.error}
@@ -59,6 +59,7 @@ export default function JoinPage() {
   if (preview.isError || !preview.data || preview.data.kind !== "student_join") {
     return (
       <AuthLayout
+        joining
         documentTitle="Invitation not valid"
         title="This invitation isn't valid"
         subtitle="Invitation links expire. Ask your tutor for a new one."
@@ -84,6 +85,7 @@ export default function JoinPage() {
 
   return (
     <AuthLayout
+      joining
       documentTitle="Join a class"
       title={`Join ${preview.data.group_name}`}
       subtitle={`${preview.data.subject_name} with ${preview.data.tutor_name}`}
@@ -104,7 +106,7 @@ export default function JoinPage() {
         </div>
       ) : user ? (
         <p className="text-sm text-ink-700">
-          You're signed in as a {user.role} account — only students can join a class. Sign out first
+          You're signed in as a {user.role} account. Only students can join a class. Sign out first
           if this link is for a student.
         </p>
       ) : (

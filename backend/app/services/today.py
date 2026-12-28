@@ -243,7 +243,8 @@ async def build_today(db: AsyncSession, user: User) -> TodayView:
     # a reference here today_lessons() would re-read the organization for its zone.
     org = await db.get(Organization, user.organization_id)
     # One "today" for the whole response, in the tutor's own zone.
-    today = now_in(effective_timezone(user.time_zone, org.timezone if org else None)).date()
+    now = now_in(effective_timezone(user.time_zone, org.timezone if org else None))
+    today = now.date()
     lessons = await today_lessons(db, user.id, user.organization_id, user.time_zone, today)
     groups = await tutor_groups(db, user.id)
     group_ids = [g.id for g in groups]
@@ -285,7 +286,7 @@ async def build_today(db: AsyncSession, user: User) -> TodayView:
         class_count=len(rows),
         joined_student_count=sum(r.member_count for r in rows),
         classes_with_evidence=sum(1 for r in rows if r.score is not None),
-        chapter_prompts=await chapter_prompts(db, user, today),
+        chapter_prompts=await chapter_prompts(db, user, today, now.tzinfo),
         behind_classes=await behind_classes(db, user, today),
     )
 

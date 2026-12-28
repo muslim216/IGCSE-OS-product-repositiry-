@@ -127,7 +127,7 @@ test("only improvements are announced", () => {
 
 test("movement inside the noise band is not movement", () => {
   expect(monthlyGains([subject({ month_delta: MOVEMENT_NOISE_BAND })])).toHaveLength(0);
-  expect(movementSentence(MOVEMENT_NOISE_BAND)).toBe("You're steady this month.");
+  expect(movementSentence(MOVEMENT_NOISE_BAND)).toBe("Your exam readiness is steady this month.");
 });
 
 test("no month to compare means no sentence, not a zero", () => {
@@ -135,8 +135,8 @@ test("no month to compare means no sentence, not a zero", () => {
 });
 
 test("movement is stated in whole points, and says what the points are", () => {
-  expect(movementSentence(6.4)).toBe("You're up 6 readiness points this month.");
-  expect(movementSentence(-6.4)).toBe("You're down 6 readiness points this month.");
+  expect(movementSentence(6.4)).toBe("Your exam readiness is up 6 points this month.");
+  expect(movementSentence(-6.4)).toBe("Your exam readiness is down 6 points this month.");
 });
 
 test("an average from one or two pieces is said to be able to change", () => {

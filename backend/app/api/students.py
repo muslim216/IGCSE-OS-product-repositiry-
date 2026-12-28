@@ -214,6 +214,7 @@ async def student_crm(student_id: int, db: DbSession, user: CurrentUser) -> Stud
                 status=h.status,
                 due_at=h.due_at,
                 submission_status=h.submission_status,
+                redo_asked=h.redo_asked,
                 total_final=h.total_final,
                 total_max=h.total_max,
             )

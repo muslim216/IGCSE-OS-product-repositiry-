@@ -58,6 +58,24 @@ export function formatDate(instant: Date | string, timeZone?: string | null): st
   return parts ? write(parts, Number(dayKeyIn(new Date(), timeZone).slice(0, 4))) : "";
 }
 
+/** An instant as "5 Sep at 09:05", in `timeZone` or the browser's own. Empty for
+    an unreadable one, as `formatDate`. */
+export function formatDateTime(instant: Date | string, timeZone?: string | null): string {
+  const day = formatDate(instant, timeZone);
+  if (!day) return "";
+  const time = (zone?: string) =>
+    new Intl.DateTimeFormat("en-GB", {
+      hour: "2-digit",
+      minute: "2-digit",
+      timeZone: zone,
+    }).format(new Date(instant));
+  try {
+    return `${day} at ${time(timeZone ?? undefined)}`;
+  } catch {
+    return `${day} at ${time()}`; // a stored zone the browser does not know
+  }
+}
+
 /** A calendar date ("2026-09-05"), which is a day and not an instant: it never
     shifts with a zone. Anything that is not one is shown as it came. */
 export function formatCalendarDate(iso: string): string {

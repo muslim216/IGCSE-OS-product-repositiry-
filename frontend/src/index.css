@@ -573,23 +573,6 @@ h3 {
    Avora brand utilities — reusable, decorative, and non-interactive.
    --------------------------------------------------------------------- */
 
-/* Paper grain: a fixed, barely-there overlay. If the reader notices the grain
-   before the content, it is too strong. Non-interactive, sits above content
-   only to tint it, never to catch a click. */
-.avora-grain {
-  position: fixed;
-  inset: 0;
-  /* An <svg> is a replaced element: `inset: 0` alone leaves it at the 300x150
-     default, which drew a visible rectangle in the top-left corner. */
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-  user-select: none;
-  z-index: 9999;
-  opacity: 0.03;
-  mix-blend-mode: multiply;
-}
-
 /* A quiet label above a value or a title. On a section's own h2 it is that
    section's heading, so it takes the book face instead of shrinking. */
 .avora-label {
@@ -603,26 +586,6 @@ h3 {
   font-size: 1.25rem;
   line-height: 1.3;
   color: var(--color-ink-900);
-}
-
-/* Dark ink interlude — a contrast-rhythm device, not a theme. Carries the
-   subtle dot-grid from the identity. Text on the ink band must be white or the
-   lighter surface greys (all clear AA). */
-.avora-espresso {
-  background-color: var(--color-ink-900);
-  background-image: radial-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1px);
-  background-size: 24px 24px;
-  color: var(--color-surface);
-}
-/* On the ink band, headings must flip to white. The global `h1, h2 { color:
-   ink-900 }` rule is unlayered and so beats a utility text-colour class, which
-   would leave a heading ink-on-ink and invisible; this descendant
-   rule is more specific and unlayered too, so any heading inside an ink
-   section is legible without per-site overrides. */
-.avora-espresso h1,
-.avora-espresso h2,
-.avora-espresso h3 {
-  color: var(--color-surface);
 }
 
 /* ---------------------------------------------------------------------
@@ -854,6 +817,16 @@ details > summary {
     clip-path: inset(100% 0 0 0);
   }
 }
+@keyframes avora-draw {
+  from {
+    stroke-dasharray: 1 1;
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dasharray: 1 1;
+    stroke-dashoffset: 0;
+  }
+}
 @keyframes avora-shimmer {
   from {
     background-position: 100% 0;
@@ -957,6 +930,11 @@ details > summary {
   /* A feather fills once, from its root, when it arrives. */
   .avora-fill {
     animation: avora-fill 600ms var(--ease-std) backwards;
+  }
+
+  /* A doorway draws itself once, from the floor up and over, when it arrives. */
+  .avora-draw {
+    animation: avora-draw 1400ms var(--ease-std);
   }
 
   .avora-skeleton {

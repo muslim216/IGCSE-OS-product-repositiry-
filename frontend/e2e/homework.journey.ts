@@ -1,6 +1,10 @@
 import { expect, test } from "@playwright/test";
 import { answerTo, makeClassroom, photos, pictureBytes, signIn } from "./setup";
 
+/** What the student's page says of work that has arrived: still waiting, or being
+    marked. When it was sent is said beside it, so neither is at the start. */
+const HANDED_IN = /Submitted \d|Your work is in/;
+
 test("homework goes out, comes back in, and is returned with the tutor's marks", async ({
   browser,
   request,
@@ -37,7 +41,7 @@ test("homework goes out, comes back in, and is returned with the tutor's marks",
     await student.getByLabel("Photos or a scan of your answers").setInputFiles(pages);
     await expect(student.getByText("3 files added")).toBeVisible();
     await student.getByRole("button", { name: "Submit work" }).click();
-    await expect(student.getByText(/^(Submitted\.|Your work is in)/)).toBeVisible();
+    await expect(student.getByText(HANDED_IN)).toBeVisible();
   });
 
   await test.step("all three pages and the suggested marks reach the tutor", async () => {
@@ -74,7 +78,7 @@ test("homework goes out, comes back in, and is returned with the tutor's marks",
     // the server has not sent them: a student can read an answer it hides.
     const sent = await answerTo(student, /\/my-submission$/, () => student.reload());
     expect(sent).toMatchObject({ marks: [], total: null });
-    await expect(student.getByText(/^(Submitted\.|Your work is in)/)).toBeVisible();
+    await expect(student.getByText(HANDED_IN)).toBeVisible();
     await expect(student.getByText("You scored")).toHaveCount(0);
     await expect(student.getByText("Right method, wrong total.")).toHaveCount(0);
     const listed = await answerTo(student, /\/me\/assignments$/, () =>

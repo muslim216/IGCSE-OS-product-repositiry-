@@ -20,7 +20,7 @@ const TAGS: Record<string, number> = {
   "../tutor/AssignmentDetailPage.tsx": 1,
   "../tutor/ReviewQueuePage.tsx": 1,
   "../tutor/SyllabusOutline.tsx": 1,
-  "../tutor/student/ProgressTab.tsx": 1,
+  "../tutor/student/SummaryTab.tsx": 1,
 };
 
 /** Every string of classes that fills with the quiet grey, sets a text colour and

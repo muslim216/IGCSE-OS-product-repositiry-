@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type DragEvent, type FormEvent } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, ChevronDown, FileUp } from "lucide-react";
 import { getGroup } from "../api/groups";
@@ -66,7 +66,12 @@ export default function AssignmentCreatePage() {
   // The classified's chapter and its marking notes (AV-20, AV-21). They describe
   // the paper, not this piece of homework, so on the reuse path they are the
   // chosen classified's existing values and saving them is an edit of it.
-  const [chapterId, setChapterId] = useState<number | "">("");
+  const [chosenChapterId, setChosenChapterId] = useState<number | "" | null>(null);
+  // Today's "Upload the classified for ..." names the chapter, so it is chosen
+  // here until the tutor picks another. One this subject doesn't have is ignored.
+  const [params] = useSearchParams();
+  const asked = chapters.data?.find((c) => String(c.id) === params.get("chapter"))?.id ?? "";
+  const chapterId = chosenChapterId ?? asked;
   const [notes, setNotes] = useState("");
   const [error, setError] = useState<string | null>(null);
 
@@ -80,11 +85,11 @@ export default function AssignmentCreatePage() {
     if (hydratedFor.current === reuseId) return;
     if (reuseId === "") {
       hydratedFor.current = "";
-      setChapterId("");
+      setChosenChapterId(null);
       setNotes("");
     } else if (reused) {
       hydratedFor.current = reuseId;
-      setChapterId(reused.chapter_id ?? "");
+      setChosenChapterId(reused.chapter_id ?? "");
       setNotes(reused.notes ?? "");
     }
     // A chosen id whose row has not arrived yet is left unhydrated on purpose,
@@ -146,7 +151,9 @@ export default function AssignmentCreatePage() {
       // An uploaded or re-filed classified also changes the Library's record. By
       // prefix: every key under it is a plain classifieds list, safe to refetch.
       queryClient.invalidateQueries({ queryKey: ["classifieds"] });
-      navigate(`/tutor/assignments/${assignment.id}`);
+      // In place of this form: Back would otherwise open it again, empty, as if
+      // nothing had been set.
+      navigate(`/tutor/assignments/${assignment.id}`, { replace: true });
     },
     onError: (err) => setError(friendlyError(err, "Couldn't set the homework. Try again.")),
   });
@@ -169,8 +176,9 @@ export default function AssignmentCreatePage() {
     // quietly carry marking instructions written about one classified onto
     // another. Retyping them is an annoyance; inheriting them steers a mark
     // (cubic). Clearing the reuse selection above does not reach these — the
-    // hydration effect below only fires when the chosen id changes.
-    setChapterId("");
+    // hydration effect below only fires when the chosen id changes. The chapter
+    // Today sent the tutor here for is not about a paper, so it stays.
+    setChosenChapterId(null);
     setNotes("");
   }
 
@@ -306,7 +314,7 @@ export default function AssignmentCreatePage() {
                     <Select
                       value={chapterId}
                       onChange={(e) =>
-                        setChapterId(e.target.value === "" ? "" : Number(e.target.value))
+                        setChosenChapterId(e.target.value === "" ? "" : Number(e.target.value))
                       }
                     >
                       <option value="">Not set</option>

@@ -269,9 +269,11 @@ export default function SubmissionReviewPage() {
   const position = queueItems.findIndex((item) => item.submission_id === id);
   const next = position >= 0 ? queueItems[position + 1] : undefined;
 
-  const goNext = () => {
+  /** `returned` is the student whose marks have just gone back, for the list to
+      say when there is no next piece to say it above. */
+  const goNext = (returned?: string) => {
     if (next) navigate(`/tutor/submissions/${next.submission_id}?queue=review`);
-    else navigate("/tutor/review");
+    else navigate("/tutor/review", { state: { returnedTo: returned } });
   };
 
   const [drafts, setDrafts] = useState<Record<number, Draft>>({});
@@ -280,6 +282,9 @@ export default function SubmissionReviewPage() {
   // so the tutor is asked first, as any form would: the browser asks on closing
   // the tab, and a link inside the app asks here.
   const [unsaved, setUnsaved] = useState(false);
+  // Who the last marks went back to. Kept while the queue moves on to the next
+  // piece, since that is when the tutor would otherwise wonder.
+  const [returnedTo, setReturnedTo] = useState<string | null>(null);
   useEffect(() => {
     if (!unsaved) return;
     const ask = (e: BeforeUnloadEvent) => e.preventDefault();
@@ -304,6 +309,7 @@ export default function SubmissionReviewPage() {
     };
   }, [unsaved]);
   const skip = () => {
+    setReturnedTo(null);
     if (unsaved && !window.confirm(LEAVE_QUESTION)) return;
     goNext();
   };
@@ -359,7 +365,7 @@ export default function SubmissionReviewPage() {
      the finalize endpoint — a faster path that skipped the save would silently
      drop both the tutor's edits and the audit trail of them. */
   const finalize = useMutation({
-    mutationFn: async (advance: boolean) => {
+    mutationFn: async ({ advance, student }: { advance: boolean; student: string }) => {
       await saveMarks(
         id,
         Object.entries(drafts).map(([qid, d]) => ({
@@ -369,12 +375,15 @@ export default function SubmissionReviewPage() {
         })),
       );
       await finalizeSubmission(id);
-      return advance;
+      return { advance, student };
     },
-    onSuccess: (advance) => {
+    onSuccess: ({ advance, student }) => {
       setUnsaved(false);
+      // The name goes with the request: the queue may have moved to someone
+      // else's work by the time the answer lands.
+      setReturnedTo(student);
       queryClient.invalidateQueries({ queryKey: ["submission", id] });
-      if (advance) goNext();
+      if (advance) goNext(student);
     },
     onError: (err) => setError(friendlyError(err)),
   });
@@ -672,6 +681,7 @@ export default function SubmissionReviewPage() {
                 mistakesAnalysed={s.mistakes_analysed}
                 onChange={(patch) => {
                   setUnsaved(true);
+                  setReturnedTo(null);
                   setDrafts((prev) => ({
                     ...prev,
                     [m.question_id]: { ...prev[m.question_id], ...patch },
@@ -696,10 +706,19 @@ export default function SubmissionReviewPage() {
             <span className="ml-1.5 text-ink-500">({totals.unmarked} not marked yet)</span>
           )}
         </p>
+        <p aria-live="polite" className="text-sm text-ok-700 empty:sr-only">
+          {returnedTo && `Marks returned to ${returnedTo}. They can see them now.`}
+        </p>
         <div className="flex flex-wrap items-center gap-2">
           {finalized ? (
             inQueue && (
-              <Button variant="secondary" onClick={goNext}>
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setReturnedTo(null);
+                  goNext();
+                }}
+              >
                 {next ? "Next" : "Back to the list"}
               </Button>
             )
@@ -723,7 +742,7 @@ export default function SubmissionReviewPage() {
               <Button
                 loading={finalize.isPending}
                 disabled={busy || s.marks.length === 0}
-                onClick={() => finalize.mutate(inQueue)}
+                onClick={() => finalize.mutate({ advance: inQueue, student: s.student_name })}
               >
                 {inQueue ? (next ? "Return and next" : "Return and finish") : "Return marks"}
               </Button>
@@ -1024,9 +1043,13 @@ function QuestionCard({
           {mark.auto_finalized && !mark.needs_review && (
             <span className="rounded-full bg-ok-100 px-2 py-0.5 text-xs text-ok-700">Counted</span>
           )}
-          <span className={`py-0.5 text-xs ${CONFIDENCE_STYLE[confidence]}`}>
-            {CONFIDENCE_LABEL[confidence]}
-          </span>
+          {/* How sure Avora was is a prompt to look. Once the marks are back
+              with the student, "check this one" asks for something already done. */}
+          {!readOnly && (
+            <span className={`py-0.5 text-xs ${CONFIDENCE_STYLE[confidence]}`}>
+              {CONFIDENCE_LABEL[confidence]}
+            </span>
+          )}
         </div>
       </div>
 
@@ -1062,15 +1085,17 @@ function QuestionCard({
         onPick={(final_marks) => onChange({ final_marks })}
       />
 
-      <Textarea
-        disabled={readOnly}
-        aria-label={`Feedback for the student on question ${mark.number}`}
-        className="mt-3"
-        rows={2}
-        placeholder="Feedback for the student"
-        value={draft?.final_feedback ?? ""}
-        onChange={(e) => onChange({ final_feedback: e.target.value })}
-      />
+      <label className="mt-3 block">
+        <span className="mb-1 block text-sm text-ink-500">
+          Feedback the student reads <span className="sr-only">on question {mark.number}</span>
+        </span>
+        <Textarea
+          disabled={readOnly}
+          rows={2}
+          value={draft?.final_feedback ?? ""}
+          onChange={(e) => onChange({ final_feedback: e.target.value })}
+        />
+      </label>
 
       {/* What went wrong, and the tutor's chance to disagree with it (AV-38).
           One block per tag, rendered only where there is one: a question that

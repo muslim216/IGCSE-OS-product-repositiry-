@@ -36,7 +36,7 @@ import {
     is marked, wholly — on the tutor's own starting judgement rather than marked
     work (PROD-8, UX-20). One wording, so the legend below can explain exactly
     the words the reader saw. */
-const ESTIMATE_BADGE = "Includes tutor's estimate";
+const ESTIMATE_BADGE = "Includes your tutor's judgement";
 
 function EstimateBadge() {
   return (
@@ -142,7 +142,7 @@ function SubjectProgress({ subject }: { subject: SubjectReadiness }) {
           label="Predicted grade"
           grade={subject.predicted_grade}
           absent={predictedAbsence(subject)}
-          detail={subject.score !== null ? `${Math.round(subject.score)}% ready` : null}
+          detail={subject.score !== null ? `${Math.round(subject.score)}% exam ready` : null}
         >
           <DirectionMark direction={subject.direction} />
         </GradeTile>
@@ -176,7 +176,7 @@ function SubjectProgress({ subject }: { subject: SubjectReadiness }) {
 
       {subject.weak_topics.length > 0 && (
         <div>
-          <h3 className="avora-label">Topics to work on</h3>
+          <h3 className="avora-label">Revise these next</h3>
           <p className="mt-1 text-xs text-ink-500">
             These haven&apos;t passed the level your tutor looks for yet.
           </p>
@@ -234,8 +234,8 @@ function SubjectProgress({ subject }: { subject: SubjectReadiness }) {
           stated once in words wherever it appears (PROD-8, UX-20). */}
       {anyEstimate && (
         <p className="max-w-prose text-xs leading-relaxed text-ink-500">
-          <span className="font-medium text-ink-700">{ESTIMATE_BADGE}:</span> where your tutor
-          judged you to be before much of your work was marked. It counts for less as more is
+          <span className="font-medium text-ink-700">{ESTIMATE_BADGE}:</span> how well your tutor
+          thought you knew it before much of your work was marked. It counts for less as more is
           marked.
         </p>
       )}

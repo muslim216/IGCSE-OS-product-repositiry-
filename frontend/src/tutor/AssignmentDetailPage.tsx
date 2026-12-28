@@ -16,6 +16,9 @@ import { ApiError } from "../api/client";
 import { friendlyError } from "../lib/errors";
 import { useBackoffRefetchInterval } from "../lib/markingPoll";
 import { assignmentStatus } from "../lib/assignmentStatus";
+import { shortDayYear } from "../lib/dates";
+import { dayKeyIn, timeIn } from "../lib/timezones";
+import { useTutorTimezone } from "./tabs/usePlanDays";
 import { EmptyState, SectionCard } from "../components/ui";
 import { Button, buttonClasses, inputClasses } from "../components/controls";
 import {
@@ -67,6 +70,7 @@ export default function AssignmentDetailPage() {
   const { assignmentId } = useParams();
   const id = Number(assignmentId);
   const queryClient = useQueryClient();
+  const timeZone = useTutorTimezone();
 
   const assignment = useQuery({
     queryKey: ["assignment", id],
@@ -183,6 +187,7 @@ export default function AssignmentDetailPage() {
   // The one screen that names the step after checking: the Publish button is
   // right here in the header, where the class's homework list has none.
   const status = assignmentStatus(a.status, { review: "Check the questions, then publish" });
+  const due = a.due_at ? new Date(a.due_at) : null;
   const totalMarks = rows.reduce((sum, r) => sum + (r.max_marks || 0), 0);
 
   function update(key: number, patch: Partial<EditableQuestion>) {
@@ -201,6 +206,11 @@ export default function AssignmentDetailPage() {
         meta={
           <>
             <span className={`py-0.5 text-xs font-medium ${status.classes}`}>{status.label}</span>
+            <span className="text-ink-500">
+              {due
+                ? `Due ${shortDayYear(dayKeyIn(due, timeZone))} at ${timeIn(due, timeZone)}`
+                : "No due date"}
+            </span>
             {a.question_range && (
               <span className="text-ink-500">Questions: {a.question_range}</span>
             )}

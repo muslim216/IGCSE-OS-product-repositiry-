@@ -19,12 +19,12 @@ function stub({ attentionFails = false } = {}) {
   );
 }
 
-function renderPage() {
+function renderPage(state?: unknown) {
   render(
     <QueryClientProvider
       client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
     >
-      <MemoryRouter>
+      <MemoryRouter initialEntries={[{ pathname: "/tutor/review", state }]}>
         <ReviewQueuePage />
       </MemoryRouter>
     </QueryClientProvider>,
@@ -205,4 +205,12 @@ test("a mock is named in both lists, and failed marking says so", async () => {
   expect(within(done).getByText("Marked, not returned yet")).toBeInTheDocument();
   expect(screen.getAllByRole("link", { name: /Sara/ })).toHaveLength(1);
   expect(within(screen.getByRole("link", { name: /Sara/ })).getByText("Mock")).toBeInTheDocument();
+});
+
+test("coming here from the last piece says whose marks went back", async () => {
+  stub();
+  renderPage({ returnedTo: "Sara" });
+  expect(
+    await screen.findByText("Marks returned to Sara. They can see them now."),
+  ).toBeInTheDocument();
 });

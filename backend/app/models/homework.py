@@ -186,6 +186,25 @@ class SubmissionStatus(str, enum.Enum):
 # silently dropped auto_finalized work from readiness; import it instead.
 SETTLED_STATUSES = (SubmissionStatus.finalized, SubmissionStatus.auto_finalized)
 
+# What a student is told about a submission's state. Lifecycle only: they never
+# see the AI's drafts or its uncertainty, so `needs_review` — which is a queue
+# position for the tutor, not a fact about the work — reads as "being marked"
+# like every other in-flight state.
+#
+# Here because three readers map it: one piece of work's page and the student
+# home (`api/submissions.py`, where the home reads the whole list at once and
+# derives the same values in bulk), and a parent's copy of their child's data
+# (`services/data_export.py`). One table rather than a second copy of it.
+PUBLIC_STATUS: dict[SubmissionStatus, str] = {
+    SubmissionStatus.submitted: "submitted",
+    SubmissionStatus.marking: "being_marked",
+    SubmissionStatus.ai_marked: "being_marked",
+    SubmissionStatus.ai_failed: "being_marked",
+    SubmissionStatus.needs_review: "being_marked",
+    SubmissionStatus.auto_finalized: "marked",
+    SubmissionStatus.finalized: "marked",
+}
+
 
 class Submission(TimestampMixin, Base):
     """A student's uploaded answers to one piece of work, named by `work_id` —
