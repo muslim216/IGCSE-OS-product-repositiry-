@@ -598,6 +598,22 @@ async def test_put_refuses_a_tree_nested_past_any_syllabus(client, tutor, upload
     assert await _stored(uploaded) == before
 
 
+@pytest.mark.parametrize("where", ["chapters", "topics", "children"])
+async def test_put_stops_at_the_first_row_that_is_not_a_row(client, tutor, uploaded, where):
+    """One answer, not one for every row sent."""
+    rows = [1] * 500
+    topic = {"code": "1.1", "title": "T", "weight": 1.0}
+    chapters = {
+        "chapters": rows,
+        "topics": [{"code": "1", "title": "One", "topics": rows}],
+        "children": [{"code": "1", "title": "One", "topics": [{**topic, "children": rows}]}],
+    }[where]
+    refused = await _put(client, tutor, uploaded, draft_of(chapters=chapters))
+    assert refused.status_code == 422, refused.text
+    (error,) = refused.json()["detail"]
+    assert error["loc"][-2:] == [where, 0]
+
+
 async def test_put_saves_a_tree_as_deep_as_it_may_be(client, tutor, uploaded):
     """Counting the chapter, as `TREE_DEPTH_MAX` does."""
     saved = await _put(client, tutor, uploaded, _nested(SAVED_DEPTH_MAX - 1))

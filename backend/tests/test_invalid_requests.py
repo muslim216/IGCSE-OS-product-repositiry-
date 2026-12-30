@@ -29,7 +29,15 @@ async def test_a_value_that_cannot_be_written_back_is_still_a_422(client):
     assert json.loads(resp.text)["detail"][0]["loc"] == ["body", "password"]
 
 
-@pytest.mark.parametrize("depth", [600, 3000, 50_000])
+async def test_a_value_nested_hundreds_deep_is_a_422_naming_the_field(client):
+    value = "[" * 600 + "]" * 600
+    resp = await _post_raw(client, f'{{"identifier": "someone", "password": {value}}}')
+    assert resp.status_code == 422, resp.text
+    assert resp.json()["detail"][0]["loc"] == ["body", "password"]
+    assert "[[" not in resp.text
+
+
+@pytest.mark.parametrize("depth", [3000, 50_000])
 async def test_a_value_nested_out_of_reach_is_refused_not_a_500(client, depth):
     """Which refusal depends on Python. 3.12 parses 3,000 levels, so the 422
     handler answers, and there FastAPI's own handler fails. 3.11, which CI and

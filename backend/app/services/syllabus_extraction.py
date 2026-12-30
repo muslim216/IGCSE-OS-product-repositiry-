@@ -313,9 +313,9 @@ class DraftNotValid(Exception):
 def _deeper_than(draft: dict, most: int) -> bool:
     """Whether the tree has more than `most` levels, the chapters being the first.
 
-    One level at a time rather than by calling itself: this runs before anything
-    has bounded the depth, and a function that calls itself per level is what
-    ran out of stack here (T-034)."""
+    One level at a time rather than by calling itself: the schema lets a tree
+    through deeper than `_tidy`, which calls itself several times per level, has
+    stack for (T-034)."""
     level = [topic for chapter in draft["chapters"] for topic in chapter["topics"]]
     depth = 1
     while level:

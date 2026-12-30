@@ -4,23 +4,33 @@ import re
 from datetime import datetime
 from typing import Annotated, Any
 
-from pydantic import AfterValidator, BaseModel, Field, StringConstraints, model_validator
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    FailFast,
+    Field,
+    StringConstraints,
+    model_validator,
+)
 from pydantic_core import PydanticCustomError
 
 from app.models import Chapter, Subject, SubjectLevel, Topic
 
 
+# `FailFast` on each list of the draft: checking stops at the first row that is
+# not one. Otherwise every bad row is recorded before anything is refused, which
+# costs many times the memory of the request that sent them (T-034).
 class SyllabusTopicIn(BaseModel):
     code: str
     title: str
     weight: float = 1.0
-    children: list[SyllabusTopicIn] = []
+    children: Annotated[list[SyllabusTopicIn], FailFast()] = []
 
 
 class SyllabusChapterIn(BaseModel):
     code: str
     title: str
-    topics: list[SyllabusTopicIn] = []
+    topics: Annotated[list[SyllabusTopicIn], FailFast()] = []
 
 
 # The draft as stored and as the review page reads it: deliberately lenient.
@@ -41,7 +51,7 @@ class SyllabusDraft(BaseModel):
     # Chapter-first since task 2.3 (AV-9). Grade boundaries are no longer part of
     # the draft — a syllabus document does not publish them, so they are
     # tutor-entered (task 2.4, AV-11).
-    chapters: list[SyllabusChapterIn]
+    chapters: Annotated[list[SyllabusChapterIn], FailFast()]
 
 
 def _column_length(model: Any, name: str) -> int:
