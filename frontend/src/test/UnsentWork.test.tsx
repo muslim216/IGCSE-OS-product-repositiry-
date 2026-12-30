@@ -397,6 +397,48 @@ test("a send that took five minutes and arrived is known for what it is", async 
   }
 });
 
+test.each([
+  ["first", -60],
+  ["second", 0],
+])("of two tries at the same work, the %s arriving is enough", async (_, minutes) => {
+  start("/student/homework/4");
+  add(await photos(), page("1.pdf"));
+  const now = Date.now();
+  const clock = vi.spyOn(Date, "now");
+  try {
+    lostAnswer();
+    offline();
+    clock.mockReturnValue(now - 60 * 60_000);
+    await send();
+    await screen.findByRole("alert");
+    await settled();
+    clock.mockReturnValue(now);
+    serverHolds(new Date(now + minutes * 60_000).toISOString());
+    await send();
+    await waitFor(() => expect(screen.queryByText("1.pdf")).not.toBeInTheDocument());
+  } finally {
+    clock.mockRestore();
+  }
+});
+
+test("nothing is let go while a second try is still going", async () => {
+  const client = start("/student/homework/4");
+  add(await photos(), page("1.pdf"));
+  lostAnswer();
+  offline();
+  await send();
+  await screen.findByRole("alert");
+  await settled();
+  const answerNow = slowServer();
+  await send();
+  serverHolds(new Date().toISOString());
+  await act(() => client.refetchQueries());
+  await settled();
+  expect(screen.getByText("1.pdf")).toBeInTheDocument();
+  await answerNow();
+  await waitFor(() => expect(screen.queryByText("1.pdf")).not.toBeInTheDocument());
+});
+
 /* Everything below keeps the student's work: the server holds something, and it
    is not certain that it is this. */
 
@@ -469,6 +511,26 @@ test("a past paper's date put right after a lost answer is kept", async () => {
   await act(() => client.refetchQueries());
   await settled();
   expect(client.getQueriesData({ queryKey: ["unsent-work"] })).toHaveLength(1);
+});
+
+test("work sent from another device between two tries is not taken for either", async () => {
+  start("/student/homework/4");
+  add(await photos(), page("1.pdf"));
+  const now = Date.now();
+  const clock = vi.spyOn(Date, "now");
+  try {
+    lostAnswer();
+    offline();
+    clock.mockReturnValue(now - 60 * 60_000);
+    await send();
+    await screen.findByRole("alert");
+    clock.mockReturnValue(now);
+    serverHolds(new Date(now - 30 * 60_000).toISOString());
+    await send();
+    await stillThere("1.pdf");
+  } finally {
+    clock.mockRestore();
+  }
 });
 
 test("a send the server refused is not taken for one that arrived", async () => {

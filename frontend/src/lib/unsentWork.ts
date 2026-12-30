@@ -53,8 +53,8 @@ const answerLost = (state: MutationState) =>
  * to keep it: keeping what was sent costs the student a second look, and letting
  * go of what was not costs them the work.
  */
-function arrived(state: MutationState | undefined, work: Work, now: HeldAt) {
-  if (!state || !answerLost(state) || !now) return false;
+function arrived(state: MutationState, work: Work, now: HeldAt) {
+  if (!answerLost(state) || !now) return false;
   const send = state.context as Send | undefined;
   // Not known what was there before, so what is there now may be old.
   if (send?.before === undefined || now === send.before) return false;
@@ -122,9 +122,9 @@ export function useUnsentWork<T extends Work>(
   function clear() {
     // Earlier tries are not dropped for being old (`sendAs`), so they go here.
     // Not the one still finishing: a page may be waiting on it.
-    const sends = queryClient.getMutationCache();
-    for (const send of sends.findAll({ mutationKey: sendKey, exact: true }))
-      if (send.state.status !== "pending") sends.remove(send);
+    const cache = queryClient.getMutationCache();
+    for (const send of cache.findAll({ mutationKey: sendKey, exact: true }))
+      if (send.state.status !== "pending") cache.remove(send);
     queryClient.removeQueries({ queryKey: [UNSENT, kind, id], exact: true });
   }
 
@@ -162,11 +162,10 @@ export function useUnsentWork<T extends Work>(
         .reverse()
         .find(answerLost);
       if (!lost) return { before: held, began, ended: began };
-      // An earlier try may be the one that turns up. The same work can count from
-      // there; changed work cannot tell which of the two arrived.
-      const first = lost.context as Send;
+      // An earlier try may be the one that turns up. For the same work either will
+      // do; changed work cannot tell which of the two arrived.
       const same = sameWork(lost.variables as Work, sent);
-      return { before: same ? first.before : undefined, began: first.began, ended: began };
+      return { before: same ? (lost.context as Send).before : undefined, began, ended: began };
     },
     onSettled: (_data: unknown, _error: unknown, _sent: T, send: Send | undefined) => {
       if (send) send.ended = Date.now();
@@ -177,15 +176,16 @@ export function useUnsentWork<T extends Work>(
   // student who left while it was going and came back must not send it twice.
   // The page holds everything still meanwhile, so what is cleared at the end is
   // exactly what was sent.
-  const lastSend = useMutationState({
+  const sends = useMutationState({
     filters: { mutationKey: sendKey, exact: true },
     select: (send) => send.state,
-  }).at(-1);
+  });
+  const lastSend = sends.at(-1);
   const sending = lastSend?.status === "pending";
   // Read from the same place, so a send that fails after the student has left is
   // still explained on the page they come back to.
   const failure = lastSend?.status === "error" ? lastSend.error : null;
-  const gotThere = arrived(lastSend, work, held);
+  const gotThere = !sending && sends.some((send) => arrived(send, work, held));
   useEffect(() => {
     if (gotThere) clear();
     // `clear` is new on every render and reads only what is listed.
