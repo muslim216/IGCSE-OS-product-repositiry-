@@ -48,6 +48,8 @@ test("a mock is set, sat, checked by the tutor and returned with its marks", asy
   });
 
   await test.step("the work and the suggested marks reach the tutor", async () => {
+    // A mock's own page says "Review" from the moment it is handed in, so wait for
+    // the marks here: opening it alone would not show they are being held back.
     await expect(async () => {
       await tutor.reload();
       await expect(tutor.getByText("Waiting for your review")).toBeVisible({ timeout: 5_000 });
