@@ -123,7 +123,7 @@ test("a parent's request to delete a student has its own icon and leads to the u
               kind: "deletion_requested",
               label: "Mona Hassan asked to delete Sara Hassan's data",
               sublabel: "Will be deleted on Tue 12 Jan",
-              link: "/tutor/students/7?tab=about",
+              link: "/tutor/students/7?tab=about#delete-data",
               occurred_at: "2026-12-29T10:00:00Z",
             },
           ],
@@ -134,7 +134,7 @@ test("a parent's request to delete a student has its own icon and leads to the u
   renderMenu();
   fireEvent.click(await screen.findByRole("button", { name: "Activity, 1 waiting" }));
   const line = await screen.findByRole("link", { name: /Mona Hassan asked to delete/ });
-  expect(line).toHaveAttribute("href", "/tutor/students/7?tab=about");
+  expect(line).toHaveAttribute("href", "/tutor/students/7?tab=about#delete-data");
   expect(line).toHaveTextContent("Will be deleted on Tue 12 Jan");
   expect(line.querySelector("svg")).toHaveClass("lucide-user-x");
 });

@@ -167,6 +167,14 @@ test("?tab=about opens Account and data, with the way back to the student", asyn
   expect(screen.getByRole("heading", { level: 1 })).toHaveFocus();
 });
 
+test("a link to the deletion lands on it, not at the top of Account and data", async () => {
+  stub();
+  renderPage("/tutor/students/2?tab=about#delete-data");
+  const undo = await screen.findByRole("button", { name: "Delete this student's data" });
+  await waitFor(() => expect(document.activeElement?.id).toBe("delete-data"));
+  expect(document.activeElement).toContainElement(undo);
+});
+
 test("arrow keys, Home and End only move focus; Enter or a click opens the tab", async () => {
   stub();
   renderPage();

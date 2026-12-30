@@ -343,7 +343,7 @@ async def test_a_parents_request_comes_first_and_the_childs_own_work_stays_hidde
     assert first["label"] == "Parent asked to delete Sara's data"
     # Already the 12th in Cairo.
     assert first["sublabel"] == "Will be deleted on Tue 12 Jan"
-    assert first["link"] == f"/tutor/students/{sid}?tab=about"
+    assert first["link"] == f"/tutor/students/{sid}?tab=about#delete-data"
     assert datetime.fromisoformat(first["occurred_at"]).replace(tzinfo=None) == created.replace(
         tzinfo=None
     )

@@ -77,6 +77,8 @@ export default function DeleteChildData({
       qc.setQueryData(key, null);
       want.current = "opener";
       void qc.invalidateQueries({ queryKey: key });
+      // The bell may be what brought the tutor here, and says it is still waiting.
+      void qc.invalidateQueries({ queryKey: ["activity"] });
     },
     onSettled: () => {
       undoing.current = false;
@@ -108,7 +110,7 @@ export default function DeleteChildData({
     const date = formatDate(pending.data.scheduled_for);
     return (
       <div>
-        <output ref={notice} tabIndex={-1} className="text-sm text-ink-700">
+        <output ref={notice} tabIndex={-1} className="block text-sm text-ink-700">
           {name}&apos;s data will be deleted on {date}. They can&apos;t sign in until then.
         </output>
         <Button

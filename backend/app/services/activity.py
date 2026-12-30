@@ -3,8 +3,8 @@
 Derived entirely from existing rows — there is no read/unread state. For a
 tutor "waiting on you" is a fact about the work, not about whether they glanced
 at a bell (a parent asking for their child's data to be deleted is read the same
-way, from the request itself), and students and parents are shown their most recent results. That
-keeps this a plain read with no extra table to keep in sync.
+way, from the request itself), and students and parents are shown their most
+recent results. That keeps this a plain read with no extra table to keep in sync.
 """
 
 from sqlalchemy import Select, func, select

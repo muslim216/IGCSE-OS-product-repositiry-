@@ -39,8 +39,9 @@ def request_id_of(key: str) -> int | None:
 
 
 def undo_path(student_id: int) -> str:
-    """The child's page, open where the undo is."""
-    return f"/tutor/students/{student_id}?tab=about"
+    """The child's page, open where the undo is. `#delete-data` is the id in
+    `AboutTab.tsx`: without it the undo is a long way down the page."""
+    return f"/tutor/students/{student_id}?tab=about#delete-data"
 
 
 def waiting_and_asked_by_a_parent() -> tuple[ColumnElement[bool], ...]:

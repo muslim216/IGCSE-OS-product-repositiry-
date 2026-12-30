@@ -157,7 +157,7 @@ async def test_every_tutor_who_teaches_the_child_is_told_once(tutor, subject, st
     for note in notes:
         # The parent is not named: people choose their own names.
         assert note.params == {"student_name": "Sara", "delete_date": due}
-        assert note.link_path == f"/tutor/students/{sid}?tab=about"
+        assert note.link_path == f"/tutor/students/{sid}?tab=about#delete-data"
 
 
 async def test_a_request_from_a_tutor_or_an_admin_sends_nothing(client, tutor, student, org):
@@ -312,7 +312,7 @@ async def test_it_is_sent_although_the_child_is_waiting_to_be_deleted(student, a
     await _drain()
     [sent] = inbox
     assert sent["params"]["student_name"] == "Sara"
-    assert sent["link_url"].endswith(f"/tutor/students/{student['user']['id']}?tab=about")
+    assert sent["link_url"].endswith(f"/tutor/students/{student['user']['id']}?tab=about#delete-data")
     assert [n.status for n in await _messages()] == [NotificationStatus.sent]
 
 
