@@ -24,9 +24,9 @@ test("a student who leaves before handing in finds their work where they left it
   await answer.pressSequentially("Isotopes are atoms");
 
   await student.goBack();
-  await student.getByRole("link", { name: "Progress" }).first().click();
+  await student.getByRole("link", { name: "Progress", exact: true }).first().click();
   await expect(answer).toBeHidden();
-  await student.getByRole("link", { name: "Work" }).first().click();
+  await student.getByRole("link", { name: "Work", exact: true }).first().click();
   await student.getByRole("link", { name: /Atomic structure/ }).click();
 
   await expect(answer).toHaveValue("Isotopes are atoms");
