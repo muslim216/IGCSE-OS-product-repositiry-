@@ -81,8 +81,8 @@ TREE_DEPTH_MAX = 3
 SAVED_DEPTH_MAX = 10
 # Rows in one syllabus, chapters and topics together. Each is a database write at
 # apply. The longest specifications run to several hundred, so this only ever
-# stops a document that is not one syllabus. `check_draft` counts them first,
-# before this module's models look at any row.
+# stops a document that is not one syllabus. `check_draft` counts them before the
+# strict models below look at any row.
 TREE_ROWS_MAX = 2000
 
 # Lone surrogates too: they cannot be encoded as UTF-8, so Postgres cannot

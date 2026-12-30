@@ -208,10 +208,18 @@ async def _run_extraction(session: AsyncSession, upload: SyllabusUpload) -> None
 
 # Whitespace control characters (a line break inside a title) become a space so
 # the words either side stay apart; the rest are dropped.
-_LINE_BREAKS = re.compile(r"\s*[\t\n\r\v\f\x1c-\x1f\x85\u2028\u2029]\s*")
+# Two steps, each run of whitespace and then whether it holds a break: one
+# pattern for both retries the run from every space in it, and the time grows
+# with the square of its length (T-034).
+_WHITESPACE = re.compile(r"\s+")
+_LINE_BREAK = re.compile(r"[\t\n\r\v\f\x1c-\x1f\x85\u2028\u2029]")
 # What Postgres cannot store at all: NUL in text, and lone surrogates, which
 # have no UTF-8 encoding.
 _UNSTORABLE = re.compile(r"[\x00\ud800-\udfff]")
+
+
+def _join_lines(value: str) -> str:
+    return _WHITESPACE.sub(lambda run: " " if _LINE_BREAK.search(run[0]) else run[0], value)
 
 
 def _tidy_text(value: str, *, is_code: bool) -> str:
@@ -221,7 +229,7 @@ def _tidy_text(value: str, *, is_code: bool) -> str:
         # make it another code ("1.1\x962" would become "1.12" and merge with
         # that topic at apply); kept, apply names it for the tutor to fix.
         return value.strip()
-    return CONTROL_CHARACTERS.sub("", _LINE_BREAKS.sub(" ", value)).strip()
+    return CONTROL_CHARACTERS.sub("", _join_lines(value)).strip()
 
 
 def _tidy_strings(value: Any, *, is_code: bool = False) -> Any:
