@@ -180,7 +180,12 @@ export default function App() {
       <Route element={<ProtectedRoute roles={["tutor", "admin"]} />}>
         <Route
           element={
-            <AppShell title="Tutor" nav={TUTOR_NAV} accountPath="/tutor/settings" showGroups />
+            <AppShell
+              title="Tutor"
+              nav={TUTOR_NAV}
+              accountPath="/tutor/settings#account"
+              showGroups
+            />
           }
         >
           <Route path="/tutor" element={<TodayDashboard />} />
@@ -190,34 +195,35 @@ export default function App() {
           <Route path="/tutor/review" element={<ReviewQueuePage />} />
           <Route path="/tutor/library" element={<LibraryPage />} />
           <Route path="/tutor/papers" element={<Navigate to="/tutor/past-papers" replace />} />
-          {/* Setup pages became sections of Subject setup (first of Settings); the old URLs land on theirs. */}
+          {/* Setup pages became sections of Subjects (first of Settings); the old URLs open
+              theirs, on the subject they name. */}
           <Route path="/tutor/subject-setup" element={<SubjectSetupPage />} />
           <Route path="/tutor/readiness" element={<ClassReadinessPage />} />
           <Route path="/tutor/reports" element={<ReportsPage />} />
           <Route path="/tutor/reports/:groupId" element={<ClassReportPage />} />
           <Route
             path="/tutor/boundaries"
-            element={<Navigate to="/tutor/subject-setup#boundaries" replace />}
+            element={<RedirectKeepQuery to="/tutor/subject-setup" hash="#boundaries" />}
           />
           <Route
             path="/tutor/mistake-categories"
-            element={<Navigate to="/tutor/subject-setup#mistake-categories" replace />}
+            element={<RedirectKeepQuery to="/tutor/subject-setup" hash="#mistake-categories" />}
           />
           <Route
             path="/tutor/syllabuses"
-            element={<Navigate to="/tutor/subject-setup#syllabus" replace />}
+            element={<RedirectKeepQuery to="/tutor/subject-setup" hash="#syllabus" />}
           />
           <Route
             path="/tutor/teaching-guidance"
-            element={<Navigate to="/tutor/subject-setup#teaching-guidance" replace />}
+            element={<RedirectKeepQuery to="/tutor/subject-setup" hash="#teaching-guidance" />}
           />
           <Route
             path="/tutor/marking-rules"
-            element={<Navigate to="/tutor/subject-setup#marking-rules" replace />}
+            element={<RedirectKeepQuery to="/tutor/subject-setup" hash="#marking-rules" />}
           />
           <Route
             path="/tutor/preferences"
-            element={<Navigate to="/tutor/subject-setup#preferences" replace />}
+            element={<RedirectKeepQuery to="/tutor/subject-setup" hash="#preferences" />}
           />
           <Route path="/tutor/mocks" element={<MocksPage />} />
           <Route path="/tutor/mocks/:mockId" element={<MockPage />} />

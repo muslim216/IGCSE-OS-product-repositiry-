@@ -60,6 +60,24 @@ class ClassifiedOut(BaseModel):
         return value or ""
 
 
+class ClassifiedUseOut(BaseModel):
+    """One of the tutor's classes with homework set from a classified."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    group_id: int
+    group_name: str
+    homework_count: int
+
+
+class ListedClassifiedOut(ClassifiedOut):
+    """A classified as the tutor's own list shows it. Its own shape because only
+    the list works out `used_in`: an upload or an edit answers without it, and an
+    empty list there would say "not used" of one that is."""
+
+    used_in: list[ClassifiedUseOut]
+
+
 class ClassifiedUpdate(BaseModel):
     """A full replacement of the pair the chapter-notes editor owns.
 

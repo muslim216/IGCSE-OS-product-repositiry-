@@ -400,7 +400,7 @@ export default function TaughtBeforeEditor({
             to={subjectSetupPath("syllabus", subjectId)}
             className="text-brand-600 hover:underline"
           >
-            Add the syllabus in Subject setup
+            Add the syllabus in Subjects
           </Link>
           .
         </p>

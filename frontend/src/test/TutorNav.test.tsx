@@ -264,10 +264,11 @@ test("the Library page links to Past papers, Booklets and Mocks", async () => {
   mockTutor();
   renderApp("/tutor/library");
   const main = within(await screen.findByRole("main"));
-  expect(main.getByRole("link", { name: "Past papers" })).toHaveAttribute(
+  fireEvent.click(main.getByRole("button", { name: "Upload" }));
+  expect(main.getByRole("link", { name: /^A past paper/ })).toHaveAttribute(
     "href",
     "/tutor/past-papers",
   );
-  expect(main.getByRole("link", { name: "Booklets" })).toHaveAttribute("href", "/tutor/booklets");
-  expect(main.getByRole("link", { name: "Mocks" })).toHaveAttribute("href", "/tutor/mocks");
+  expect(main.getByRole("link", { name: /^A booklet/ })).toHaveAttribute("href", "/tutor/booklets");
+  expect(main.getByRole("link", { name: /^A mock/ })).toHaveAttribute("href", "/tutor/mocks");
 });

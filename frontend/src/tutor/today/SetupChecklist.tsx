@@ -261,7 +261,14 @@ export default function SetupChecklist({
       {data.is_owner !== false && data.account.state === "default" && !hidden(ACCOUNT_LINE) && (
         <ul className="mt-4 border-t border-line">
           <li className={ROW}>
-            <p className={ROW_TEXT}>Check your time zone, AI language and weekly send day.</p>
+            {/* The time zone is in another section of Settings than the other two. */}
+            <p className={ROW_TEXT}>
+              Check your{" "}
+              <Link to="/tutor/settings#account" className="text-brand-600 underline">
+                time zone
+              </Link>
+              , AI language and weekly send day.
+            </p>
             <Link to="/tutor/settings" className={LINK} aria-label="Review account settings">
               Review
             </Link>

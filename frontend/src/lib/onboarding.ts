@@ -90,3 +90,17 @@ export function stateLabel(item: Pick<OnboardingItem, "key" | "state">): string 
       return "Not set";
   }
 }
+
+/** The same in a word or two, for the list of sections on Subjects. The section
+ *  itself says the rest. */
+export function shortState(item: Pick<OnboardingItem, "state">): string | undefined {
+  switch (item.state) {
+    case "default":
+    case "reviewed":
+      return "Standard";
+    case "set_by_you":
+      return "Set by you";
+    case "not_set":
+      return "Not set";
+  }
+}

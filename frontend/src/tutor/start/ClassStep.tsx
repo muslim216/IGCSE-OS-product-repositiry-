@@ -14,9 +14,17 @@ import { uploadSyllabus } from "../../api/syllabusUpload";
 import { Button, Field, FileInput, Input, Select } from "../../components/controls";
 import { PageHeader } from "../../components/page";
 import { friendlyError } from "../../lib/errors";
-import { KNOWN_SUBJECTS, subjectLabel } from "../../lib/knownSubjects";
+import { subjectLabel } from "../../lib/knownSubjects";
 import { DURATION_OPTIONS, TIME_OPTIONS } from "../../lib/schedule";
 import { CLASS_MUTATION, START_MUTATION, useLastError } from "./mutation";
+import {
+  BLANK_SUBJECT,
+  NewSubjectOptions,
+  OTHER,
+  TypedSubject,
+  isWholeSubject,
+  newSubjectFor,
+} from "./SubjectFields";
 
 /** What step 1 hands on: the class, and what became of the syllabus. */
 export interface MadeClass {
@@ -24,16 +32,6 @@ export interface MadeClass {
   problem: string | null;
   syllabusSent: boolean;
 }
-
-const OTHER = "other";
-const BLANK: NewSubject = {
-  name: "",
-  exam_board: "",
-  code: "",
-  level: "igcse",
-  grade_scale: "",
-};
-const SCALES = ["A*-G", "9-1", "A*-E"];
 
 /** Step 1. Makes the subject if it is new, then the class, then its weekly
  *  lessons: one press for the tutor, several requests for the server. What has
@@ -52,22 +50,15 @@ export default function ClassStep({
   const groups = useQuery({ queryKey: ["groups"], queryFn: listGroups });
   const [name, setName] = useState("");
   const [choice, setChoice] = useState("");
-  const [typed, setTyped] = useState<NewSubject>(BLANK);
+  const [typed, setTyped] = useState<NewSubject>(BLANK_SUBJECT);
   const [days, setDays] = useState<number[]>([]);
   const [time, setTime] = useState("17:00");
   const [minutes, setMinutes] = useState(90);
   const [syllabus, setSyllabus] = useState<File | null>(null);
 
   const mine = subjects.data ?? [];
-  const isMine = (s: NewSubject) =>
-    mine.some((m) => m.exam_board === s.exam_board && m.code === s.code);
-  const boards = [...new Set(KNOWN_SUBJECTS.map((s) => s.exam_board))];
-  const chosen: NewSubject | null =
-    choice === OTHER ? typed : (KNOWN_SUBJECTS.find((s) => `new-${s.code}` === choice) ?? null);
-  const subjectReady =
-    choice.startsWith("mine-") ||
-    (chosen !== null &&
-      [chosen.name, chosen.exam_board, chosen.code, chosen.grade_scale].every((v) => v.trim()));
+  const chosen = newSubjectFor(choice, typed);
+  const subjectReady = choice.startsWith("mine-") || (chosen !== null && isWholeSubject(chosen));
   const ready = name.trim() !== "" && subjectReady && days.length > 0;
 
   const made = useRef<{ subjectId?: number; groupId?: number; days: Set<number> }>({
@@ -196,83 +187,13 @@ export default function ClassStep({
                 ))}
               </optgroup>
             )}
-            {boards.map((board) => (
-              <optgroup key={board} label={board}>
-                {/* The one chosen stays listed once it is made, or the box would go blank. */}
-                {KNOWN_SUBJECTS.filter(
-                  (s) => s.exam_board === board && (!isMine(s) || `new-${s.code}` === choice),
-                ).map((s) => (
-                  <option key={s.code} value={`new-${s.code}`}>
-                    {s.name} ({s.code})
-                  </option>
-                ))}
-              </optgroup>
-            ))}
-            <option value={OTHER}>Something else</option>
+            <NewSubjectOptions mine={mine} choice={choice} />
           </Select>
         </Field>
       </div>
 
       {choice === OTHER && (
-        <fieldset
-          disabled={subjectSettled}
-          className="grid gap-4 rounded-xl border border-line p-4 sm:grid-cols-2"
-        >
-          <legend className="px-1 text-sm font-medium text-ink-900">Your subject</legend>
-          <Field label="Subject name">
-            <Input
-              value={typed.name}
-              maxLength={128}
-              placeholder="e.g. Geography"
-              onChange={(e) => setTyped({ ...typed, name: e.target.value })}
-            />
-          </Field>
-          <Field label="Exam board">
-            <Input
-              value={typed.exam_board}
-              maxLength={64}
-              placeholder="e.g. Cambridge IGCSE"
-              onChange={(e) => setTyped({ ...typed, exam_board: e.target.value })}
-            />
-          </Field>
-          <Field label="Syllabus code" hint="On the front of the syllabus.">
-            <Input
-              value={typed.code}
-              maxLength={16}
-              placeholder="e.g. 0460"
-              onChange={(e) => setTyped({ ...typed, code: e.target.value })}
-            />
-          </Field>
-          <div className="grid grid-cols-2 gap-4">
-            <Field label="Level">
-              <Select
-                value={typed.level}
-                onChange={(e) =>
-                  setTyped({ ...typed, level: e.target.value as NewSubject["level"] })
-                }
-              >
-                <option value="igcse">IGCSE</option>
-                <option value="o_level">O Level</option>
-                <option value="a_level">A Level</option>
-              </Select>
-            </Field>
-            <Field label="Grades">
-              <Select
-                value={typed.grade_scale}
-                onChange={(e) => setTyped({ ...typed, grade_scale: e.target.value })}
-              >
-                <option value="" disabled>
-                  Choose
-                </option>
-                {SCALES.map((s) => (
-                  <option key={s} value={s}>
-                    {s.replace("-", " to ")}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-          </div>
-        </fieldset>
+        <TypedSubject value={typed} onChange={setTyped} disabled={subjectSettled} />
       )}
 
       <fieldset>

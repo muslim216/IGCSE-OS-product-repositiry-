@@ -170,16 +170,23 @@ test("Booklets and Mocks are top-level pages: no back link to the retired hub", 
   expect(within(screen.getByRole("main")).queryByText("Papers & mocks")).not.toBeInTheDocument();
 });
 
-test("the Library lists only teaching material, not setup, readiness or papers", async () => {
+test("the Library lists only teaching material, not setup or readiness", async () => {
   mockAuthedFetch("tutor");
   renderApp("/tutor/library");
-  // Its three sections, and a pointer to where syllabuses went — not a card.
-  expect(await screen.findByRole("heading", { level: 2, name: "Classifieds" })).toBeInTheDocument();
-  expect(screen.getByRole("heading", { level: 2, name: "Files" })).toBeInTheDocument();
-  expect(screen.getByRole("heading", { level: 2, name: "Recordings" })).toBeInTheDocument();
-  expect(
-    within(screen.getByRole("main")).getByRole("link", { name: "Subject setup" }),
-  ).toHaveAttribute("href", "/tutor/subject-setup#syllabus");
+  // Its kinds, and a pointer to where syllabuses went — not a card.
+  const kinds = within(await screen.findByRole("group", { name: "Kind" }));
+  expect(kinds.getAllByRole("button").map((b) => b.textContent)).toEqual([
+    "Everything",
+    "Classifieds",
+    "Past papers",
+    "Tests",
+    "Files",
+    "Recordings",
+  ]);
+  expect(within(screen.getByRole("main")).getByRole("link", { name: "Subjects" })).toHaveAttribute(
+    "href",
+    "/tutor/subject-setup#syllabus",
+  );
   const main = screen.getByRole("main");
   for (const label of ["Class readiness", "Preferences", "Grade boundaries", "Teaching guidance"]) {
     expect(within(main).queryByText(label)).not.toBeInTheDocument();
@@ -190,17 +197,20 @@ test("Settings keeps only the messages and the account", async () => {
   mockAuthedFetch("tutor");
   renderApp("/tutor/settings");
   await screen.findByRole("heading", { level: 1, name: "Settings" });
-  expect(screen.getAllByRole("region").map((r) => r.id)).toEqual(["messages", "account"]);
+  // One open at a time; the other is in the page, hidden.
+  expect(screen.getAllByRole("region").map((r) => r.id)).toEqual(["messages"]);
+  expect(screen.getAllByRole("region", { hidden: true }).map((r) => r.id)).toEqual([
+    "messages",
+    "account",
+  ]);
   const index = screen.getByRole("navigation", { name: "Settings sections" });
   expect(within(index).getAllByRole("link")).toHaveLength(2);
 });
 
-test("the old Syllabuses URL lands on Subject setup at its Syllabus section", async () => {
+test("the old Syllabuses URL lands on Subjects at its Syllabus section", async () => {
   mockAuthedFetch("tutor");
   renderApp("/tutor/syllabuses");
-  expect(
-    await screen.findByRole("heading", { level: 1, name: "Subject setup" }),
-  ).toBeInTheDocument();
+  expect(await screen.findByRole("heading", { level: 1, name: "Subjects" })).toBeInTheDocument();
   await waitFor(() => expect(document.activeElement?.id).toBe("syllabus"));
 });
 
@@ -211,10 +221,11 @@ test("the Past papers page links to Booklets", async () => {
   expect(link).toHaveAttribute("href", "/tutor/booklets");
 });
 
-test("the section index moves focus to the section it names", async () => {
+test("the list of sections opens the one it names and moves focus there", async () => {
   mockAuthedFetch("tutor");
   renderApp("/tutor/settings");
   const index = await screen.findByRole("navigation", { name: "Settings sections" });
   fireEvent.click(within(index).getByRole("link", { name: "Account and integrations" }));
   await waitFor(() => expect(document.activeElement?.id).toBe("account"));
+  expect(screen.getAllByRole("region").map((r) => r.id)).toEqual(["account"]);
 });

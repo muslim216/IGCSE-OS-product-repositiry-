@@ -88,7 +88,7 @@ export default function OnlineAttendance({ lessonId }: { lessonId: number }) {
             </p>
           ) : !integration.connected ? (
             <p className="text-sm text-ink-500">
-              <Link to="/tutor/settings" className="text-brand-700 underline">
+              <Link to="/tutor/settings#account" className="text-brand-700 underline">
                 Connect {label}
               </Link>{" "}
               to import attendance for this lesson.
