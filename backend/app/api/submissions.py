@@ -484,7 +484,7 @@ async def my_submission(
     return await _student_view(db, assignment, submission)
 
 
-@router.get("/assignments/{assignment_id}/my-submission/pages", response_model=SentWorkOut)
+@router.get("/assignments/{assignment_id}/my-submission/pages")
 async def my_sent_work(
     assignment_id: int, db: DbSession, user: StudentUser, response: Response
 ) -> SentWorkOut:
