@@ -16,13 +16,15 @@ import copy
 import json
 import math
 import os
+import time
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.engine import make_url
 
 from app.db import async_session
-from app.models import Chapter, Subject, SyllabusUpload
+from app.models import Chapter, Subject, SyllabusUpload, Topic
+from app.schemas.syllabus import SAVED_DEPTH_MAX, TREE_ROWS_MAX
 from tests.test_syllabus_upload import CHAPTERS, draft_of, extraction_returning, upload_pdf
 
 # The owner's real failing draft (upload #4). From the owner's Render log: the
@@ -428,6 +430,35 @@ async def test_apply_refuses_a_stored_nan_weight(client, tutor, monkeypatch):
     )
 
 
+@pytest.mark.parametrize(
+    ("raw", "tidied"),
+    [
+        ("Bonding\nand", "Bonding and"),
+        ("Bonding  \n \r\n\t and", "Bonding and"),
+        ("Bonding\u2028and\x85structure", "Bonding and structure"),
+        # Spaces with no line break in them are the tutor's own.
+        ("Bonding   and", "Bonding   and"),
+        ("\n Bonding \n", "Bonding"),
+    ],
+)
+def test_a_run_of_spaces_holding_a_line_break_becomes_one_space(raw, tidied):
+    from app.services.syllabus_extraction import _tidy_text
+
+    assert _tidy_text(raw, is_code=False) == tidied
+
+
+def test_tidying_a_long_run_of_spaces_is_quick():
+    """The work must grow with the length of a title, not with its square. This
+    takes a few thousandths of a second, so the limit leaves a slow machine a
+    great deal of room."""
+    from app.services.syllabus_extraction import _tidy_text
+
+    title = "a" + " " * 60_000 + "b"
+    started = time.perf_counter()
+    assert _tidy_text(title, is_code=False) == title
+    assert time.perf_counter() - started < 2
+
+
 async def test_apply_tidies_a_line_break_in_an_older_stored_title(client, tutor, monkeypatch):
     chapters = copy.deepcopy(CHAPTERS)
     chapters[0]["title"] = "Bonding\nand structure"
@@ -574,6 +605,93 @@ async def test_apply_refuses_a_tree_four_deep(client, tutor, uploaded):
     assert refused.status_code == 422
     assert "Topic 1.2.1.1" in refused.json()["detail"]
     assert "too deep" in refused.json()["detail"]
+
+
+def _nested(depth: int) -> dict:
+    """A draft whose one chapter holds a single line of topics `depth` long."""
+    node: dict = {"code": f"1.{depth}", "title": "T", "weight": 1.0, "children": []}
+    for level in range(depth - 1, 0, -1):
+        node = {"code": f"1.{level}", "title": "T", "weight": 1.0, "children": [node]}
+    return draft_of(chapters=[{"code": "1", "title": "One", "topics": [node]}])
+
+
+@pytest.mark.parametrize("depth", [SAVED_DEPTH_MAX, 100, 250])
+async def test_put_refuses_a_tree_nested_past_any_syllabus(client, tutor, uploaded, depth):
+    """In plain words, and before anything walks the tree by calling itself."""
+    before = await _stored(uploaded)
+    refused = await _put(client, tutor, uploaded, _nested(depth))
+    assert refused.status_code == 422, refused.text
+    assert refused.json()["detail"] == (
+        "This syllabus has too many levels. A syllabus goes chapter, topic, sub-topic, no further."
+    )
+    assert await _stored(uploaded) == before
+
+
+def test_a_stored_tree_nested_past_any_syllabus_is_refused_in_words():
+    """Apply's own check, for a draft stored before saving had this limit."""
+    from app.services.syllabus_extraction import DraftNotValid, check_draft
+
+    draft = _nested(250)
+    with pytest.raises(DraftNotValid, match="too many levels"):
+        check_draft(draft)
+
+
+@pytest.mark.parametrize("chapters", [None, "1", [None, 1, {"topics": None}, {"topics": [1]}]])
+def test_a_stored_draft_of_the_wrong_shape_is_refused_not_a_crash(chapters):
+    from app.services.syllabus_extraction import DraftNotValid, check_draft
+
+    draft = draft_of(chapters=chapters)
+    with pytest.raises(DraftNotValid):
+        check_draft(draft)
+
+
+async def test_apply_counts_the_rows_before_it_reads_them(client, tutor, uploaded):
+    """Every row here is also wrong in two ways. The count is the answer, so the
+    size of a draft is settled before the work that grows with it."""
+    rows = [{"code": "", "title": ""}] * TREE_ROWS_MAX
+    await _put(client, tutor, uploaded, draft_of(chapters=[{**rows[0], "topics": rows}]))
+    refused = await _apply(client, tutor, uploaded)
+    assert refused.status_code == 422, refused.text
+    assert refused.json()["detail"] == (
+        "This syllabus has 2001 chapters and topics, and a subject can hold 2000. "
+        "Upload only the part you teach."
+    )
+
+
+async def test_apply_accepts_a_syllabus_at_the_limit(client, tutor, uploaded):
+    topics = [{"code": f"1.{n}", "title": "T", "weight": 1.0} for n in range(TREE_ROWS_MAX - 1)]
+    chapters = [{"code": "1", "title": "One", "topics": topics}]
+    saved = await _put(client, tutor, uploaded, draft_of(chapters=chapters))
+    assert saved.status_code == 200, saved.text
+    applied = await _apply(client, tutor, uploaded)
+    assert applied.status_code == 200, applied.text
+    async with async_session() as session:
+        made = await session.scalar(
+            select(func.count(Topic.id)).where(Topic.subject_id == applied.json()["subject_id"])
+        )
+    assert made == TREE_ROWS_MAX - 1
+
+
+@pytest.mark.parametrize("where", ["chapters", "topics", "children"])
+async def test_put_stops_at_the_first_row_that_is_not_a_row(client, tutor, uploaded, where):
+    """One answer, not one for every row sent."""
+    rows = [1] * 500
+    topic = {"code": "1.1", "title": "T", "weight": 1.0}
+    chapters = {
+        "chapters": rows,
+        "topics": [{"code": "1", "title": "One", "topics": rows}],
+        "children": [{"code": "1", "title": "One", "topics": [{**topic, "children": rows}]}],
+    }[where]
+    refused = await _put(client, tutor, uploaded, draft_of(chapters=chapters))
+    assert refused.status_code == 422, refused.text
+    (error,) = refused.json()["detail"]
+    assert error["loc"][-2:] == [where, 0]
+
+
+async def test_put_saves_a_tree_as_deep_as_it_may_be(client, tutor, uploaded):
+    """Counting the chapter, as `TREE_DEPTH_MAX` does."""
+    saved = await _put(client, tutor, uploaded, _nested(SAVED_DEPTH_MAX - 1))
+    assert saved.status_code == 200, saved.text
 
 
 @pytest.mark.parametrize("weight", [0, -1, 100.5])

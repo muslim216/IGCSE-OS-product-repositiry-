@@ -4,23 +4,33 @@ import re
 from datetime import datetime
 from typing import Annotated, Any
 
-from pydantic import AfterValidator, BaseModel, Field, StringConstraints, model_validator
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    FailFast,
+    Field,
+    StringConstraints,
+    model_validator,
+)
 from pydantic_core import PydanticCustomError
 
 from app.models import Chapter, Subject, SubjectLevel, Topic
 
 
+# `FailFast` on each list of the draft: checking stops at the first row that is
+# not one. Otherwise every bad row is recorded before anything is refused, which
+# costs many times the memory of the request that sent them (T-034).
 class SyllabusTopicIn(BaseModel):
     code: str
     title: str
     weight: float = 1.0
-    children: list[SyllabusTopicIn] = []
+    children: Annotated[list[SyllabusTopicIn], FailFast()] = []
 
 
 class SyllabusChapterIn(BaseModel):
     code: str
     title: str
-    topics: list[SyllabusTopicIn] = []
+    topics: Annotated[list[SyllabusTopicIn], FailFast()] = []
 
 
 # The draft as stored and as the review page reads it: deliberately lenient.
@@ -41,7 +51,7 @@ class SyllabusDraft(BaseModel):
     # Chapter-first since task 2.3 (AV-9). Grade boundaries are no longer part of
     # the draft — a syllabus document does not publish them, so they are
     # tutor-entered (task 2.4, AV-11).
-    chapters: list[SyllabusChapterIn]
+    chapters: Annotated[list[SyllabusChapterIn], FailFast()]
 
 
 def _column_length(model: Any, name: str) -> int:
@@ -65,9 +75,14 @@ WEIGHT_MAX = 100.0
 # Chapter, topic, sub-topic: the depth syllabuses print and the most the
 # extraction produces (T-025). Deeper nodes can only come from a hand-made body.
 TREE_DEPTH_MAX = 3
+# How deep a draft may be and still save. Looser than apply's limit, as every
+# limit on saving is, but far short of where the code that walks a draft by
+# calling itself runs out of stack.
+SAVED_DEPTH_MAX = 10
 # Rows in one syllabus, chapters and topics together. Each is a database write at
 # apply. The longest specifications run to several hundred, so this only ever
-# stops a document that is not one syllabus.
+# stops a document that is not one syllabus. `check_draft` counts them before the
+# strict models below look at any row.
 TREE_ROWS_MAX = 2000
 
 # Lone surrogates too: they cannot be encoded as UTF-8, so Postgres cannot
@@ -153,22 +168,10 @@ class SyllabusDraftChecked(BaseModel):
 
     @model_validator(mode="after")
     def _tree_is_applicable(self) -> SyllabusDraftChecked:
-        rows = len(self.chapters) + sum(_count(c.topics) for c in self.chapters)
-        if rows > TREE_ROWS_MAX:
-            raise PydanticCustomError(
-                "too_many_rows",
-                "This syllabus has {rows} chapters and topics, and a subject can hold "
-                "{most}. Upload only the part you teach",
-                {"rows": rows, "most": TREE_ROWS_MAX},
-            )
         for c, chapter in enumerate(self.chapters):
             for t, topic in enumerate(chapter.topics):
                 _check_node(topic, at=(c, t), above=())
         return self
-
-
-def _count(nodes: list[SyllabusTopicChecked]) -> int:
-    return sum(1 + _count(node.children) for node in nodes)
 
 
 def _check_node(node: SyllabusTopicChecked, *, at: tuple[int, ...], above: tuple[str, ...]) -> None:

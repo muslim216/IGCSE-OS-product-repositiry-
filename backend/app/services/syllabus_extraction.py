@@ -30,9 +30,11 @@ from app.schemas.syllabus import (
     CONTROL_CHARACTERS,
     EXAM_BOARD_MAX,
     GRADE_SCALE_MAX,
+    SAVED_DEPTH_MAX,
     SUBJECT_NAME_MAX,
     TOPIC_CODE_MAX,
     TOPIC_TITLE_MAX,
+    TREE_ROWS_MAX,
     WEIGHT_MAX,
     SyllabusDraft,
     SyllabusDraftChecked,
@@ -206,10 +208,18 @@ async def _run_extraction(session: AsyncSession, upload: SyllabusUpload) -> None
 
 # Whitespace control characters (a line break inside a title) become a space so
 # the words either side stay apart; the rest are dropped.
-_LINE_BREAKS = re.compile(r"\s*[\t\n\r\v\f\x1c-\x1f\x85\u2028\u2029]\s*")
+# Two steps, each run of whitespace and then whether it holds a break: one
+# pattern for both retries the run from every space in it, and the time grows
+# with the square of its length (T-034).
+_WHITESPACE = re.compile(r"\s+")
+_LINE_BREAK = re.compile(r"[\t\n\r\v\f\x1c-\x1f\x85\u2028\u2029]")
 # What Postgres cannot store at all: NUL in text, and lone surrogates, which
 # have no UTF-8 encoding.
 _UNSTORABLE = re.compile(r"[\x00\ud800-\udfff]")
+
+
+def _join_lines(value: str) -> str:
+    return _WHITESPACE.sub(lambda run: " " if _LINE_BREAK.search(run[0]) else run[0], value)
 
 
 def _tidy_text(value: str, *, is_code: bool) -> str:
@@ -219,7 +229,7 @@ def _tidy_text(value: str, *, is_code: bool) -> str:
         # make it another code ("1.1\x962" would become "1.12" and merge with
         # that topic at apply); kept, apply names it for the tutor to fix.
         return value.strip()
-    return CONTROL_CHARACTERS.sub("", _LINE_BREAKS.sub(" ", value)).strip()
+    return CONTROL_CHARACTERS.sub("", _join_lines(value)).strip()
 
 
 def _tidy_strings(value: Any, *, is_code: bool = False) -> Any:
@@ -309,6 +319,34 @@ class DraftNotValid(Exception):
     """A draft that cannot be saved or applied, with the reason in words for the tutor."""
 
 
+def _rows_and_levels(draft: dict) -> tuple[int, int]:
+    """How many chapters and topics the tree holds, and how many levels deep it
+    goes, the chapters being the first.
+
+    One level at a time rather than by calling itself: this is what bounds a
+    draft, so it has to be safe on one that nothing has bounded yet. It reads
+    stored drafts too, so anything that is not a list of rows counts as none."""
+    rows = levels = 0
+    level: list = [draft]
+    key = "chapters"
+    while True:
+        lists = [node.get(key) for node in level if isinstance(node, dict)]
+        level = [item for items in lists if isinstance(items, list) for item in items]
+        if not level:
+            return rows, levels
+        rows += len(level)
+        levels += 1
+        key = "topics" if levels == 1 else "children"
+
+
+def _refuse_too_many_levels(levels: int) -> None:
+    if levels > SAVED_DEPTH_MAX:
+        raise DraftNotValid(
+            "This syllabus has too many levels. A syllabus goes chapter, topic, sub-topic, "
+            "no further."
+        )
+
+
 def tidy_for_save(draft: dict) -> dict:
     """A draft the tutor is part-way through editing, made storable.
 
@@ -319,8 +357,11 @@ def tidy_for_save(draft: dict) -> dict:
     on the way to "0.5", and one bad field would block every other edit.
     Length, emptiness and the shape of the tree are checked at apply
     (`check_draft`). Refused here: only a weight that is not a finite number,
-    which a JSON column on Postgres cannot store.
+    which a JSON column on Postgres cannot store, and a tree nested far past
+    any syllabus, which the page cannot produce.
     """
+    _, levels = _rows_and_levels(draft)
+    _refuse_too_many_levels(levels)
     tidy = _tidy(draft)
     for at, node in _every_node(tidy):
         weight = node.get("weight")
@@ -339,7 +380,18 @@ def check_draft(raw: object) -> SyllabusDraftChecked:
     draft, the tutor's own text and already on their screen, but never
     Pydantic's echo of the input or anything from the database.
     """
-    data = _tidy(raw) if isinstance(raw, dict) else raw
+    data = raw
+    if isinstance(raw, dict):
+        # Before anything reads the rows themselves: tidying and checking a
+        # draft both cost more the bigger it is (T-034).
+        rows, levels = _rows_and_levels(raw)
+        if rows > TREE_ROWS_MAX:
+            raise DraftNotValid(
+                f"This syllabus has {rows} chapters and topics, and a subject can hold "
+                f"{TREE_ROWS_MAX}. Upload only the part you teach."
+            )
+        _refuse_too_many_levels(levels)
+        data = _tidy(raw)
     try:
         return SyllabusDraftChecked.model_validate(data)
     except ValidationError as exc:
@@ -361,7 +413,7 @@ _NODE_FIELDS = {
     "topics": "topic list",
     "children": "sub-topic list",
 }
-_OUR_OWN_WORDS = {"too_deep", "repeats_ancestor", "too_many_rows"}
+_OUR_OWN_WORDS = {"too_deep", "repeats_ancestor"}
 _NUMBER_PROBLEMS = {
     "finite_number",
     "greater_than",
