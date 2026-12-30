@@ -5,7 +5,15 @@ second job, or a tutor, gets in once the worker runs several jobs at once."""
 from sqlalchemy import func, select
 
 from app.db import async_session
-from app.models import AssignmentQuestion, Job, JobStatus, QuestionMark, Submission
+from app.models import (
+    Assignment,
+    AssignmentQuestion,
+    AssignmentStatus,
+    Job,
+    JobStatus,
+    QuestionMark,
+    Submission,
+)
 from app.services.extraction import ExtractedQuestion, ExtractionResult
 from app.workers.jobs import process_one_job
 from tests.conftest import PNG_BYTES
@@ -54,6 +62,9 @@ async def test_two_reads_of_one_assignment_leave_one_question_list(
                     has_mark_scheme=True,
                 )
             )
+            # A read saves its list and publishes in one transaction.
+            assignment = await session.get(Assignment, assignment_id)
+            assignment.status = AssignmentStatus.published
             await session.commit()
         return await answer(**kwargs)
 
