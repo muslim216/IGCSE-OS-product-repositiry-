@@ -215,7 +215,7 @@ function Pdf({ url, name, label }: Readonly<{ url: string | null; name: string; 
       {url ? (
         <a href={url} target="_blank" rel="noreferrer" className={buttonClasses("secondary", "sm")}>
           <ExternalLink aria-hidden className="h-4 w-4" />
-          Open PDF
+          <span>Open PDF</span>
           <span className="sr-only">, {label}, in a new tab</span>
         </a>
       ) : (
@@ -252,7 +252,7 @@ function Photo({
             rel="noreferrer"
             className="inline-flex shrink-0 items-center gap-1 font-medium text-brand-600 hover:text-brand-700"
           >
-            Full size
+            <span>Full size</span>
             <span className="sr-only">, {label}, in a new tab</span>
             <ExternalLink aria-hidden className="h-3.5 w-3.5" />
           </a>
