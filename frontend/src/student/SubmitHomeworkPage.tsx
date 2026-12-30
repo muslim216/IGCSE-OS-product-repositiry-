@@ -10,6 +10,7 @@ import {
   submitWork,
   type StudentMarkRow,
 } from "../api/homework";
+import { SentWork } from "./SentWork";
 import { ApiError } from "../api/client";
 import { useMyTimezone } from "../auth/AuthContext";
 import { Button, Field, FileInput, Textarea, UploadStatus } from "../components/controls";
@@ -106,6 +107,12 @@ function SubmitHomework({ id }: Readonly<{ id: number }>) {
   const subject = assignment?.subject_name;
   const sentAt = v.submitted_at && formatDateTime(v.submitted_at, myZone);
 
+  // Keyed, and a direct child of the page in both layouts below, so it stays open
+  // when the marks arrive while the student is looking at their pages.
+  const sentWork = v.submission_id !== null && (
+    <SentWork key="sent-work" assignmentId={id} sentAt={v.submitted_at} />
+  );
+
   if (v.status === "marked") {
     return (
       <div className="max-w-2xl space-y-6">
@@ -128,6 +135,8 @@ function SubmitHomework({ id }: Readonly<{ id: number }>) {
             </p>
           )}
         </SectionCard>
+
+        {sentWork}
 
         <section className="space-y-3">
           <h2 className="avora-label">Question by question</h2>
@@ -157,7 +166,7 @@ function SubmitHomework({ id }: Readonly<{ id: number }>) {
         }
       />
 
-      {v.status === "being_marked" ? (
+      {v.status === "being_marked" && (
         <div
           aria-live="polite"
           className="flex gap-3 rounded-xl border border-line bg-warn-100 p-4 text-sm text-warn-700"
@@ -169,56 +178,58 @@ function SubmitHomework({ id }: Readonly<{ id: number }>) {
             later.
           </p>
         </div>
-      ) : (
-        <>
-          {v.status === "submitted" && (
-            <output className="flex gap-3 rounded-xl border border-line bg-ok-100 p-4 text-sm text-ok-700">
-              <CheckCircle2 aria-hidden className="mt-0.5 h-4 w-4 shrink-0" />
-              <span>
-                Submitted{sentAt && ` ${sentAt}`}. You can send it again before it&apos;s marked.
-                That replaces everything you sent, so add every page.
-              </span>
-            </output>
-          )}
-          <SectionCard>
-            <form onSubmit={onSubmit} className="space-y-5">
-              <Field label="Photos or a scan of your answers">
-                <FileInput
-                  key={pickerKey}
-                  multiple
-                  accept="application/pdf,image/*,.heic,.heif"
-                  initial={work.files}
-                  onFiles={(files) => change({ files })}
-                  disabled={sending}
-                  prompt="Choose photos or a PDF"
-                  hint="JPG, PNG, HEIC or PDF. Add every page, in order."
-                />
-              </Field>
-              <Field
-                label="Or type your answers"
-                hint="You'll see your marks and feedback once they're ready."
-              >
-                {/* AV-92: marks and feedback appear only after the tutor signs
+      )}
+      {v.status === "submitted" && (
+        <output className="flex gap-3 rounded-xl border border-line bg-ok-100 p-4 text-sm text-ok-700">
+          <CheckCircle2 aria-hidden className="mt-0.5 h-4 w-4 shrink-0" />
+          <span>
+            Submitted{sentAt && ` ${sentAt}`}. You can send it again before it&apos;s marked. That
+            replaces everything you sent, so add every page.
+          </span>
+        </output>
+      )}
+
+      {sentWork}
+
+      {v.status !== "being_marked" && (
+        <SectionCard>
+          <form onSubmit={onSubmit} className="space-y-5">
+            <Field label="Photos or a scan of your answers">
+              <FileInput
+                key={pickerKey}
+                multiple
+                accept="application/pdf,image/*,.heic,.heif"
+                initial={work.files}
+                onFiles={(files) => change({ files })}
+                disabled={sending}
+                prompt="Choose photos or a PDF"
+                hint="JPG, PNG, HEIC or PDF. Add every page, in order."
+              />
+            </Field>
+            <Field
+              label="Or type your answers"
+              hint="You'll see your marks and feedback once they're ready."
+            >
+              {/* AV-92: marks and feedback appear only after the tutor signs
                     off, and there is deliberately no in-progress feedback here.
                     Saying so is better than a student wondering whether typing
                     more will show them something. */}
-                <Textarea
-                  rows={10}
-                  maxLength={MAX_TYPED_ANSWER}
-                  value={work.typed}
-                  onChange={(e) => change({ typed: e.target.value })}
-                  disabled={sending}
-                  placeholder={"1. ...\n2. ..."}
-                />
-              </Field>
-              <UploadStatus up={up} error={error} />
-              {/* Channel-neutral: typed-only work uploads nothing (cubic). */}
-              <Button ref={up.submitRef} type="submit" loading={sending} disabled={!unsent}>
-                Submit work
-              </Button>
-            </form>
-          </SectionCard>
-        </>
+              <Textarea
+                rows={10}
+                maxLength={MAX_TYPED_ANSWER}
+                value={work.typed}
+                onChange={(e) => change({ typed: e.target.value })}
+                disabled={sending}
+                placeholder={"1. ...\n2. ..."}
+              />
+            </Field>
+            <UploadStatus up={up} error={error} />
+            {/* Channel-neutral: typed-only work uploads nothing (cubic). */}
+            <Button ref={up.submitRef} type="submit" loading={sending} disabled={!unsent}>
+              Submit work
+            </Button>
+          </form>
+        </SectionCard>
       )}
     </div>
   );

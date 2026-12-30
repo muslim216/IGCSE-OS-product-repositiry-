@@ -9583,6 +9583,54 @@
         }
       }
     },
+    "/api/v1/assignments/{assignment_id}/my-submission/pages": {
+      "get": {
+        "tags": [
+          "submissions"
+        ],
+        "summary": "My Sent Work",
+        "description": "What the student sent, for them to look back at. Apart from\n`my-submission`, which is asked for every few seconds while work is being\nmarked and carries the marks.",
+        "operationId": "my_sent_work_api_v1_assignments__assignment_id__my_submission_pages_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "assignment_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Assignment Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SentWorkOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/submissions/review-queue": {
       "get": {
         "tags": [
@@ -21020,6 +21068,64 @@
           "address"
         ],
         "title": "SelfContactSet"
+      },
+      "SentPageOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "mime": {
+            "type": "string",
+            "title": "Mime"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "mime"
+        ],
+        "title": "SentPageOut",
+        "description": "One page as the student who sent it sees it. Its own model, not the\ntutor's `SubmissionFileOut`, so a field added there cannot reach a student."
+      },
+      "SentWorkOut": {
+        "properties": {
+          "submission_id": {
+            "type": "integer",
+            "title": "Submission Id"
+          },
+          "pages": {
+            "items": {
+              "$ref": "#/components/schemas/SentPageOut"
+            },
+            "type": "array",
+            "title": "Pages"
+          },
+          "typed_answer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Typed Answer"
+          }
+        },
+        "type": "object",
+        "required": [
+          "submission_id",
+          "pages",
+          "typed_answer"
+        ],
+        "title": "SentWorkOut",
+        "description": "What a student handed in, and nothing about how it is being marked: a\nstudent may read this before their tutor returns the work."
       },
       "SetupItem": {
         "type": "string",

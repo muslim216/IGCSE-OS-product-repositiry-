@@ -3230,6 +3230,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/assignments/{assignment_id}/my-submission/pages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My Sent Work
+         * @description What the student sent, for them to look back at. Apart from
+         *     `my-submission`, which is asked for every few seconds while work is being
+         *     marked and carries the marks.
+         */
+        get: operations["my_sent_work_api_v1_assignments__assignment_id__my_submission_pages_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/submissions/review-queue": {
         parameters: {
             query?: never;
@@ -7291,6 +7313,32 @@ export interface components {
             channel: components["schemas"]["NotificationChannel"];
             /** Address */
             address: string;
+        };
+        /**
+         * SentPageOut
+         * @description One page as the student who sent it sees it. Its own model, not the
+         *     tutor's `SubmissionFileOut`, so a field added there cannot reach a student.
+         */
+        SentPageOut: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Mime */
+            mime: string;
+        };
+        /**
+         * SentWorkOut
+         * @description What a student handed in, and nothing about how it is being marked: a
+         *     student may read this before their tutor returns the work.
+         */
+        SentWorkOut: {
+            /** Submission Id */
+            submission_id: number;
+            /** Pages */
+            pages: components["schemas"]["SentPageOut"][];
+            /** Typed Answer */
+            typed_answer: string | null;
         };
         /**
          * SetupItem
@@ -14744,6 +14792,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StudentSubmissionView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    my_sent_work_api_v1_assignments__assignment_id__my_submission_pages_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                assignment_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SentWorkOut"];
                 };
             };
             /** @description Validation Error */
