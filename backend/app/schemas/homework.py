@@ -316,6 +316,10 @@ class SubmissionDetail(BaseModel):
     status: str
     ai_error: str | None
     submitted_at: datetime
+    #: Which state of the work this is (`services/work_version`). Sent back with
+    #: the marks, so they go on the work the tutor opened. Tutor-only, like the
+    #: rest of this shape: it is made from the AI's drafts too.
+    version: str
     # Mocks only. How long the sitting took, **measured** by the server from
     # when the student first opened the paper — never their own word for it, so
     # no screen may label it the way a past paper's self-declared `timed` is

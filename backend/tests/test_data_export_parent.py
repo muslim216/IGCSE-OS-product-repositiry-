@@ -31,7 +31,7 @@ from app.models import (
 )
 from app.schemas.homework import StudentMarkRow
 from app.services import data_export
-from tests.factories import org_id, register_parent
+from tests.factories import as_opened, org_id, register_parent
 from tests.redo_world import (  # noqa: F401  (fixtures and helpers)
     API,
     _carry_rows,
@@ -430,6 +430,7 @@ async def test_a_half_checked_attempt_that_was_set_aside_keeps_the_familys_words
     await _change_submission(submission_id, typed_answer="my own answer")
     saved = await client.put(
         f"{API}/submissions/{submission_id}/marks",
+        params=await as_opened(client, tutor["headers"], submission_id),
         json=[{"question_id": question, "final_marks": 1, "final_feedback": "half done"}],
         headers=tutor["headers"],
     )

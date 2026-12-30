@@ -23,7 +23,13 @@ from app.models import (
 from app.models.base import utcnow
 from app.services.work import create_work
 from app.workers.jobs import process_one_job
-from tests.factories import make_past_paper, make_user, publish_assignment, register_parent
+from tests.factories import (
+    as_opened,
+    make_past_paper,
+    make_user,
+    publish_assignment,
+    register_parent,
+)
 from tests.redo_world import _colleague_headers, _headers_for, _mock_hand_in
 from tests.test_list_query_counts import _queries_for
 from tests.test_mocks import mock_paper  # noqa: F401 — fixture
@@ -199,6 +205,7 @@ async def test_work_is_listed_from_review_until_it_is_returned(
     marks = (await client.get(url, headers=tutor["headers"])).json()["marks"]
     saved = await client.put(
         f"{url}/marks",
+        params=await as_opened(client, tutor["headers"], sid),
         json=[{"question_id": m["question_id"], "final_marks": 1} for m in marks],
         headers=tutor["headers"],
     )
@@ -208,7 +215,11 @@ async def test_work_is_listed_from_review_until_it_is_returned(
     queue = await client.get(f"{API}/submissions/review-queue", headers=tutor["headers"])
     assert queue.json() == []
 
-    done = await client.post(f"{url}/finalize", headers=tutor["headers"])
+    done = await client.post(
+        f"{url}/finalize",
+        params=await as_opened(client, tutor["headers"], sid),
+        headers=tutor["headers"],
+    )
     assert done.status_code == 200, done.text
     assert await _attention(client, tutor["headers"]) == []
 
@@ -542,7 +553,11 @@ async def test_work_with_no_questions_cannot_be_returned(
     async with async_session() as session:
         sid = (await session.scalars(select(Submission.id))).one()
 
-    resp = await client.post(f"{API}/submissions/{sid}/finalize", headers=tutor["headers"])
+    resp = await client.post(
+        f"{API}/submissions/{sid}/finalize",
+        params=await as_opened(client, tutor["headers"], sid),
+        headers=tutor["headers"],
+    )
 
     assert resp.status_code == 422
     assert resp.json()["detail"] == (

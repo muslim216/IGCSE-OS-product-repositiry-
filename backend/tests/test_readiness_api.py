@@ -16,7 +16,7 @@ from app.services.grade_boundaries import set_org_boundaries
 from app.services.readiness_v2_ai import ReadinessSynthesis, compute_readiness_v2
 from app.workers.jobs import process_one_job
 from tests.conftest import PDF_BYTES, PNG_BYTES
-from tests.factories import subject_defaults, write_v2_snapshot
+from tests.factories import as_opened, subject_defaults, write_v2_snapshot
 
 
 @pytest.fixture
@@ -187,10 +187,15 @@ async def test_homework_finalize_feeds_readiness(client, tutor, world, monkeypat
     qid = detail.json()["marks"][0]["question_id"]
     await client.put(
         f"/api/v1/submissions/{sid}/marks",
+        params=await as_opened(client, tutor["headers"], sid),
         json=[{"question_id": qid, "final_marks": 8, "final_feedback": "Good"}],
         headers=tutor["headers"],
     )
-    final = await client.post(f"/api/v1/submissions/{sid}/finalize", headers=tutor["headers"])
+    final = await client.post(
+        f"/api/v1/submissions/{sid}/finalize",
+        params=await as_opened(client, tutor["headers"], sid),
+        headers=tutor["headers"],
+    )
     assert final.status_code == 200
 
     # Finalize should have created evidence and enqueued a recompute.

@@ -26,6 +26,7 @@ from app.models import (
 from app.services.submission_kind import MOCK, kind_of
 from app.workers.jobs import process_one_job
 from tests.conftest import PDF_BYTES, PNG_BYTES
+from tests.factories import as_opened
 
 
 def _extraction_double(fake_ai):
@@ -366,12 +367,15 @@ async def _mark_every_question_and_finalize(client, tutor, submission_id):
     rows = detail.json()["marks"]
     saved = await client.put(
         f"/api/v1/submissions/{submission_id}/marks",
+        params=await as_opened(client, tutor["headers"], submission_id),
         json=[{"question_id": m["question_id"], "final_marks": 2} for m in rows],
         headers=tutor["headers"],
     )
     assert saved.status_code == 200, saved.text
     done = await client.post(
-        f"/api/v1/submissions/{submission_id}/finalize", headers=tutor["headers"]
+        f"/api/v1/submissions/{submission_id}/finalize",
+        params=await as_opened(client, tutor["headers"], submission_id),
+        headers=tutor["headers"],
     )
     assert done.status_code == 200, done.text
     return rows
@@ -421,12 +425,15 @@ async def test_the_tutor_can_review_and_finalize_a_mock_submission(
 
     saved = await client.put(
         f"/api/v1/submissions/{item['submission_id']}/marks",
+        params=await as_opened(client, tutor["headers"], item["submission_id"]),
         json=[{"question_id": m["question_id"], "final_marks": 2} for m in detail.json()["marks"]],
         headers=tutor["headers"],
     )
     assert saved.status_code == 200, saved.text
     done = await client.post(
-        f"/api/v1/submissions/{item['submission_id']}/finalize", headers=tutor["headers"]
+        f"/api/v1/submissions/{item['submission_id']}/finalize",
+        params=await as_opened(client, tutor["headers"], item["submission_id"]),
+        headers=tutor["headers"],
     )
     assert done.status_code == 200, done.text
 

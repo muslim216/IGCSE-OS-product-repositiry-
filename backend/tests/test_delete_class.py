@@ -42,6 +42,7 @@ from app.services.work import create_work
 from app.workers.jobs import process_one_job
 from tests.conftest import PNG_BYTES
 from tests.factories import (
+    as_opened,
     make_past_paper,
     make_user,
     org_id,
@@ -329,13 +330,18 @@ async def _mark_and_finalize(client, tutor, student, aid):
     marks = (await client.get(f"{API}/submissions/{sid}", headers=th)).json()["marks"]
     await client.put(
         f"{API}/submissions/{sid}/marks",
+        params=await as_opened(client, th, sid),
         json=[
             {"question_id": m["question_id"], "final_marks": 1, "final_feedback": "ok"}
             for m in marks
         ],
         headers=th,
     )
-    assert (await client.post(f"{API}/submissions/{sid}/finalize", headers=th)).status_code == 200
+    assert (
+        await client.post(
+            f"{API}/submissions/{sid}/finalize", params=await as_opened(client, th, sid), headers=th
+        )
+    ).status_code == 200
     return sid
 
 
@@ -483,6 +489,7 @@ async def test_work_awaiting_review_stays_in_the_queue_and_can_be_finalized(
     marks = (await client.get(f"{API}/submissions/{sid}", headers=th)).json()["marks"]
     save = await client.put(
         f"{API}/submissions/{sid}/marks",
+        params=await as_opened(client, th, sid),
         json=[
             {"question_id": m["question_id"], "final_marks": 1, "final_feedback": "ok"}
             for m in marks
@@ -490,7 +497,9 @@ async def test_work_awaiting_review_stays_in_the_queue_and_can_be_finalized(
         headers=th,
     )
     assert save.status_code == 200, save.text
-    final = await client.post(f"{API}/submissions/{sid}/finalize", headers=th)
+    final = await client.post(
+        f"{API}/submissions/{sid}/finalize", params=await as_opened(client, th, sid), headers=th
+    )
     assert final.status_code == 200
     assert final.json()["status"] == "finalized"
     async with async_session() as s:
@@ -691,13 +700,18 @@ async def test_work_already_handed_in_can_still_be_marked_after_the_relationship
     marks = (await client.get(f"{API}/submissions/{sid}", headers=th)).json()["marks"]
     await client.put(
         f"{API}/submissions/{sid}/marks",
+        params=await as_opened(client, th, sid),
         json=[
             {"question_id": m["question_id"], "final_marks": 1, "final_feedback": "ok"}
             for m in marks
         ],
         headers=th,
     )
-    assert (await client.post(f"{API}/submissions/{sid}/finalize", headers=th)).status_code == 200
+    assert (
+        await client.post(
+            f"{API}/submissions/{sid}/finalize", params=await as_opened(client, th, sid), headers=th
+        )
+    ).status_code == 200
 
 
 # ------------------------------------------------- student-side forward access

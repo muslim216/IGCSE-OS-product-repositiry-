@@ -15,6 +15,7 @@ import {
   saveMarks,
   submissionFilePath,
   type MarkRow,
+  type MarkUpdate,
   type MistakeRow,
   type SubmissionDetail,
   type SubmissionFileInfo,
@@ -27,9 +28,62 @@ import { Button, Textarea, inputClasses } from "../components/controls";
 import { ErrorState, NotFoundState, PageHeader, PageSkeleton, Skeleton } from "../components/page";
 import { formatDate } from "../lib/dates";
 
-interface Draft {
-  final_marks: number | null;
-  final_feedback: string;
+/** What the tutor changed on one question. A field that is absent was not
+ *  touched and follows the server; a mark of null is one the tutor cleared. */
+type Edit = Partial<Pick<MarkRow, "final_marks" | "final_feedback">>;
+type Edits = Record<number, Edit>;
+
+/** The state of the work the tutor has in front of them. */
+type Seen = Pick<SubmissionDetail, "id" | "submitted_at" | "version">;
+
+const NO_EDITS: Edits = {};
+
+/** Marks belong to one hand-in: classmates share question ids, and new pages
+ *  are different work under the same submission. */
+const handInKey = (work: Pick<Seen, "id" | "submitted_at">) => `${work.id} ${work.submitted_at}`;
+
+/** What a question's boxes hold: the tutor's change, else the saved mark, else
+ *  Avora's suggestion. */
+function shownMark(mark: MarkRow, edit: Edit = {}) {
+  return {
+    final_marks:
+      edit.final_marks === undefined ? (mark.final_marks ?? mark.ai_marks) : edit.final_marks,
+    final_feedback: edit.final_feedback ?? mark.final_feedback ?? mark.ai_feedback,
+  };
+}
+
+/** Save draft sends the questions the tutor changed, and nothing the tutor has
+ *  not decided: new feedback alone leaves the saved mark as it is. */
+function changedMarks(marks: MarkRow[], edits: Edits): MarkUpdate[] {
+  return marks.flatMap((m) => {
+    const edit = edits[m.question_id];
+    if (!edit) return [];
+    const { final_marks = m.final_marks } = edit;
+    return [{ ...shownMark(m, edit), question_id: m.question_id, final_marks }];
+  });
+}
+
+/** Return is the tutor's decision on everything in front of them, so it also
+ *  sends a suggestion no one has saved yet and any mark the student asked them
+ *  to look at again. */
+function marksToReturn(marks: MarkRow[], edits: Edits): MarkUpdate[] {
+  return marks.flatMap((m) => {
+    const edit = edits[m.question_id];
+    const suggested = m.final_marks === null && m.ai_marks !== null;
+    if (!edit && !suggested && !m.remark_requested) return [];
+    return [{ question_id: m.question_id, ...shownMark(m, edit) }];
+  });
+}
+
+/** Whether leaving would lose something. A cleared mark with none saved is
+ *  already how the server has it. */
+function losesWork(marks: MarkRow[], edits: Edits): boolean {
+  return marks.some((m) => {
+    const edit = edits[m.question_id];
+    if (!edit) return false;
+    if (edit.final_feedback !== undefined) return true;
+    return edit.final_marks !== null || m.final_marks !== null;
+  });
 }
 
 const CONFIDENCE_STYLE: Record<string, string> = {
@@ -74,20 +128,17 @@ function failedMarkingNextStep({
 }
 
 /** What the marks still need, above the questions. The tutor's own picks count
- *  at once, as in the total. A box is filled a moment after the page draws, so
- *  until then the saved mark stands in for it: without that the page would
- *  first say nothing is marked. */
+ *  at once, as in the total. */
 function marksLine(
   { marks, status }: Pick<SubmissionDetail, "marks" | "status">,
-  drafts: Record<number, Draft>,
+  edits: Edits,
 ): string {
   if (marks.length === 0) return "There are no questions to mark yet";
   const waiting = marks.filter((m) => m.needs_review || m.remark_requested).length;
   if (waiting > 0) return `${waiting} of ${marks.length} marks are waiting for you`;
-  const unmarked = marks.filter((m) => {
-    const draft = drafts[m.question_id];
-    return (draft ? draft.final_marks : (m.final_marks ?? m.ai_marks)) === null;
-  }).length;
+  const unmarked = marks.filter(
+    (m) => shownMark(m, edits[m.question_id]).final_marks === null,
+  ).length;
   if (unmarked > 0) return `${unmarked} of ${marks.length} questions not marked yet`;
   if (status === "ai_marked" || status === "ai_failed") return "Marked, not returned yet";
   return "Nothing here is waiting for you";
@@ -276,12 +327,35 @@ export default function SubmissionReviewPage() {
     else navigate("/tutor/review", { state: { returnedTo: returned } });
   };
 
-  const [drafts, setDrafts] = useState<Record<number, Draft>>({});
-  const [error, setError] = useState<string | null>(null);
+  const work = submission.data;
+  const finalized = work?.status === "finalized";
+
+  /* The boxes read the server's marks with the tutor's changes laid over them,
+     so a refetch fills in what arrived and never touches what was typed. Only
+     the changes are held here, by hand-in: new pages start with none, and the
+     old ones stay long enough to say they were dropped. */
+  const [allEdits, setAllEdits] = useState<Record<string, Edits>>({});
+  // Returned work is settled: it shows what the student was sent.
+  const edits = (work && !finalized && allEdits[handInKey(work)]) || NO_EDITS;
+
+  /* The work as the tutor last knew it. It moves on with the tutor's own saves
+     and when they press "Got it"; anything else that moves the work on is what
+     the notice below the marks tells them about. */
+  const [seen, setSeen] = useState<Seen | null>(null);
+  if (work && seen?.id !== work.id) {
+    setSeen(work);
+    setAllEdits({});
+  }
+
+  // The hand-in the tutor's marks were last saved on, so that new pages can say
+  // what became of them.
+  const [savedOn, setSavedOn] = useState<string | null>(null);
+
+  const [error, setError] = useState<{ text: string; changed: boolean } | null>(null);
   // Marks chosen here and not stored yet. Leaving would lose them without a word,
   // so the tutor is asked first, as any form would: the browser asks on closing
   // the tab, and a link inside the app asks here.
-  const [unsaved, setUnsaved] = useState(false);
+  const unsaved = work !== undefined && losesWork(work.marks, edits);
   // Who the last marks went back to. Kept while the queue moves on to the next
   // piece, since that is when the tutor would otherwise wonder.
   const [returnedTo, setReturnedTo] = useState<string | null>(null);
@@ -314,79 +388,85 @@ export default function SubmissionReviewPage() {
     goNext();
   };
 
-  /* Seeded once per submission, not on every change to `submission.data`.
-     This used to re-seed — and so discard every unsaved edit — whenever that
-     query refetched, which was harmless while the only thing that invalidated
-     it was an explicit save. Retagging a mistake (4.3) invalidates it too, so
-     a tutor half-way through typing marks on question 4 who corrected the
-     AI's tag on question 1 would silently lose the typing. Keyed on the id
-     rather than dropped, because this component stays mounted while the
-     review queue walks it from one submission to the next — and the keys are
-     question ids, which would otherwise carry one student's marks onto
-     another's. */
-  const seededFor = useRef<number | null>(null);
-  useEffect(() => {
-    if (!submission.data || seededFor.current === submission.data.id) return;
-    seededFor.current = submission.data.id;
-    const next: Record<number, Draft> = {};
-    for (const m of submission.data.marks) {
-      // Seed the tutor's editable value from any saved final, else the AI proposal.
-      next[m.question_id] = {
-        final_marks: m.final_marks ?? m.ai_marks,
-        final_feedback: m.final_feedback ?? m.ai_feedback ?? "",
-      };
-    }
-    setDrafts(next);
-    setUnsaved(false);
-  }, [submission.data]);
+  /** Stores marks and takes the server's answer as the work now in front of the
+      tutor, so what follows is judged against it. */
+  const store = async (from: Seen, rows: MarkUpdate[]) => {
+    const updated = await saveMarks(from.id, rows, from.version);
+    setSavedOn(handInKey(from));
+    await showAnswer(updated);
+    setSeen((prev) => (prev?.id === updated.id ? { ...prev, version: updated.version } : prev));
+    // What was sent is saved now. A cleared mark is kept: with none saved the
+    // box would fill with Avora's suggestion again, which the tutor took out.
+    setAllEdits((prev) => {
+      const cleared = Object.entries(prev[handInKey(from)] ?? {})
+        .filter(([, edit]) => edit.final_marks === null)
+        .map(([questionId]) => [questionId, { final_marks: null }]);
+      return { ...prev, [handInKey(from)]: Object.fromEntries(cleared) };
+    });
+    return updated;
+  };
 
-  const finalized = submission.data?.status === "finalized";
+  const showAnswer = async (updated: SubmissionDetail) => {
+    // A refetch already in flight (a window focus) read the work as it was and
+    // would land on top of this answer.
+    await queryClient.cancelQueries({ queryKey: ["submission", updated.id] });
+    queryClient.setQueryData(["submission", updated.id], updated);
+  };
+
+  const refused = async (err: unknown, from: Seen) => {
+    let changed = false;
+    if (err instanceof ApiError && err.status === 409) {
+      const key = ["submission", from.id];
+      await queryClient.invalidateQueries({ queryKey: key });
+      // Work that is only busy for a moment is refused too, and has not changed:
+      // the notice would say nothing about it, so the server's words must.
+      changed = queryClient.getQueryData<SubmissionDetail>(key)?.version !== from.version;
+    }
+    if (from.id === id) setError({ text: friendlyError(err), changed });
+  };
 
   const save = useMutation({
-    mutationFn: () =>
-      saveMarks(
-        id,
-        Object.entries(drafts).map(([qid, d]) => ({
-          question_id: Number(qid),
-          final_marks: d.final_marks,
-          final_feedback: d.final_feedback || null,
-        })),
-      ),
-    onSuccess: () => {
-      setUnsaved(false);
-      return queryClient.invalidateQueries({ queryKey: ["submission", id] });
-    },
-    onError: (err) => setError(friendlyError(err)),
+    mutationKey: MARKS_ON_THEIR_WAY,
+    mutationFn: ({ from, rows }: { from: Seen; rows: MarkUpdate[] }) => store(from, rows),
+    onError: (err, { from }) => refused(err, from),
   });
 
   /* Finalizing always saves first, and that save is what writes the append-only
      MarkOverrideAudit row for any mark the tutor changed (PROD-7, AI-12).
      "Return and next" reuses this same mutation rather than taking a shortcut to
      the finalize endpoint — a faster path that skipped the save would silently
-     drop both the tutor's edits and the audit trail of them. */
+     drop both the tutor's edits and the audit trail of them. With nothing to
+     save, there is nothing to audit either. */
   const finalize = useMutation({
-    mutationFn: async ({ advance, student }: { advance: boolean; student: string }) => {
-      await saveMarks(
-        id,
-        Object.entries(drafts).map(([qid, d]) => ({
-          question_id: Number(qid),
-          final_marks: d.final_marks,
-          final_feedback: d.final_feedback || null,
-        })),
-      );
-      await finalizeSubmission(id);
-      return { advance, student };
+    mutationKey: MARKS_ON_THEIR_WAY,
+    mutationFn: async ({
+      from,
+      rows,
+    }: {
+      from: Seen;
+      rows: MarkUpdate[];
+      advance: boolean;
+      student: string;
+    }) => {
+      const { version } = rows.length > 0 ? await store(from, rows) : from;
+      await showAnswer(await finalizeSubmission(from.id, version));
     },
-    onSuccess: ({ advance, student }) => {
-      setUnsaved(false);
+    onSuccess: (_, { advance, student }) => {
       // The name goes with the request: the queue may have moved to someone
       // else's work by the time the answer lands.
       setReturnedTo(student);
-      queryClient.invalidateQueries({ queryKey: ["submission", id] });
       if (advance) goNext(student);
     },
-    onError: (err) => setError(friendlyError(err)),
+    onError: (err, { from }) => refused(err, from),
   });
+  /** Clears what the last press said. False while one is still on its way: a
+      second press can land before the buttons are drawn as off. */
+  const startSending = () => {
+    if (queryClient.isMutating({ mutationKey: MARKS_ON_THEIR_WAY }) > 0) return false;
+    setError(null);
+    setReturnedTo(null);
+    return true;
+  };
   // While a save is on its way the marks hold still: a tap now would miss the
   // save and then be marked as saved, or be returned without it.
   const busy = save.isPending || finalize.isPending;
@@ -408,7 +488,7 @@ export default function SubmissionReviewPage() {
       if (submissionId === id) setError(null);
     },
     onError: (err, submissionId) => {
-      if (submissionId === id) setError(friendlyError(err));
+      if (submissionId === id) setError({ text: friendlyError(err), changed: false });
     },
   });
   const retryStatus = useRef<HTMLOutputElement>(null);
@@ -436,13 +516,13 @@ export default function SubmissionReviewPage() {
      — showed the tutor a total the student had not scored, and it fell as they
      worked rather than climbing (PROD-2, UX-19). */
   const totals = useMemo(() => {
-    if (!submission.data) return { got: 0, max: 0, unmarked: 0 };
+    if (!work) return { got: 0, max: 0, unmarked: 0 };
     let got = 0;
     let max = 0;
     let unmarked = 0;
-    for (const m of submission.data.marks) {
-      const marks = drafts[m.question_id]?.final_marks;
-      if (marks === null || marks === undefined) {
+    for (const m of work.marks) {
+      const marks = shownMark(m, edits[m.question_id]).final_marks;
+      if (marks === null) {
         unmarked += 1;
         continue;
       }
@@ -450,7 +530,35 @@ export default function SubmissionReviewPage() {
       max += m.max_marks;
     }
     return { got, max, unmarked };
-  }, [submission.data, drafts]);
+  }, [work, edits]);
+
+  /* What changed without the tutor. New pages hold Return back until they say
+     they have seen them; new marks are already in the boxes. A save of the
+     tutor's own is not news, so nothing is said about marks while one lands. */
+  const newPages = work && seen?.id === work.id && seen.submitted_at !== work.submitted_at;
+  const newMarks =
+    work && !newPages && !busy && !finalized && seen?.version && seen.version !== work.version;
+  const dropped =
+    newPages &&
+    (savedOn === handInKey(seen) ||
+      Object.entries(allEdits).some(
+        ([key, old]) => key !== handInKey(work) && Object.keys(old).length > 0,
+      ));
+  let notice: string | null = null;
+  if (newPages) {
+    notice = `${work.student_name} sent new pages.`;
+    if (dropped) notice += " The marks you entered were for the old ones.";
+  } else if (newMarks)
+    notice = "This work changed while you had it open. Check the marks, then return.";
+
+  // A refusal the notice explains is said once, by the notice, and focus goes to
+  // it: the button that was pressed may be off now.
+  const explained = notice !== null && error?.changed === true;
+  const noticeRef = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (explained) noticeRef.current?.focus();
+  }, [explained]);
+  const pagesRef = useRef<HTMLHeadingElement>(null);
 
   if (submission.isLoading) return <PageSkeleton label="Loading the submission" />;
   if (
@@ -476,6 +584,7 @@ export default function SubmissionReviewPage() {
     );
   }
   const s = submission.data;
+  const toSave = changedMarks(s.marks, edits);
   const status = STATUS_BADGE[s.status];
 
   /* In a queue the way back returns to the queue, not the assignment: six
@@ -596,9 +705,9 @@ export default function SubmissionReviewPage() {
             </details>
           </div>
         )}
-        {error && (
+        {error && !busy && !explained && (
           <p role="alert" className="rounded-md bg-risk-100 px-3 py-2 text-sm text-risk-600">
-            {error}
+            {error.text}
           </p>
         )}
       </div>
@@ -624,7 +733,7 @@ export default function SubmissionReviewPage() {
           aria-labelledby="student-work"
           className="space-y-3 lg:sticky lg:top-6 lg:max-h-[calc(100vh-3rem)] lg:self-start lg:overflow-y-auto lg:pr-1"
         >
-          <h2 id="student-work" className="text-lg text-ink-900">
+          <h2 id="student-work" ref={pagesRef} tabIndex={-1} className="text-lg text-ink-900">
             The student's work
           </h2>
           {s.typed_answer && (
@@ -666,7 +775,7 @@ export default function SubmissionReviewPage() {
           <h2 id="marks-heading" className="text-lg text-ink-900">
             Marks
           </h2>
-          <p className="text-sm text-ink-500">{marksLine(s, drafts)}</p>
+          <p className="text-sm text-ink-500">{marksLine(s, edits)}</p>
           <fieldset disabled={busy} className="min-w-0 space-y-3">
             <legend className="sr-only">Marks for each question</legend>
             {s.marks.map((m) => (
@@ -674,18 +783,18 @@ export default function SubmissionReviewPage() {
                 key={m.question_id}
                 submissionId={id}
                 mark={m}
-                draft={drafts[m.question_id]}
+                shown={shownMark(m, edits[m.question_id])}
                 readOnly={finalized}
                 categories={liveCategories}
                 categoryState={categoryState}
                 mistakesAnalysed={s.mistakes_analysed}
                 onChange={(patch) => {
-                  setUnsaved(true);
                   setReturnedTo(null);
-                  setDrafts((prev) => ({
-                    ...prev,
-                    [m.question_id]: { ...prev[m.question_id], ...patch },
-                  }));
+                  setAllEdits((prev) => {
+                    const mine = prev[handInKey(s)];
+                    const edit = { ...mine?.[m.question_id], ...patch };
+                    return { ...prev, [handInKey(s)]: { ...mine, [m.question_id]: edit } };
+                  });
                 }}
               />
             ))}
@@ -697,6 +806,31 @@ export default function SubmissionReviewPage() {
           screen, and what finishes the work belongs where the work ends. On a
           phone it sits above the menu bar. */}
       <div className="sticky bottom-0 z-10 -mx-4 mt-6 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-line bg-canvas px-4 py-3 max-md:bottom-[calc(3.5rem+env(safe-area-inset-bottom))] md:-mx-10 md:px-10 print:hidden">
+        {/* Here and not at the top: it is about Return, and on a long piece of
+            work the top is off the screen. */}
+        {notice && (
+          <div className="flex w-full flex-wrap items-center justify-between gap-3 rounded-md bg-warn-100 px-3 py-2">
+            <p ref={noticeRef} tabIndex={-1} role="alert" className="text-sm text-ink-900">
+              {notice}
+            </p>
+            {newPages && (
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => {
+                  setSeen(s);
+                  setAllEdits({ [handInKey(s)]: edits });
+                  setError(null);
+                  setReturnedTo(null);
+                  // This button goes, and the new pages are what to read next.
+                  pagesRef.current?.focus();
+                }}
+              >
+                Got it
+              </Button>
+            )}
+          </div>
+        )}
         <p className="text-sm text-ink-700">
           Total{" "}
           <span className="text-base font-semibold tabular-nums text-ink-900">
@@ -707,7 +841,7 @@ export default function SubmissionReviewPage() {
           )}
         </p>
         <p aria-live="polite" className="text-sm text-ok-700 empty:sr-only">
-          {returnedTo && `Marks returned to ${returnedTo}. They can see them now.`}
+          {returnedTo && !notice && `Marks returned to ${returnedTo}. They can see them now.`}
         </p>
         <div className="flex flex-wrap items-center gap-2">
           {finalized ? (
@@ -734,15 +868,25 @@ export default function SubmissionReviewPage() {
               <Button
                 variant="secondary"
                 loading={save.isPending}
-                disabled={busy}
-                onClick={() => save.mutate()}
+                disabled={busy || toSave.length === 0}
+                onClick={() => {
+                  if (startSending()) save.mutate({ from: s, rows: toSave });
+                }}
               >
                 Save draft
               </Button>
               <Button
                 loading={finalize.isPending}
-                disabled={busy || s.marks.length === 0}
-                onClick={() => finalize.mutate({ advance: inQueue, student: s.student_name })}
+                disabled={busy || newPages || s.marks.length === 0}
+                onClick={() => {
+                  if (!startSending()) return;
+                  finalize.mutate({
+                    from: s,
+                    rows: marksToReturn(s.marks, edits),
+                    advance: inQueue,
+                    student: s.student_name,
+                  });
+                }}
               >
                 {inQueue ? (next ? "Return and next" : "Return and finish") : "Return marks"}
               </Button>
@@ -753,6 +897,9 @@ export default function SubmissionReviewPage() {
     </div>
   );
 }
+
+/** Saving and returning, as one thing: only one of them may be out at a time. */
+const MARKS_ON_THEIR_WAY = ["marks"];
 
 const LEAVE_QUESTION = "Leave without saving the marks you changed?";
 
@@ -996,7 +1143,7 @@ function MistakeTag({
 function QuestionCard({
   submissionId,
   mark,
-  draft,
+  shown,
   readOnly,
   categories,
   categoryState,
@@ -1005,12 +1152,12 @@ function QuestionCard({
 }: {
   submissionId: number;
   mark: MarkRow;
-  draft: Draft | undefined;
+  shown: ReturnType<typeof shownMark>;
   readOnly: boolean;
   categories: MistakeCategoryItem[];
   categoryState: "loading" | "error" | "ready" | "none";
   mistakesAnalysed: boolean;
-  onChange: (patch: Partial<Draft>) => void;
+  onChange: (patch: Edit) => void;
 }) {
   const confidence = mark.ai_confidence ?? "unsure";
   const [showHistory, setShowHistory] = useState(false);
@@ -1080,7 +1227,7 @@ function QuestionCard({
 
       <MarkPicker
         mark={mark}
-        value={draft?.final_marks ?? null}
+        value={shown.final_marks}
         disabled={readOnly}
         onPick={(final_marks) => onChange({ final_marks })}
       />
@@ -1092,7 +1239,7 @@ function QuestionCard({
         <Textarea
           disabled={readOnly}
           rows={2}
-          value={draft?.final_feedback ?? ""}
+          value={shown.final_feedback ?? ""}
           onChange={(e) => onChange({ final_feedback: e.target.value })}
         />
       </label>
@@ -1115,7 +1262,7 @@ function QuestionCard({
       {/* Absent is shown as absent (PROD-2): with no tag and nothing having
           looked, the honest statement is that nobody has looked — not silence,
           which reads as a clean question. */}
-      {(mark.mistakes ?? []).length === 0 && !mistakesAnalysed && draft?.final_marks != null && (
+      {(mark.mistakes ?? []).length === 0 && !mistakesAnalysed && shown.final_marks !== null && (
         <p className="mt-3 text-xs text-ink-500">Not examined for mistakes yet.</p>
       )}
 
