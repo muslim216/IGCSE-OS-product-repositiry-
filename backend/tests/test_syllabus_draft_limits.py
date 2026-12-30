@@ -23,6 +23,7 @@ from sqlalchemy.engine import make_url
 
 from app.db import async_session
 from app.models import Chapter, Subject, SyllabusUpload
+from app.schemas.syllabus import SAVED_DEPTH_MAX
 from tests.test_syllabus_upload import CHAPTERS, draft_of, extraction_returning, upload_pdf
 
 # The owner's real failing draft (upload #4). From the owner's Render log: the
@@ -574,6 +575,33 @@ async def test_apply_refuses_a_tree_four_deep(client, tutor, uploaded):
     assert refused.status_code == 422
     assert "Topic 1.2.1.1" in refused.json()["detail"]
     assert "too deep" in refused.json()["detail"]
+
+
+def _nested(depth: int) -> dict:
+    """A draft whose one chapter holds a single line of topics `depth` long."""
+    node: dict = {"code": f"1.{depth}", "title": "T", "weight": 1.0, "children": []}
+    for level in range(depth - 1, 0, -1):
+        node = {"code": f"1.{level}", "title": "T", "weight": 1.0, "children": [node]}
+    return draft_of(chapters=[{"code": "1", "title": "One", "topics": [node]}])
+
+
+@pytest.mark.parametrize("depth", [SAVED_DEPTH_MAX, 100, 250])
+async def test_put_refuses_a_tree_nested_past_any_syllabus(client, tutor, uploaded, depth):
+    """In plain words, and before anything walks the tree by calling itself."""
+    before = await _stored(uploaded)
+    refused = await _put(client, tutor, uploaded, _nested(depth))
+    assert refused.status_code == 422, refused.text
+    assert refused.json()["detail"] == (
+        "This syllabus has too many levels to save. A syllabus goes chapter, topic, "
+        "sub-topic, no further."
+    )
+    assert await _stored(uploaded) == before
+
+
+async def test_put_saves_a_tree_as_deep_as_it_may_be(client, tutor, uploaded):
+    """Counting the chapter, as `TREE_DEPTH_MAX` does."""
+    saved = await _put(client, tutor, uploaded, _nested(SAVED_DEPTH_MAX - 1))
+    assert saved.status_code == 200, saved.text
 
 
 @pytest.mark.parametrize("weight", [0, -1, 100.5])

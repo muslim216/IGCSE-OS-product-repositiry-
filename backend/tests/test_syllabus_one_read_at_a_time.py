@@ -408,6 +408,59 @@ async def test_two_uploads_at_the_same_moment_start_one_read(client, tutor, monk
     )
 
 
+async def _reviewed_upload(tutor, title: str = "One") -> int:
+    """An upload already read and waiting in review, with a small draft."""
+    from app.db import async_session
+    from app.models import SyllabusUpload, SyllabusUploadStatus
+
+    topic = {"code": "1.1", "title": "T", "weight": 1.0, "children": []}
+    async with async_session() as session:
+        upload = SyllabusUpload(
+            tutor_id=tutor["user"]["id"],
+            title=title,
+            file_path="x.pdf",
+            file_name="x.pdf",
+            file_mime="application/pdf",
+            status=SyllabusUploadStatus.review,
+            draft={
+                "exam_board": "Edexcel",
+                "code": "4ZZ9",
+                "name": "Chemistry",
+                "level": "igcse",
+                "grade_scale": "9-1",
+                "chapters": [{"code": "1", "title": "One", "topics": [topic]}],
+            },
+        )
+        session.add(upload)
+        await session.commit()
+        return upload.id
+
+
+async def test_apply_locks_the_workspace_before_it_looks_for_the_subject(client, tutor):
+    """What SQLite can prove about two applies at once: without this order both
+    would find no subject and both insert it (T-034)."""
+    upload_id = await _reviewed_upload(tutor)
+    seen: list = []
+
+    def _record(state):
+        seen.append(state.statement)
+
+    event.listen(Session, "do_orm_execute", _record)
+    try:
+        resp = await client.post(f"{API}/{upload_id}/apply", headers=tutor["headers"])
+        assert resp.status_code == 200, resp.text
+    finally:
+        event.remove(Session, "do_orm_execute", _record)
+
+    compiled = [str(s.compile(dialect=postgresql.dialect())) for s in seen]
+    locks = [i for i, sql in enumerate(compiled) if "FOR NO KEY UPDATE" in sql]
+    looks = [i for i, sql in enumerate(compiled) if "FROM subjects" in sql]
+    assert locks, "the organization row must be locked FOR NO KEY UPDATE"
+    assert "FROM organizations" in compiled[locks[0]]
+    assert looks, "apply must look for the subject it may already have"
+    assert locks[0] < looks[0]
+
+
 @pytest.mark.skipif(
     not os.environ.get("TEST_DATABASE_URL", "").startswith("postgresql"),
     reason="needs a real row lock: on SQLite the two would race with no lock at all",
@@ -417,38 +470,9 @@ async def test_two_applies_at_the_same_moment_make_one_subject(client, tutor, mo
     from sqlalchemy import func, select
 
     from app.db import async_session
-    from app.models import Subject, SyllabusUpload, SyllabusUploadStatus
+    from app.models import Subject
 
-    ids = []
-    for title in ("One", "Two"):
-        async with async_session() as session:
-            upload = SyllabusUpload(
-                tutor_id=tutor["user"]["id"],
-                title=title,
-                file_path="x.pdf",
-                file_name="x.pdf",
-                file_mime="application/pdf",
-                status=SyllabusUploadStatus.review,
-                draft={
-                    "exam_board": "Edexcel",
-                    "code": "4ZZ9",
-                    "name": "Chemistry",
-                    "level": "igcse",
-                    "grade_scale": "9-1",
-                    "chapters": [
-                        {
-                            "code": "1",
-                            "title": "One",
-                            "topics": [
-                                {"code": "1.1", "title": "T", "weight": 1.0, "children": []}
-                            ],
-                        }
-                    ],
-                },
-            )
-            session.add(upload)
-            await session.commit()
-            ids.append(upload.id)
+    ids = [await _reviewed_upload(tutor, title) for title in ("One", "Two")]
 
     answers = await asyncio.gather(
         *(client.post(f"{API}/{i}/apply", headers=tutor["headers"]) for i in ids)

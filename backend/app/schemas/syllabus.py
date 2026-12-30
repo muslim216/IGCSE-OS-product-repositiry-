@@ -65,6 +65,10 @@ WEIGHT_MAX = 100.0
 # Chapter, topic, sub-topic: the depth syllabuses print and the most the
 # extraction produces (T-025). Deeper nodes can only come from a hand-made body.
 TREE_DEPTH_MAX = 3
+# How deep a draft may be and still save. Looser than apply's limit, as every
+# limit on saving is, but far short of where the code that walks a draft by
+# calling itself runs out of stack.
+SAVED_DEPTH_MAX = 10
 # Rows in one syllabus, chapters and topics together. Each is a database write at
 # apply. The longest specifications run to several hundred, so this only ever
 # stops a document that is not one syllabus.

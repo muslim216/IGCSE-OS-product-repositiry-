@@ -30,6 +30,7 @@ from app.schemas.syllabus import (
     CONTROL_CHARACTERS,
     EXAM_BOARD_MAX,
     GRADE_SCALE_MAX,
+    SAVED_DEPTH_MAX,
     SUBJECT_NAME_MAX,
     TOPIC_CODE_MAX,
     TOPIC_TITLE_MAX,
@@ -309,6 +310,22 @@ class DraftNotValid(Exception):
     """A draft that cannot be saved or applied, with the reason in words for the tutor."""
 
 
+def _deeper_than(draft: dict, most: int) -> bool:
+    """Whether the tree has more than `most` levels, the chapters being the first.
+
+    One level at a time rather than by calling itself: this runs before anything
+    has bounded the depth, and a function that calls itself per level is what
+    ran out of stack here (T-034)."""
+    level = [topic for chapter in draft["chapters"] for topic in chapter["topics"]]
+    depth = 1
+    while level:
+        depth += 1
+        if depth > most:
+            return True
+        level = [child for topic in level for child in topic["children"]]
+    return False
+
+
 def tidy_for_save(draft: dict) -> dict:
     """A draft the tutor is part-way through editing, made storable.
 
@@ -319,8 +336,14 @@ def tidy_for_save(draft: dict) -> dict:
     on the way to "0.5", and one bad field would block every other edit.
     Length, emptiness and the shape of the tree are checked at apply
     (`check_draft`). Refused here: only a weight that is not a finite number,
-    which a JSON column on Postgres cannot store.
+    which a JSON column on Postgres cannot store, and a tree nested far past
+    any syllabus, which the page cannot produce.
     """
+    if _deeper_than(draft, SAVED_DEPTH_MAX):
+        raise DraftNotValid(
+            "This syllabus has too many levels to save. A syllabus goes chapter, topic, "
+            "sub-topic, no further."
+        )
     tidy = _tidy(draft)
     for at, node in _every_node(tidy):
         weight = node.get("weight")
