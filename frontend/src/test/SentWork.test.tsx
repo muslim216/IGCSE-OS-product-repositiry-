@@ -72,6 +72,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  storeTokens(null);
   vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
@@ -193,6 +194,9 @@ test("a list that fails says so and can be tried again", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Try again" }));
   expect(document.body).not.toHaveFocus();
   expect(await screen.findByText("1. An isotope")).toBeInTheDocument();
+  // Still there once the list has arrived, on something that can hold it.
+  expect(document.activeElement).toHaveTextContent("1. An isotope");
+  expect(document.activeElement).toHaveAttribute("tabindex", "-1");
 });
 
 test("a sign-in that ran out is renewed before any page is asked for", async () => {
@@ -219,7 +223,6 @@ test("a sign-in that ran out is renewed before any page is asked for", async () 
   await answer(1);
   expect(await screen.findByAltText("Page 1 of 3 of your work")).toBeInTheDocument();
   expect(used[0]).toBe("Bearer new");
-  storeTokens(null);
 });
 
 test("work the tutor has set aside leaves the page on trying again", async () => {

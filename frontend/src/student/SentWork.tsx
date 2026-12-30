@@ -99,7 +99,7 @@ function Opened({
 
   const { submission_id, pages, typed_answer } = sent.data;
   return (
-    <div className="mt-5 space-y-5">
+    <div ref={place} tabIndex={-1} className="mt-5 space-y-5">
       {typed_answer && (
         <div>
           <h2 className="avora-label">What you typed</h2>
