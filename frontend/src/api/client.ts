@@ -360,6 +360,11 @@ export function upload<T>(
           new Promise<never>((_, giveUp) =>
             setTimeout(() => giveUp(noAnswer()), SILENCE_TIMEOUT_MS),
           ),
+          // Cancel is still on the screen, and there is no request for it to stop.
+          new Promise<never>((_, stop) => {
+            if (signal?.aborted) stop(aborted());
+            signal?.addEventListener("abort", () => stop(aborted()), { once: true });
+          }),
         ]);
         if (fresh) {
           onReconnect?.();

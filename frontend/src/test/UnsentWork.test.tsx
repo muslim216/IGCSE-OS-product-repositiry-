@@ -31,6 +31,19 @@ function answer(url: string): unknown {
   return [];
 }
 
+/** From now on the server holds work sent at this time. */
+function serverHolds(submitted_at: string) {
+  const held = { ...NOT_SENT, submission_id: 9, status: "submitted", submitted_at };
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      const mine = url.includes("/my-submission") || url.includes("/my-attempt");
+      return new Response(JSON.stringify(mine ? held : answer(url)), { status: 200 });
+    }),
+  );
+}
+
 function start(path: string) {
   vi.stubGlobal(
     "fetch",
@@ -312,6 +325,291 @@ test.each(HAND_INS)(
     expect(screen.getByRole("button", { name: button })).toBeEnabled();
   },
 );
+
+const lostAnswer = () =>
+  stubXhr(() => {
+    throw new TypeError("Network request failed");
+  });
+
+test.each(HAND_INS)(
+  "%s that arrived, with only the answer lost, never says it could not be sent",
+  async (_, path, button) => {
+    const client = start(path);
+    add(await photos(), page("1.pdf"));
+    await waitFor(() => expect(screen.getByRole("button", { name: button })).toBeEnabled());
+    lostAnswer();
+    serverHolds(new Date().toISOString());
+    fireEvent.click(screen.getByRole("button", { name: button }));
+
+    await waitFor(() => expect(client.getQueriesData({ queryKey: ["unsent-work"] })).toEqual([]));
+    expect(screen.queryByText("1.pdf")).not.toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  },
+);
+
+/** The page has settled: it asked the server again and drew what it said. */
+const settled = () => act(() => new Promise((r) => setTimeout(r, 80)));
+const offline = () =>
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => {
+      throw new TypeError("Failed to fetch");
+    }),
+  );
+const send = async (button = "Submit work") => {
+  await waitFor(() => expect(screen.getByRole("button", { name: button })).toBeEnabled());
+  fireEvent.click(screen.getByRole("button", { name: button }));
+};
+
+test("a lost answer is put right on the next visit, when the page could not ask at the time", async () => {
+  start("/student/homework/4");
+  add(await photos(), page("1.pdf"));
+  lostAnswer();
+  offline();
+  await send();
+  await screen.findByRole("alert");
+  // Pressed again with nothing changed: whichever arrived, it is this work.
+  await send();
+  await settled();
+  go("Away");
+  serverHolds(new Date().toISOString());
+  go("Back to it");
+  await waitFor(() => expect(screen.queryByText("1.pdf")).not.toBeInTheDocument());
+  expect(screen.getByText(/Submitted \d/)).toBeInTheDocument();
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+});
+
+test("a send that took five minutes and arrived is known for what it is", async () => {
+  start("/student/homework/4");
+  add(await photos(), page("1.pdf"));
+  const later = Date.now() + 5 * 60_000;
+  serverHolds(new Date(later).toISOString());
+  const clock = vi.spyOn(Date, "now");
+  try {
+    stubXhr(() => {
+      clock.mockReturnValue(later);
+      throw new TypeError("Network request failed");
+    });
+    await send();
+    await waitFor(() => expect(screen.queryByText("1.pdf")).not.toBeInTheDocument());
+  } finally {
+    clock.mockRestore();
+  }
+});
+
+test.each([
+  ["first", -60],
+  ["second", 0],
+])("of two tries at the same work, the %s arriving is enough", async (_, minutes) => {
+  start("/student/homework/4");
+  add(await photos(), page("1.pdf"));
+  const now = Date.now();
+  const clock = vi.spyOn(Date, "now");
+  try {
+    lostAnswer();
+    offline();
+    clock.mockReturnValue(now - 60 * 60_000);
+    await send();
+    await screen.findByRole("alert");
+    await settled();
+    clock.mockReturnValue(now);
+    serverHolds(new Date(now + minutes * 60_000).toISOString());
+    await send();
+    await waitFor(() => expect(screen.queryByText("1.pdf")).not.toBeInTheDocument());
+  } finally {
+    clock.mockRestore();
+  }
+});
+
+test("nothing is let go while a second try is still going", async () => {
+  const client = start("/student/homework/4");
+  add(await photos(), page("1.pdf"));
+  lostAnswer();
+  offline();
+  await send();
+  await screen.findByRole("alert");
+  await settled();
+  const answerNow = slowServer();
+  await send();
+  serverHolds(new Date().toISOString());
+  await act(() => client.refetchQueries());
+  await settled();
+  expect(screen.getByText("1.pdf")).toBeInTheDocument();
+  await answerNow();
+  await waitFor(() => expect(screen.queryByText("1.pdf")).not.toBeInTheDocument());
+});
+
+/* Everything below keeps the student's work: the server holds something, and it
+   is not certain that it is this. */
+
+const stillThere = async (...names: string[]) => {
+  await settled();
+  for (const name of names) expect(screen.getByText(name)).toBeInTheDocument();
+  expect(screen.getAllByRole("alert").length).toBeGreaterThan(0);
+};
+
+test("the page added after a lost answer is kept, sent again or not", async () => {
+  const client = start("/student/homework/4");
+  add(await photos(), page("1.pdf"));
+  lostAnswer();
+  offline();
+  await send();
+  await screen.findByRole("alert");
+  add(await photos(), page("2.pdf"));
+  serverHolds(new Date().toISOString());
+  await act(() => client.refetchQueries());
+  await stillThere("1.pdf", "2.pdf");
+
+  // And sent again, when what turns up is still the first.
+  await send();
+  await stillThere("1.pdf", "2.pdf");
+});
+
+test.each(HAND_INS)(
+  "%s: nothing is let go when it was not known what the server held",
+  async (_, path, button) => {
+    const client = start(path);
+    add(await photos(), page("1.pdf"));
+    // Asked again, and no answer: what the page knew is no longer sure.
+    offline();
+    go("Away");
+    go("Back to it");
+    await settled();
+    lostAnswer();
+    serverHolds(new Date().toISOString());
+    // Before the page has asked again.
+    await send(button);
+    await settled();
+    // Looked for where it is kept: a mock's page shows no form once one is held.
+    expect(client.getQueriesData({ queryKey: ["unsent-work"] })).toHaveLength(1);
+  },
+);
+
+test.each([
+  ["before this one", -10],
+  ["after it", 10],
+])("work sent from another device %s is not taken for it", async (_, minutes) => {
+  start("/student/homework/4");
+  add(await photos(), page("1.pdf"));
+  lostAnswer();
+  serverHolds(new Date(Date.now() + minutes * 60_000).toISOString());
+  await send();
+  await stillThere("1.pdf");
+});
+
+test("a past paper's date put right after a lost answer is kept", async () => {
+  const client = start("/student/past-papers/4");
+  add(await photos(), page("1.pdf"));
+  lostAnswer();
+  offline();
+  await send("Hand in");
+  await screen.findByRole("alert");
+  fireEvent.change(screen.getByLabelText("When did you sit it?"), {
+    target: { value: "2026-12-01" },
+  });
+  serverHolds(new Date().toISOString());
+  await act(() => client.refetchQueries());
+  await settled();
+  expect(client.getQueriesData({ queryKey: ["unsent-work"] })).toHaveLength(1);
+});
+
+test("a page added after a send that worked is not taken for it", async () => {
+  const client = start("/student/homework/4");
+  add(await photos(), page("1.pdf"));
+  stubXhr(() => ({ status: 200, body: NOT_SENT }));
+  // It arrives, and the signal goes before the page can ask what is held now.
+  offline();
+  await send();
+  await waitFor(() => expect(screen.queryByText("1.pdf")).not.toBeInTheDocument());
+  // Still being asked for, as with a signal that comes and goes.
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(() => new Promise(() => {})),
+  );
+  client.setQueryData(["my-submission", 4], NOT_SENT, { updatedAt: Date.now() - 1000 });
+  add(await photos(), page("2.pdf"));
+  lostAnswer();
+  await send();
+  await screen.findByRole("alert");
+  serverHolds(new Date().toISOString());
+  await act(() => client.refetchQueries());
+  await stillThere("2.pdf");
+});
+
+test("after a send that worked, the next one can be known too", async () => {
+  start("/student/homework/4");
+  add(await photos(), page("1.pdf"));
+  const first = new Date(Date.now() - 1000).toISOString();
+  stubXhr(() => ({ status: 200, body: NOT_SENT }));
+  serverHolds(first);
+  await send();
+  await screen.findByText(/Submitted \d/);
+  await settled();
+  add(await photos(), page("2.pdf"));
+  lostAnswer();
+  serverHolds(new Date(Date.now() + 1000).toISOString());
+  await send();
+  await waitFor(() => expect(screen.queryByText("2.pdf")).not.toBeInTheDocument());
+});
+
+test("a page added after the server broke off is not taken for what it had", async () => {
+  const client = start("/student/homework/4");
+  add(await photos(), page("1.pdf"));
+  stubXhr(() => ({ status: 504, body: { detail: "Too slow" } }));
+  await send();
+  await screen.findByRole("alert");
+  await settled();
+  add(await photos(), page("2.pdf"));
+  lostAnswer();
+  await send();
+  await settled();
+  serverHolds(new Date().toISOString());
+  await act(() => client.refetchQueries());
+  await stillThere("1.pdf", "2.pdf");
+});
+
+test("work sent from another device between two tries is not taken for either", async () => {
+  start("/student/homework/4");
+  add(await photos(), page("1.pdf"));
+  const now = Date.now();
+  const clock = vi.spyOn(Date, "now");
+  try {
+    lostAnswer();
+    offline();
+    clock.mockReturnValue(now - 60 * 60_000);
+    await send();
+    await screen.findByRole("alert");
+    clock.mockReturnValue(now);
+    serverHolds(new Date(now - 30 * 60_000).toISOString());
+    await send();
+    await stillThere("1.pdf");
+  } finally {
+    clock.mockRestore();
+  }
+});
+
+test("a send the server refused is not taken for one that arrived", async () => {
+  start("/student/homework/4");
+  add(await photos(), page("1.pdf"));
+  stubXhr(() => ({ status: 413, body: { detail: "Too big" } }));
+  serverHolds(new Date().toISOString());
+  await send();
+  await stillThere("1.pdf");
+});
+
+test("work sent again that did not arrive says so, beside when the first was sent", async () => {
+  const first = new Date().toISOString();
+  start("/student/homework/4");
+  await photos();
+  serverHolds(first);
+  go("Away");
+  go("Back to it");
+  await screen.findByText(/Submitted \d/);
+  add(await photos(), page("2.pdf"));
+  lostAnswer();
+  await send();
+  await stillThere("2.pdf");
+});
 
 test("with no connection a send is tried and says it failed, not left spinning", async () => {
   const sent = stubXhr(() => ({ status: 500, body: { detail: "Down" } }));

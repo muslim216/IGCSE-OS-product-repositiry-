@@ -1,7 +1,8 @@
 import { vi } from "vitest";
 
 /** Stubs XMLHttpRequest so an `upload()` answers on its own. `respond` runs on
-    send and returns the status and body the "server" gives. For tests of the
+    send and returns the status and body the "server" gives, or throws for a
+    connection lost before the answer. For tests of the
     pages, which care what happens around an upload rather than its wire. */
 export function stubXhr(respond: (url: string) => { status: number; body: unknown }) {
   const sent: { url: string; form: FormData }[] = [];
@@ -23,7 +24,13 @@ export function stubXhr(respond: (url: string) => { status: number; body: unknow
     }
     send(form: FormData) {
       sent.push({ url: this.url, form });
-      const r = respond(this.url);
+      let r: ReturnType<typeof respond>;
+      try {
+        r = respond(this.url);
+      } catch {
+        setTimeout(() => this.onerror?.(), 0);
+        return;
+      }
       setTimeout(() => {
         this.status = r.status;
         this.responseText = JSON.stringify(r.body);
