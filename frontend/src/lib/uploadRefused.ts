@@ -6,3 +6,7 @@ export class UploadRefused extends Error {}
 export function isAbort(err: unknown): boolean {
   return err instanceof DOMException && err.name === "AbortError";
 }
+
+/** The student left the page while their photos were still going. Not a cancel:
+    they did not ask for it, so the page they come back to has to say so. */
+export class LeftWhileSending extends Error {}

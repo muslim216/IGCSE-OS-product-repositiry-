@@ -14,13 +14,12 @@ import { ApiError } from "../api/client";
 import { useMyTimezone } from "../auth/AuthContext";
 import { Button, Field, FileInput, Textarea, UploadStatus } from "../components/controls";
 import { useFocusSubmitOnFailure, useUpload } from "../lib/photoUpload";
-import { isAbort } from "../lib/uploadRefused";
 import { ErrorState, NotFoundState, PageHeader, PageSkeleton } from "../components/page";
 import { SectionCard } from "../components/ui";
 import { formatDateTime } from "../lib/dates";
 import { friendlyError } from "../lib/errors";
 import { useMarkingRefetchInterval } from "../lib/markingPoll";
-import { useUnsentWork } from "../lib/unsentWork";
+import { sendProblem, useUnsentWork } from "../lib/unsentWork";
 
 const BACK = { to: "/student/homework", label: "Homework" };
 
@@ -48,7 +47,7 @@ function SubmitHomework({ id }: Readonly<{ id: number }>) {
   const assignment = assignments.data?.find((a) => a.id === id);
   const title = assignment?.title ?? "Homework";
 
-  const { work, change, clear, unsent, pickerKey, sendKey, sending } = useUnsentWork(
+  const { work, change, clear, unsent, pickerKey, sendAs, sending, failure } = useUnsentWork(
     "homework",
     id,
     () => ({
@@ -56,11 +55,10 @@ function SubmitHomework({ id }: Readonly<{ id: number }>) {
       typed: "",
     }),
   );
-  const [error, setError] = useState<string | null>(null);
 
   const up = useUpload();
   const submit = useMutation({
-    mutationKey: sendKey,
+    ...sendAs,
     mutationFn: (sent: typeof work) =>
       up.run(sent.files, (prepared, o) => submitWork(id, prepared, sent.typed, o)),
     onSuccess: () => {
@@ -68,14 +66,18 @@ function SubmitHomework({ id }: Readonly<{ id: number }>) {
       queryClient.invalidateQueries({ queryKey: ["my-submission", id] });
       queryClient.invalidateQueries({ queryKey: ["my-assignments"] });
     },
-    onError: (err) =>
-      setError(isAbort(err) ? null : friendlyError(err, "Your work couldn't be sent. Try again.")),
+    // It may have arrived even so, when only the answer was lost. Not returned: a
+    // send counts as failed only once this settles, and a bad connection may
+    // never answer it, which would leave the page sending with nothing said.
+    onError: () => {
+      void queryClient.invalidateQueries({ queryKey: ["my-submission", id] });
+    },
   });
+  const error = sendProblem(failure, "Your work couldn't be sent. Try again.");
   useFocusSubmitOnFailure(up, submit.isPending);
 
   function onSubmit(e: FormEvent) {
     e.preventDefault();
-    setError(null);
     // Either channel, or both (AV-73) — the server enforces the same rule.
     if (unsent) submit.mutate(work);
   }
@@ -90,7 +92,9 @@ function SubmitHomework({ id }: Readonly<{ id: number }>) {
       />
     );
   }
-  if (view.isError || !view.data) {
+  // Only when there is nothing to show: asking again after a failed send can fail
+  // too, and must not take the student's work and the reason off the screen.
+  if (!view.data) {
     return (
       <div className="max-w-2xl">
         <PageHeader title={title} back={BACK} />
