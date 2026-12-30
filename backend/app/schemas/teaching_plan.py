@@ -61,7 +61,9 @@ class PlanInputsIn(BaseModel):
     revision_start_date: date | None = None
     lessons_per_week: int = Field(ge=LESSONS_PER_WEEK_RANGE[0], le=LESSONS_PER_WEEK_RANGE[1])
     lesson_minutes: int = Field(ge=LESSON_MINUTES_RANGE[0], le=LESSON_MINUTES_RANGE[1])
-    #: None means past papers have not been scheduled to start (`DB-9`).
+    #: None means past papers have not been scheduled to start (`DB-9`). Left out, the
+    #: saved date is kept; sent for a class that has a past paper plan, it is ignored,
+    #: because that plan's own screen sets it (T-143).
     past_paper_start_date: date | None = None
 
 

@@ -21,7 +21,6 @@ type Draft = {
   revision_start_date: string;
   lessons_per_week: string;
   lesson_minutes: string;
-  past_paper_start_date: string;
 };
 
 type BreakForm = { start_date: string; end_date: string; label: string };
@@ -50,7 +49,6 @@ function startingValues(plan: PlanOverview): Draft {
     revision_start_date: saved?.revision_start_date ?? "",
     lessons_per_week: String(saved?.lessons_per_week ?? defaults.lessons_per_week ?? ""),
     lesson_minutes: String(saved?.lesson_minutes ?? defaults.lesson_minutes ?? ""),
-    past_paper_start_date: saved?.past_paper_start_date ?? "",
   };
 }
 
@@ -80,7 +78,6 @@ export default function TeachingPlanInputs({ groupId }: { groupId: number }) {
         revision_start_date: v.revision_start_date || null,
         lessons_per_week: Number(v.lessons_per_week),
         lesson_minutes: Number(v.lesson_minutes),
-        past_paper_start_date: v.past_paper_start_date || null,
       }),
     onMutate: () => setError(null),
     onSuccess: (saved, submitted) => {
@@ -230,13 +227,6 @@ export default function TeachingPlanInputs({ groupId }: { groupId: number }) {
               type="date"
               value={values.revision_start_date}
               onChange={(e) => set({ revision_start_date: e.target.value })}
-            />
-          </Field>
-          <Field label="Past papers start" optional>
-            <Input
-              type="date"
-              value={values.past_paper_start_date}
-              onChange={(e) => set({ past_paper_start_date: e.target.value })}
             />
           </Field>
           <Field

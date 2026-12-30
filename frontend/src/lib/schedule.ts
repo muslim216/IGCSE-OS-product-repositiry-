@@ -52,7 +52,7 @@ export function formatSlot(weekday: number, startTime: string): string {
   return `${WEEKDAYS[weekday]?.slice(0, 3) ?? "?"} ${formatTime(startTime)}`;
 }
 
-const joinAnd = (items: string[]) =>
+export const joinAnd = (items: string[]) =>
   items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`;
 
 /** "Mondays and Wednesdays, 17:00", or "Mondays 17:00, Wednesdays 18:30" when the

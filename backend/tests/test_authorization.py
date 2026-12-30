@@ -160,6 +160,7 @@ TUTOR_ONLY = [
     "/api/v1/assignments/attention",
     "/api/v1/classifieds",
     "/api/v1/groups",
+    "/api/v1/groups/1/past-paper-plan",
     "/api/v1/groups/1/plan",
     "/api/v1/groups/1/taught-before",
     "/api/v1/me/dismissals",

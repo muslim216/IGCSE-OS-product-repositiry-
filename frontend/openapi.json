@@ -6006,6 +6006,233 @@
         }
       }
     },
+    "/api/v1/groups/{group_id}/past-paper-plan": {
+      "get": {
+        "tags": [
+          "past-paper-plan"
+        ],
+        "summary": "Get Past Paper Plan",
+        "operationId": "get_past_paper_plan_api_v1_groups__group_id__past_paper_plan_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "group_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Group Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PastPaperPlanOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "past-paper-plan"
+        ],
+        "summary": "Save Past Paper Plan",
+        "operationId": "save_past_paper_plan_api_v1_groups__group_id__past_paper_plan_put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "group_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Group Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PastPaperPlanIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PastPaperPlanOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/groups/{group_id}/past-paper-plan/preview": {
+      "post": {
+        "tags": [
+          "past-paper-plan"
+        ],
+        "summary": "Preview Past Paper Plan",
+        "description": "The dates this body would give, for the setup screen to show as the tutor\nchanges it. Stores nothing.",
+        "operationId": "preview_past_paper_plan_api_v1_groups__group_id__past_paper_plan_preview_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "group_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Group Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PastPaperPlanIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PastPaperPlanPreviewOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/groups/{group_id}/past-paper-plan/items/{item_id}": {
+      "patch": {
+        "tags": [
+          "past-paper-plan"
+        ],
+        "summary": "Move Planned Past Paper",
+        "description": "Move one past paper to another day. No other date changes.",
+        "operationId": "move_planned_past_paper_api_v1_groups__group_id__past_paper_plan_items__item_id__patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "group_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Group Id"
+            }
+          },
+          {
+            "name": "item_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Item Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlannedPastPaperUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PastPaperPlanOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/past-papers": {
       "post": {
         "tags": [
@@ -18931,6 +19158,47 @@
         ],
         "title": "PastPaperDetail"
       },
+      "PastPaperExamOut": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "exam_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Exam Date"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "exam_date"
+        ],
+        "title": "PastPaperExamOut",
+        "description": "One paper of the academic calendar, to tick."
+      },
+      "PastPaperMoveIn": {
+        "properties": {
+          "pattern_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Pattern Date"
+          },
+          "scheduled_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Scheduled Date"
+          }
+        },
+        "type": "object",
+        "required": [
+          "pattern_date",
+          "scheduled_date"
+        ],
+        "title": "PastPaperMoveIn",
+        "description": "The tutor put the paper of `pattern_date` on `scheduled_date`."
+      },
       "PastPaperOut": {
         "properties": {
           "id": {
@@ -19053,6 +19321,225 @@
         ],
         "title": "PastPaperOut"
       },
+      "PastPaperPlanChangeOut": {
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "At"
+          },
+          "dates_added": {
+            "type": "integer",
+            "title": "Dates Added"
+          },
+          "dates_removed": {
+            "type": "integer",
+            "title": "Dates Removed"
+          },
+          "undone_moves": {
+            "items": {
+              "$ref": "#/components/schemas/UndoneMoveOut"
+            },
+            "type": "array",
+            "title": "Undone Moves"
+          },
+          "papers_gone": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Papers Gone"
+          },
+          "capped": {
+            "type": "boolean",
+            "title": "Capped"
+          }
+        },
+        "type": "object",
+        "required": [
+          "at",
+          "dates_added",
+          "dates_removed",
+          "undone_moves",
+          "papers_gone",
+          "capped"
+        ],
+        "title": "PastPaperPlanChangeOut",
+        "description": "What accepting a new teaching plan last did to these dates."
+      },
+      "PastPaperPlanIn": {
+        "properties": {
+          "start_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Start Date"
+          },
+          "weekdays": {
+            "items": {
+              "type": "integer",
+              "maximum": 6.0,
+              "minimum": 0.0
+            },
+            "type": "array",
+            "maxItems": 7,
+            "title": "Weekdays"
+          },
+          "every_weeks": {
+            "type": "integer",
+            "maximum": 4.0,
+            "minimum": 1.0,
+            "title": "Every Weeks"
+          },
+          "exam_papers": {
+            "items": {
+              "type": "string",
+              "maxLength": 80
+            },
+            "type": "array",
+            "maxItems": 6,
+            "title": "Exam Papers"
+          },
+          "moves": {
+            "items": {
+              "$ref": "#/components/schemas/PastPaperMoveIn"
+            },
+            "type": "array",
+            "maxItems": 200,
+            "title": "Moves",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "start_date",
+          "weekdays",
+          "every_weeks",
+          "exam_papers"
+        ],
+        "title": "PastPaperPlanIn",
+        "description": "The whole setup screen. The preview and the save take the same body. An empty\n`weekdays` or `exam_papers` is refused by the service, in a sentence."
+      },
+      "PastPaperPlanOut": {
+        "properties": {
+          "has_teaching_plan": {
+            "type": "boolean",
+            "title": "Has Teaching Plan"
+          },
+          "today": {
+            "type": "string",
+            "format": "date",
+            "title": "Today"
+          },
+          "exam_papers": {
+            "items": {
+              "$ref": "#/components/schemas/PastPaperExamOut"
+            },
+            "type": "array",
+            "title": "Exam Papers"
+          },
+          "start_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Date"
+          },
+          "latest_start_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Start Date"
+          },
+          "start_options": {
+            "items": {
+              "$ref": "#/components/schemas/PastPaperStartOptionOut"
+            },
+            "type": "array",
+            "title": "Start Options"
+          },
+          "settings": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PastPaperSettingsOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PlannedPastPaperOut"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "last_change": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PastPaperPlanChangeOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "has_teaching_plan",
+          "today",
+          "exam_papers",
+          "start_date",
+          "latest_start_date",
+          "start_options",
+          "settings",
+          "items",
+          "last_change"
+        ],
+        "title": "PastPaperPlanOut"
+      },
+      "PastPaperPlanPreviewOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PlannedPastPaperOut"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "moves_dropped": {
+            "type": "integer",
+            "title": "Moves Dropped"
+          },
+          "undone_moves": {
+            "items": {
+              "$ref": "#/components/schemas/UndoneMoveOut"
+            },
+            "type": "array",
+            "title": "Undone Moves"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "moves_dropped",
+          "undone_moves"
+        ],
+        "title": "PastPaperPlanPreviewOut",
+        "description": "What saving this body would give. Nothing is stored."
+      },
       "PastPaperQuestionOut": {
         "properties": {
           "id": {
@@ -19093,6 +19580,71 @@
           "topics"
         ],
         "title": "PastPaperQuestionOut"
+      },
+      "PastPaperSettingsOut": {
+        "properties": {
+          "weekdays": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Weekdays"
+          },
+          "every_weeks": {
+            "type": "integer",
+            "title": "Every Weeks"
+          },
+          "exam_papers": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Exam Papers"
+          }
+        },
+        "type": "object",
+        "required": [
+          "weekdays",
+          "every_weeks",
+          "exam_papers"
+        ],
+        "title": "PastPaperSettingsOut"
+      },
+      "PastPaperStartOptionOut": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "after_break",
+              "six_weeks_before_revision",
+              "revision_start"
+            ],
+            "title": "Kind"
+          },
+          "start_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Start Date"
+          },
+          "break_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Break Label"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "start_date",
+          "break_label"
+        ],
+        "title": "PastPaperStartOptionOut"
       },
       "PersonContactsOut": {
         "properties": {
@@ -19805,6 +20357,81 @@
         "type": "object",
         "title": "PlanSlotPatch",
         "description": "Any one field alone is an edit; none is not."
+      },
+      "PlannedPastPaperOut": {
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "pattern_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Pattern Date"
+          },
+          "scheduled_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Scheduled Date"
+          },
+          "moved": {
+            "type": "boolean",
+            "title": "Moved"
+          },
+          "exam_paper": {
+            "type": "string",
+            "title": "Exam Paper"
+          },
+          "exam_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exam Date"
+          },
+          "due_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Due Date"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "pattern_date",
+          "scheduled_date",
+          "moved",
+          "exam_paper",
+          "exam_date",
+          "due_date"
+        ],
+        "title": "PlannedPastPaperOut"
+      },
+      "PlannedPastPaperUpdate": {
+        "properties": {
+          "scheduled_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Scheduled Date"
+          }
+        },
+        "type": "object",
+        "required": [
+          "scheduled_date"
+        ],
+        "title": "PlannedPastPaperUpdate"
       },
       "PreferenceItem": {
         "properties": {
@@ -24254,6 +24881,39 @@
         ],
         "title": "UndeliveredOut",
         "description": "One message that did not reach anyone, and why \u2014 never its address."
+      },
+      "UndoneMoveOut": {
+        "properties": {
+          "exam_paper": {
+            "type": "string",
+            "title": "Exam Paper"
+          },
+          "moved_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Moved Date"
+          },
+          "new_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "New Date"
+          }
+        },
+        "type": "object",
+        "required": [
+          "exam_paper",
+          "moved_date",
+          "new_date"
+        ],
+        "title": "UndoneMoveOut",
+        "description": "A day the tutor chose that an exam date has since made impossible."
       },
       "UpNext": {
         "properties": {
