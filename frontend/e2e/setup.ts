@@ -87,6 +87,23 @@ export async function signIn(browser: Browser, email: string, home: RegExp): Pro
   return page;
 }
 
+/** Opens an invite link as somebody new and makes their account on that page. */
+export async function join(
+  browser: Browser,
+  link: string,
+  name: string,
+  button: string,
+): Promise<Page> {
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  await page.goto(link);
+  await page.getByLabel("Your name").fill(name);
+  await page.getByLabel("Email").fill(`joined-${crypto.randomUUID().slice(0, 8)}@example.com`);
+  await page.getByLabel("Password").fill(PASSWORD);
+  await page.getByRole("button", { name: button }).click();
+  return page;
+}
+
 /** A different real picture for each page, as a phone's camera would give. */
 export async function photos(browser: Browser, names: string[]) {
   const page = await browser.newPage({ viewport: { width: 600, height: 800 } });
