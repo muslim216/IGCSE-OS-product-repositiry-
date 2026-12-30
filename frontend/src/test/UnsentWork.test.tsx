@@ -455,6 +455,22 @@ test.each([
   await stillThere("1.pdf");
 });
 
+test("a past paper's date put right after a lost answer is kept", async () => {
+  const client = start("/student/past-papers/4");
+  add(await photos(), page("1.pdf"));
+  lostAnswer();
+  offline();
+  await send("Hand in");
+  await screen.findByRole("alert");
+  fireEvent.change(screen.getByLabelText("When did you sit it?"), {
+    target: { value: "2026-12-01" },
+  });
+  serverHolds(new Date().toISOString());
+  await act(() => client.refetchQueries());
+  await settled();
+  expect(client.getQueriesData({ queryKey: ["unsent-work"] })).toHaveLength(1);
+});
+
 test("a send the server refused is not taken for one that arrived", async () => {
   start("/student/homework/4");
   add(await photos(), page("1.pdf"));

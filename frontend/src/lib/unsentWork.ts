@@ -29,11 +29,14 @@ type Send = { before: HeldAt; began: number; ended: number };
 /** How far a phone's clock may be from the server's. */
 const CLOCKS_APART_MS = 60_000;
 
+/** The same files, words and, on a past paper, date, tick and minutes. */
 function sameWork(a: Work, b: Work) {
+  const { files, ...rest } = a;
+  const { files: others, ...otherRest } = b;
   return (
-    (a.typed ?? "") === (b.typed ?? "") &&
-    a.files.length === b.files.length &&
-    a.files.every((file, i) => file === b.files[i])
+    files.length === others.length &&
+    files.every((file, i) => file === others[i]) &&
+    JSON.stringify(rest) === JSON.stringify(otherRest)
   );
 }
 
