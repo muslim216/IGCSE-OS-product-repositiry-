@@ -57,7 +57,7 @@ function arrived(state: MutationState | undefined, work: Work, now: HeldAt) {
   if (!state || !answerLost(state) || !now) return false;
   const send = state.context as Send | undefined;
   // Not known what was there before, so what is there now may be old.
-  if (!send || send.before === undefined || now === send.before) return false;
+  if (send?.before === undefined || now === send.before) return false;
   // Sent from another device, before this or after it.
   const at = Date.parse(now);
   if (at < send.began - CLOCKS_APART_MS || at > send.ended + CLOCKS_APART_MS) return false;
@@ -159,8 +159,8 @@ export function useUnsentWork<T extends Work>(
         .getMutationCache()
         .findAll({ mutationKey: sendKey, exact: true })
         .map((send) => send.state)
-        .filter(answerLost)
-        .at(-1);
+        .reverse()
+        .find(answerLost);
       if (!lost) return { before: held, began, ended: began };
       // An earlier try may be the one that turns up. The same work can count from
       // there; changed work cannot tell which of the two arrived.
