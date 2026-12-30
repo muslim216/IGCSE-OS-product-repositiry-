@@ -72,6 +72,8 @@ from app.models import (
 from app.services import storage
 from app.services.data_export import _BY_STUDENT, _KEY, ID_CHUNK
 from app.services.narrative import enqueue_class_narratives
+from app.services.notifications.deletion import request_id_of
+from app.services.notifications.triggers import announce_deletion_requested
 
 log = logging.getLogger(__name__)
 
@@ -134,7 +136,9 @@ async def request_erasure(
     The caller has already established that `requester` may act for `student`
     (`SEC-7`). Bumping `token_version` ends every access and refresh token at
     once (`SEC-1`); the child's sign-in is refused separately (`api/auth.py`), so
-    an undo that forgot the bump could not let an old token back in."""
+    an undo that forgot the bump could not let an old token back in.
+
+    When a parent asked, the child's tutors are told in the same transaction."""
     if not names_match(typed_name, student.name):
         raise NameMismatch(NAME_MISMATCH)
     existing = await pending_request(session, student.id)
@@ -153,6 +157,10 @@ async def request_erasure(
     session.add(request)
     student_id = student.id
     try:
+        # Flushed first, so a second request at the same moment fails here and not
+        # inside the announcement, which swallows what goes wrong in it.
+        await session.flush()
+        await announce_deletion_requested(session, request)
         await session.commit()
     except IntegrityError:
         # Two requests at once: the partial unique index let one through.
@@ -466,6 +474,28 @@ def _is_this_child_key(note: Notification, scope: Scope) -> bool | None:
     return None
 
 
+async def _deletion_messages(scope: Scope) -> None:
+    """What the child's tutors were told when a parent asked for this: it names the
+    child. Found by the request in the key, for every request there ever was, so an
+    undone one's message goes too and a namesake's stays. A step of its own because
+    the next one stops early for a child with no parent. A send still queued finds
+    its message gone and does nothing."""
+    s = scope.session
+    asked = set(
+        await _ids(
+            s, select(ErasureRequest.id).where(ErasureRequest.student_id == scope.student_id)
+        )
+    )
+    told = await s.execute(
+        select(Notification.id, Notification.idempotency_key).where(
+            Notification.kind == NotificationKind.deletion_requested
+        )
+    )
+    await _delete_in(
+        s, Notification, "id", [i for i, key in told.all() if request_id_of(key) in asked]
+    )
+
+
 async def _readers_of_the_child(scope: Scope) -> None:
     """What the child's parents were told about them.
 
@@ -559,6 +589,7 @@ ERASE_ORDER: tuple[Callable[[Scope], Awaitable[None]], ...] = (
     _submissions,
     _the_rest,
     _credentials,
+    _deletion_messages,
     # Reads the child's name and submissions, so before the users row is blanked.
     _readers_of_the_child,
     # Before the class paragraphs: one that finished being written by the time this

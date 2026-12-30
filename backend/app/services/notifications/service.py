@@ -41,6 +41,7 @@ from app.models import (
 from app.models.base import utcnow
 from app.services.notifications.channels import Channel, ChannelError
 from app.services.notifications.contacts import suppress_contact
+from app.services.notifications.deletion import still_wanted
 from app.services.notifications.email import EmailChannel
 from app.services.notifications.templates import clean_params, template_for
 from app.services.notifications.whatsapp import WhatsAppChannel
@@ -256,6 +257,15 @@ async def send_notification(session: AsyncSession, payload: dict) -> None:
         select(ParentLink.id).where(ParentLink.parent_id == recipient.id).limit(1)
     ):
         _end(note, NotificationStatus.suppressed, "This parent is no longer linked to a child")
+        return
+
+    # Deleted, not ended as `suppressed`: the undelivered list words that as an
+    # opt-out, and shows one row per person and reason, so it could hide a real one.
+    if note.kind == NotificationKind.deletion_requested and not await still_wanted(
+        session, note.idempotency_key, recipient
+    ):
+        log.info("notification %s (%s) is no longer needed", note.id, note.kind.value)
+        await session.delete(note)
         return
 
     note.attempts += 1

@@ -122,6 +122,17 @@ TEMPLATES: dict[NotificationKind, Template] = {
             "{{1}} added this contact for Avora updates. Reply STOP at any time to turn "
             "them off. Details: {{2}}",
         ),
+        _t(
+            NotificationKind.deletion_requested,
+            # The parent is not named: people choose their own names, and this one
+            # would arrive in a message that looks like it is from us.
+            ("student_name", "delete_date"),
+            "A parent asked to delete {student_name}'s data",
+            "{student_name}'s parent asked Avora to delete everything about them. "
+            "It will be deleted on {delete_date}. You can undo it from their page until then.",
+            "{{1}}'s parent asked Avora to delete everything about them. "
+            "It will be deleted on {{2}}. You can undo it from their page until then: {{3}}",
+        ),
     )
 }
 

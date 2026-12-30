@@ -85,6 +85,9 @@ _BY_LINK = "one piece of work, opened by its own link"
 #   today.auto_marked_count and the agreement rate in analytics.group_analytics:
 #     they measure the AI, not the class.
 #   averaging, student_crm, data_export, erasure: one child, not a class.
+#   activity._deletion_requests: the bell says a parent asked for the deletion and
+#     leads to the undo. `/me/activity` is not in STILL_SHOWN, because the child's
+#     work must leave it: `test_activity.py` seeds a request and proves both.
 
 #: Routes that still show the child while the deletion is pending, each with why.
 #: Exact: a route that stops showing them must leave this list.

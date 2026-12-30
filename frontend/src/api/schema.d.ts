@@ -6326,7 +6326,7 @@ export interface components {
          * NotificationKind
          * @enum {string}
          */
-        NotificationKind: "weekly_send" | "homework_set" | "homework_due" | "marked_work_ready" | "lesson_reminder" | "review_queue" | "invite" | "contact_confirm";
+        NotificationKind: "weekly_send" | "homework_set" | "homework_due" | "marked_work_ready" | "lesson_reminder" | "review_queue" | "invite" | "contact_confirm" | "deletion_requested";
         /**
          * NotificationStatus
          * @enum {string}

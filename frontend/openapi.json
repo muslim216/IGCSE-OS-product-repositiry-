@@ -18104,7 +18104,8 @@
           "lesson_reminder",
           "review_queue",
           "invite",
-          "contact_confirm"
+          "contact_confirm",
+          "deletion_requested"
         ],
         "title": "NotificationKind"
       },

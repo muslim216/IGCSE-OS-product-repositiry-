@@ -111,3 +111,30 @@ test.each([
   expect(panel.style.right).toBe(`${right}px`);
   expect(width + right).toBeLessThanOrEqual(screenWidth - 16);
 });
+
+test("a parent's request to delete a student has its own icon and leads to the undo", async () => {
+  stubFetch(
+    () =>
+      new Response(
+        JSON.stringify({
+          count: 1,
+          items: [
+            {
+              kind: "deletion_requested",
+              label: "Mona Hassan asked to delete Sara Hassan's data",
+              sublabel: "Will be deleted on Tue 12 Jan",
+              link: "/tutor/students/7?tab=about",
+              occurred_at: "2026-12-29T10:00:00Z",
+            },
+          ],
+        }),
+        { status: 200 },
+      ),
+  );
+  renderMenu();
+  fireEvent.click(await screen.findByRole("button", { name: "Activity, 1 waiting" }));
+  const line = await screen.findByRole("link", { name: /Mona Hassan asked to delete/ });
+  expect(line).toHaveAttribute("href", "/tutor/students/7?tab=about");
+  expect(line).toHaveTextContent("Will be deleted on Tue 12 Jan");
+  expect(line.querySelector("svg")).toHaveClass("lucide-user-x");
+});

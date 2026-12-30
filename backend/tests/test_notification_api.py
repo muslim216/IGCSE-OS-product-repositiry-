@@ -180,7 +180,7 @@ async def test_preferences_list_every_kind_and_channel_and_default_enabled(clien
     prefs = (
         await client.get("/api/v1/me/notification-preferences", headers=student["headers"])
     ).json()
-    assert len(prefs) == 8 * 2
+    assert len(prefs) == 9 * 2
     assert all(p["enabled"] for p in prefs)
 
 
