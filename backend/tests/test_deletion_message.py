@@ -221,8 +221,8 @@ async def test_asking_again_after_an_undo_is_a_second_message(asks):
     assert [n.idempotency_key.split(":")[1] for n in await _messages()] == [str(first), str(second)]
 
 
-async def test_the_fourth_request_in_a_day_sends_nothing_and_still_shows_in_the_bell(
-    client, tutor, student, asks
+async def test_the_fourth_message_in_a_day_is_not_sent_and_the_bell_still_shows_it(
+    client, tutor, student, asks, inbox
 ):
     # The tutor's own requests do not use up what a parent may send.
     for _ in range(3):
@@ -230,10 +230,12 @@ async def test_the_fourth_request_in_a_day_sends_nothing_and_still_shows_in_the_
         await asks(undo=True)
     for _ in range(3):
         await asks()
+        await _drain()
         await asks(undo=True)
-    assert len(await _messages()) == 3
+    assert len(inbox) == 3
     await asks()
-    assert len(await _messages()) == 3
+    await _drain()
+    assert len(inbox) == 3
     bell = (await client.get("/api/v1/me/activity", headers=tutor["headers"])).json()
     assert [item["kind"] for item in bell["items"]] == ["deletion_requested"]
 
@@ -247,7 +249,31 @@ async def test_the_fourth_request_in_a_day_sends_nothing_and_still_shows_in_the_
         )
         await s.commit()
     await asks()
-    assert len(await _messages()) == 4
+    await _drain()
+    assert len(inbox) == 4
+
+
+async def test_asking_over_and_over_stops_spending_the_shared_allowance(client, asks, inbox, tutor):
+    for _ in range(triggers.DELETION_REQUESTS_A_DAY):
+        await asks()
+        await asks(undo=True)
+    before = len(await _messages())
+    await asks()
+    assert len(await _messages()) == before == triggers.DELETION_REQUESTS_A_DAY
+    bell = (await client.get("/api/v1/me/activity", headers=tutor["headers"])).json()
+    assert [item["kind"] for item in bell["items"]] == ["deletion_requested"]
+
+
+async def test_a_message_that_failed_does_not_use_up_the_day(asks, inbox):
+    for _ in range(3):
+        await asks()
+        async with async_session() as s:
+            await s.execute(update(Notification).values(status=NotificationStatus.failed))
+            await s.commit()
+        await asks(undo=True)
+    await asks()
+    await _drain()
+    assert len(inbox) == 1
 
 
 async def test_requests_undone_before_they_were_sent_do_not_use_up_the_day(asks, inbox):

@@ -75,6 +75,10 @@ REVIEW_NUDGE_HOURS = range(8, 20)
 #: A tutor is messaged about one child's deletion this many times a day, so a
 #: parent asking and undoing over and over cannot flood them. The bell has no limit.
 DELETION_MESSAGES_A_DAY = 3
+#: And after this many requests about one child in a day, none is messaged at all.
+#: One undone before it went out is not counted above, but it has already spent
+#: from the workspace's daily allowance, which everyone's messages share.
+DELETION_REQUESTS_A_DAY = 10
 
 
 def _zone(name: str | None) -> ZoneInfo | timezone:
@@ -257,6 +261,8 @@ async def announce_deletion_requested(session: AsyncSession, request: ErasureReq
                 )
             )
         ).all()
+        if len(earlier) >= DELETION_REQUESTS_A_DAY:
+            return
         student = await session.get(User, request.student_id)
         org = await session.get(Organization, request.organization_id)
         if student is None:
@@ -267,9 +273,10 @@ async def announce_deletion_requested(session: AsyncSession, request: ErasureReq
                 .select_from(Notification)
                 .where(
                     Notification.idempotency_key.in_([message_key(i, tutor.id) for i in earlier]),
-                    # One still waiting to go is about a request since undone, and
-                    # will be dropped: it must not cost the tutor this one.
-                    Notification.status != NotificationStatus.queued,
+                    # Only what reached them. One still waiting to go is about a
+                    # request since undone and will be dropped, and one that failed
+                    # told them nothing: neither may cost them this one.
+                    Notification.status == NotificationStatus.sent,
                 )
             )
             if (told or 0) >= DELETION_MESSAGES_A_DAY:
