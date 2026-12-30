@@ -5,6 +5,8 @@ caches it, so deleting the row revokes access at once. The audit row is written
 in the same transaction, so a link never disappears unrecorded (`PROD-7`).
 """
 
+from collections.abc import Collection
+
 from fastapi import HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -38,6 +40,22 @@ async def linked_parents(
         )
         for link, parent in rows
     ]
+
+
+async def linked_student_ids(
+    db: AsyncSession, student_ids: Collection[int], organization_id: int
+) -> set[int]:
+    """Which of these students `linked_parents` would list somebody for."""
+    rows = await db.scalars(
+        select(ParentLink.student_id)
+        .join(User, User.id == ParentLink.parent_id)
+        .where(
+            ParentLink.student_id.in_(student_ids),
+            # SEC-7: a parent homed elsewhere does not count, as above.
+            User.organization_id == organization_id,
+        )
+    )
+    return set(rows)
 
 
 async def remove_link(

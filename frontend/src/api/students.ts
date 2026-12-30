@@ -33,9 +33,15 @@ export type MyMistakePattern = components["schemas"]["MyMistakePattern"];
 
 export const myMistakes = () => api<MyMistakePattern[]>("/api/v1/me/mistakes");
 
-/** A student in the tutor's cross-class list: who they are and which of the
- *  caller's classes they sit in. Nothing derived. */
+/** A student in the tutor's cross-class list: who they are, whether a parent is
+ *  linked, and how they are doing in each of the caller's classes they sit in. A
+ *  child waiting to be deleted has only their name, classes and date. */
 export type TutorStudent = components["schemas"]["TutorStudentRow"];
+
+/** That student in one class. `average` is `null` and `recent` empty when no work
+ *  has been returned, never 0 (`PROD-2`). */
+export type TutorStudentClass = components["schemas"]["TutorStudentClass"];
+export type LastHomework = components["schemas"]["LastHomework"];
 
 /** The list with the server's own word on whether it was cut short, and the cap
  *  it applied, so no number is mirrored here. */
