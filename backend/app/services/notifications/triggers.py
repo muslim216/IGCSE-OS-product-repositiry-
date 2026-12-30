@@ -165,7 +165,8 @@ async def _announce(session: AsyncSession, what: str, send, *, log_text: bool = 
         if log_text:
             log.exception("could not queue a message for %s", what)
         else:
-            log.error("could not queue a message for %s: %s", what, type(exc).__name__)
+            # NOSONAR below: the traceback `exception()` adds is what must stay out.
+            log.error("could not queue a message for %s: %s", what, type(exc).__name__)  # NOSONAR
 
 
 # --------------------------------------------------------------------- events

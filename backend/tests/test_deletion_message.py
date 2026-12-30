@@ -277,7 +277,8 @@ async def test_two_requests_at_once_are_one_request_and_one_message(
 
 async def test_the_email_says_exactly_this(student, parent, org, tutor):
     async with async_session() as s:
-        (await s.get(Organization, org)).timezone = "Africa/Cairo"
+        organization = await s.get(Organization, org)
+        organization.timezone = "Africa/Cairo"
         request = ErasureRequest(
             organization_id=org,
             student_id=student["user"]["id"],
@@ -355,9 +356,11 @@ async def test_a_tutor_who_stopped_teaching_the_child_is_not_told(
         if change == "left":
             await s.execute(delete(GroupMember).where(GroupMember.group_id == group["id"]))
         elif change == "deleted":
-            (await s.get(Group, group["id"])).deleted_at = datetime.now(timezone.utc)
+            taught = await s.get(Group, group["id"])
+            taught.deleted_at = datetime.now(timezone.utc)
         else:
-            (await s.get(User, tutor["user"]["id"])).role = UserRole.admin
+            teacher = await s.get(User, tutor["user"]["id"])
+            teacher.role = UserRole.admin
         await s.commit()
     await _drain()
     assert inbox == []
@@ -444,7 +447,8 @@ async def test_the_wipe_takes_every_message_about_the_child_and_nobody_elses(
     async with async_session() as s:
         jobs = (await s.scalars(select(Job))).all()
         assert not [j for j in jobs if "Sara" in str(j.payload)]
-        (await s.get(Job, running)).status = JobStatus.pending
+        job = await s.get(Job, running)
+        job.status = JobStatus.pending
         await s.commit()
     # The sends left behind find nothing to send.
     await _drain()

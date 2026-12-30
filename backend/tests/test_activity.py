@@ -320,7 +320,8 @@ async def test_a_parents_request_comes_first_and_the_childs_own_work_stays_hidde
         session.add(second)
         await session.flush()
         session.add(GroupMember(group_id=second.id, student_id=sid))
-        (await session.get(Organization, organization_id)).timezone = "Africa/Cairo"
+        organization = await session.get(Organization, organization_id)
+        organization.timezone = "Africa/Cairo"
         await session.commit()
     before = await _bell(client, tutor["headers"])
     assert before["count"] == 2
