@@ -283,6 +283,10 @@ export interface UploadOptions {
   signal?: AbortSignal;
 }
 
+/** How long an upload may go with nothing happening: no byte sent, no answer.
+    Far longer than either ever takes, so past this the connection has died. */
+export const SILENCE_TIMEOUT_MS = 3 * 60_000;
+
 /**
  * `api()` for a multipart body, with upload progress and cancel.
  *
@@ -301,23 +305,42 @@ export function upload<T>(
   const tokens = getStoredTokens();
   return new Promise<T>((resolve, reject) => {
     const aborted = () => new DOMException("Upload cancelled", "AbortError");
+    const noAnswer = () => new TypeError("No answer from the server");
     if (signal?.aborted) return reject(aborted());
     const xhr = new XMLHttpRequest();
     // No `xhr.timeout`, on purpose: a big hand-in on a slow phone connection
-    // is legitimately slow, so Cancel is the way out of a stalled one.
+    // is legitimately slow. What ends the wait is silence, not the time taken.
     xhr.open("POST", apiUrl(path));
     xhr.withCredentials = true;
     if (tokens) xhr.setRequestHeader("Authorization", `Bearer ${tokens.access_token}`);
-    // Not computable means no honest percentage; say nothing rather than guess.
-    xhr.upload.onprogress = (e) => {
-      if (e.lengthComputable && e.total > 0) {
-        onProgress?.(Math.round((e.loaded / e.total) * 100));
-      }
-    };
-    xhr.upload.onload = () => onSent?.();
     const onAbort = () => xhr.abort();
     signal?.addEventListener("abort", onAbort);
-    const done = () => signal?.removeEventListener("abort", onAbort);
+    // Cancel is not always there to end a dead connection: not once the bytes
+    // have gone, and not for a student who has left the page and come back.
+    let silence: ReturnType<typeof setTimeout> | undefined;
+    const heard = () => {
+      clearTimeout(silence);
+      silence = setTimeout(() => {
+        reject(noAnswer());
+        xhr.abort();
+      }, SILENCE_TIMEOUT_MS);
+    };
+    const done = () => {
+      clearTimeout(silence);
+      signal?.removeEventListener("abort", onAbort);
+    };
+    // Not computable means no honest percentage; say nothing rather than guess.
+    // Rounded down: 100 is what takes Cancel away, so it means every byte.
+    xhr.upload.onprogress = (e) => {
+      heard();
+      if (e.lengthComputable && e.total > 0) {
+        onProgress?.(Math.floor((e.loaded / e.total) * 100));
+      }
+    };
+    xhr.upload.onload = () => {
+      heard();
+      onSent?.();
+    };
     xhr.onabort = () => {
       done();
       reject(aborted());
@@ -330,7 +353,14 @@ export function upload<T>(
     const settle = async () => {
       done();
       if (xhr.status === 401 && tokens && retry) {
-        const fresh = await refreshTokens().catch(() => null);
+        // The refresh has no limit of its own. One that cannot get through is a
+        // bad connection, and must not be told as a sign-in that has run out.
+        const fresh = await Promise.race([
+          refreshTokens(),
+          new Promise<never>((_, giveUp) =>
+            setTimeout(() => giveUp(noAnswer()), SILENCE_TIMEOUT_MS),
+          ),
+        ]);
         if (fresh) {
           onReconnect?.();
           resolve(await upload<T>(path, form, opts, false));
@@ -359,6 +389,7 @@ export function upload<T>(
     xhr.onload = () => {
       settle().catch(reject);
     };
+    heard();
     xhr.send(form);
   });
 }

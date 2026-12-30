@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { ApiError, storeTokens, upload } from "../api/client";
+import { ApiError, SILENCE_TIMEOUT_MS, storeTokens, upload } from "../api/client";
 
 class FakeXHR {
   static all: FakeXHR[] = [];
@@ -165,4 +165,124 @@ test("a failure inside the retry path rejects instead of hanging", async () => {
   await vi.waitFor(() => expect(FakeXHR.all).toHaveLength(2));
   FakeXHR.all[1].onerror?.();
   await expect(p).rejects.toBeInstanceOf(TypeError);
+});
+
+test("no answer after everything is sent is a lost connection, not a wait for ever", async () => {
+  vi.useFakeTimers();
+  try {
+    const p = upload("/x", new FormData());
+    const failed = expect(p).rejects.toBeInstanceOf(TypeError);
+    const xhr = FakeXHR.all[0];
+    const abort = vi.spyOn(xhr, "abort");
+    // The clock starts again here: the server gets the whole wait to answer in.
+    vi.advanceTimersByTime(SILENCE_TIMEOUT_MS - 1);
+    xhr.upload.onload?.();
+    vi.advanceTimersByTime(SILENCE_TIMEOUT_MS - 1);
+    expect(abort).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(abort).toHaveBeenCalledTimes(1);
+    await failed;
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("an answer in time stops the clock", async () => {
+  vi.useFakeTimers();
+  try {
+    const p = upload("/x", new FormData());
+    const xhr = FakeXHR.all[0];
+    const abort = vi.spyOn(xhr, "abort");
+    xhr.upload.onload?.();
+    await xhr.respond(200, { ok: 1 });
+    vi.advanceTimersByTime(SILENCE_TIMEOUT_MS * 2);
+    expect(abort).not.toHaveBeenCalled();
+    await expect(p).resolves.toEqual({ ok: 1 });
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("a sign-in refresh that never answers ends the wait too, as a bad connection", async () => {
+  vi.useFakeTimers();
+  try {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => new Promise(() => {})),
+    );
+    const p = upload("/x", new FormData());
+    const failed = expect(p).rejects.toBeInstanceOf(TypeError);
+    void FakeXHR.all[0].respond(401, { detail: "expired" });
+    await vi.advanceTimersByTimeAsync(SILENCE_TIMEOUT_MS);
+    await failed;
+    // And it is not sent a second time behind the student's back.
+    expect(FakeXHR.all).toHaveLength(1);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("a sign-in refresh with no connection says so, not that sign-in failed", async () => {
+  vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("Failed to fetch")));
+  const p = upload("/x", new FormData());
+  const failed = expect(p).rejects.toBeInstanceOf(TypeError);
+  void FakeXHR.all[0].respond(401, { detail: "expired" });
+  await failed;
+});
+
+test("a send that goes silent part way is given up", async () => {
+  vi.useFakeTimers();
+  try {
+    const p = upload("/x", new FormData());
+    const failed = expect(p).rejects.toBeInstanceOf(TypeError);
+    const xhr = FakeXHR.all[0];
+    const abort = vi.spyOn(xhr, "abort");
+    xhr.upload.onprogress?.({ lengthComputable: true, loaded: 50, total: 100 });
+    await vi.advanceTimersByTimeAsync(SILENCE_TIMEOUT_MS);
+    await failed;
+    expect(abort).toHaveBeenCalledOnce();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("a send that never starts moving is given up, the second time round as well", async () => {
+  vi.useFakeTimers();
+  try {
+    refreshOk();
+    const p = upload("/x", new FormData());
+    const failed = expect(p).rejects.toBeInstanceOf(TypeError);
+    await FakeXHR.all[0].respond(401, { detail: "expired" });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(FakeXHR.all).toHaveLength(2);
+    await vi.advanceTimersByTimeAsync(SILENCE_TIMEOUT_MS);
+    await failed;
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("a slow send is left alone for as long as it moves", async () => {
+  vi.useFakeTimers();
+  try {
+    const p = upload("/x", new FormData());
+    const xhr = FakeXHR.all[0];
+    const abort = vi.spyOn(xhr, "abort");
+    for (let loaded = 10; loaded <= 90; loaded += 10) {
+      await vi.advanceTimersByTimeAsync(SILENCE_TIMEOUT_MS - 1000);
+      xhr.upload.onprogress?.({ lengthComputable: true, loaded, total: 100 });
+    }
+    expect(abort).not.toHaveBeenCalled();
+    await xhr.respond(200, { ok: 1 });
+    await expect(p).resolves.toEqual({ ok: 1 });
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("100 percent means every byte has gone", () => {
+  const onProgress = vi.fn();
+  void upload("/x", new FormData(), { onProgress });
+  FakeXHR.all[0].upload.onprogress?.({ lengthComputable: true, loaded: 999, total: 1000 });
+  expect(onProgress).toHaveBeenCalledWith(99);
 });
