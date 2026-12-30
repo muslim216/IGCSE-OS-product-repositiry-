@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ExternalLink, FileText } from "lucide-react";
 import { fetchFileUrl, mySentWork, submissionFilePath, type SentPage } from "../api/homework";
@@ -44,8 +44,9 @@ function Opened({
   const queryClient = useQueryClient();
   const sent = useQuery({
     queryKey: ["my-submission", assignmentId, "pages", sentAt],
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       const stop = new AbortController();
+      signal.addEventListener("abort", () => stop.abort());
       const timer = setTimeout(() => stop.abort(), LIST_WAIT_MS);
       try {
         return await mySentWork(assignmentId, stop.signal);
@@ -66,6 +67,10 @@ function Opened({
     [],
   );
 
+  // "Try again" goes away when pressed. The place it was in takes the focus, or a
+  // keyboard or screen reader would be sent back to the top of the page.
+  const place = useRef<HTMLDivElement>(null);
+
   const { refetch } = sent;
   /** The work may have been sent again elsewhere, or set aside by the tutor, so
       the page numbers and the homework itself are both asked for again. */
@@ -75,16 +80,19 @@ function Opened({
   }, [queryClient, assignmentId, refetch]);
 
   if (!sent.data) {
-    if (!sent.isError || sent.isFetching) {
-      return (
-        <div className="mt-5">
-          <SectionSkeleton label="Loading what you sent" />
-        </div>
-      );
-    }
     return (
-      <div className="mt-5">
-        <DidNotLoad words="We couldn't load what you sent." onRetry={() => void refresh()} />
+      <div ref={place} tabIndex={-1} className="mt-5">
+        {sent.isError && !sent.isFetching ? (
+          <DidNotLoad
+            words="We couldn't load what you sent."
+            onRetry={() => {
+              place.current?.focus();
+              void refresh();
+            }}
+          />
+        ) : (
+          <SectionSkeleton label="Loading what you sent" />
+        )}
       </div>
     );
   }
@@ -103,16 +111,15 @@ function Opened({
       {pages.length > 0 && (
         <ol className="space-y-5">
           {pages.map((page, i) => (
-            <li key={page.id}>
-              <Page
-                path={submissionFilePath(submission_id, page.id)}
-                page={page}
-                label={`Page ${i + 1} of ${pages.length}`}
-                start={pages.slice(0, i).every((earlier) => finished.has(earlier.id))}
-                onFinished={finish}
-                refresh={refresh}
-              />
-            </li>
+            <Page
+              key={page.id}
+              path={submissionFilePath(submission_id, page.id)}
+              page={page}
+              label={`Page ${i + 1} of ${pages.length}`}
+              start={pages.slice(0, i).every((earlier) => finished.has(earlier.id))}
+              onFinished={finish}
+              refresh={refresh}
+            />
           ))}
         </ol>
       )}
@@ -143,6 +150,7 @@ function Page({
   const [attempt, setAttempt] = useState(0);
   const [url, setUrl] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
+  const place = useRef<HTMLLIElement>(null);
 
   useEffect(() => {
     if (!start) return;
@@ -174,46 +182,54 @@ function Page({
   }, [path, page.id, start, attempt, onFinished]);
 
   async function again() {
+    place.current?.focus();
     setFailed(false);
     setUrl(null);
     await refresh();
     setAttempt((n) => n + 1);
   }
 
-  if (failed) {
-    return <DidNotLoad words={`${label} didn't load.`} onRetry={() => void again()} />;
-  }
+  const isPdf = page.mime === "application/pdf";
+  return (
+    <li ref={place} tabIndex={-1} aria-label={label}>
+      {failed && <DidNotLoad words={`${label} didn't load.`} onRetry={() => void again()} />}
+      {!failed && isPdf && <Pdf url={url} name={page.name} label={label} />}
+      {!failed && !isPdf && <Photo url={url} label={label} onBroken={() => setFailed(true)} />}
+    </li>
+  );
+}
 
-  // The app's security policy allows a photo on the page but not a PDF, so a
-  // PDF opens on its own. It is loaded first and opened by a plain link:
-  // phones block a new tab that opens a moment after the tap.
-  if (page.mime === "application/pdf") {
-    return (
-      <div className="flex flex-wrap items-center justify-between gap-3 border-y border-line py-3">
-        <span className="flex min-w-0 items-center gap-3">
-          <FileText aria-hidden className="h-5 w-5 shrink-0 text-ink-500" />
-          <span className="min-w-0 text-sm">
-            <span className="block text-ink-900">{label}</span>
-            <span className="block truncate text-ink-500">{page.name}</span>
-          </span>
+/** The app's security policy allows a photo on the page but not a PDF, so a PDF
+ *  opens on its own. It is loaded first and opened by a plain link: phones block
+ *  a new tab that opens a moment after the tap. */
+function Pdf({ url, name, label }: Readonly<{ url: string | null; name: string; label: string }>) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3 border-y border-line py-3">
+      <span className="flex min-w-0 items-center gap-3">
+        <FileText aria-hidden className="h-5 w-5 shrink-0 text-ink-500" />
+        <span className="min-w-0 text-sm">
+          <span className="block text-ink-900">{label}</span>
+          <span className="block truncate text-ink-500">{name}</span>
         </span>
-        {url ? (
-          <a
-            href={url}
-            target="_blank"
-            rel="noreferrer"
-            className={buttonClasses("secondary", "sm")}
-          >
-            <ExternalLink aria-hidden className="h-4 w-4" />
-            Open PDF
-          </a>
-        ) : (
-          <span className="text-sm text-ink-500">Loading</span>
-        )}
-      </div>
-    );
-  }
+      </span>
+      {url ? (
+        <a href={url} target="_blank" rel="noreferrer" className={buttonClasses("secondary", "sm")}>
+          <ExternalLink aria-hidden className="h-4 w-4" />
+          Open PDF
+          <span className="sr-only">, {label}, in a new tab</span>
+        </a>
+      ) : (
+        <span className="text-sm text-ink-500">Loading</span>
+      )}
+    </div>
+  );
+}
 
+function Photo({
+  url,
+  label,
+  onBroken,
+}: Readonly<{ url: string | null; label: string; onBroken: () => void }>) {
   return (
     <figure>
       {url ? (
@@ -221,7 +237,7 @@ function Page({
           src={url}
           alt={`${label} of your work`}
           decoding="async"
-          onError={() => setFailed(true)}
+          onError={onBroken}
           className="block w-full border border-line"
         />
       ) : (
@@ -237,6 +253,7 @@ function Page({
             className="inline-flex shrink-0 items-center gap-1 font-medium text-brand-600 hover:text-brand-700"
           >
             Full size
+            <span className="sr-only">, {label}, in a new tab</span>
             <ExternalLink aria-hidden className="h-3.5 w-3.5" />
           </a>
         )}

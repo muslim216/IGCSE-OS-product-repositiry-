@@ -17,6 +17,7 @@ from app.models import (
     MarkConfidence,
     QuestionMark,
     Submission,
+    SubmissionFile,
     SubmissionStatus,
     User,
     UserRole,
@@ -94,6 +95,18 @@ async def test_pages_come_back_in_the_order_they_were_sent(client, student, publ
     for page, data in zip(sent["pages"], [PHOTO_1, PHOTO_2, PDF_BYTES], strict=True):
         got = await _file(client, student, sent["submission_id"], page["id"])
         assert (got.status_code, got.content) == (200, data)
+
+
+async def test_the_order_is_the_students_not_the_databases(client, student, published_assignment):
+    """Rows usually come back as they were stored, which hides a missing order."""
+    aid = published_assignment["id"]
+    await _hand_in(client, student, aid, files=[_photo("1.png"), _photo("2.png"), _photo("3.png")])
+    async with async_session() as session:
+        for file in await session.scalars(select(SubmissionFile)):
+            file.position = 2 - file.position
+        await session.commit()
+    sent = (await _pages(client, student, aid)).json()
+    assert [p["name"] for p in sent["pages"]] == ["3.png", "2.png", "1.png"]
 
 
 async def test_typed_work_with_no_photos_has_an_empty_list(client, student, published_assignment):

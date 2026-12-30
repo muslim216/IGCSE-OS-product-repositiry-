@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { storeTokens } from "../api/client";
 import type { SentWork } from "../api/homework";
 import { PAGE_WAIT_MS } from "../student/SentWork";
 import SubmitHomeworkPage from "../student/SubmitHomeworkPage";
@@ -139,6 +140,11 @@ test("pages come one at a time, in the order they were sent, past one that fails
   await waitFor(() =>
     expect(shown()).toEqual(["Page 1 of 3 of your work", "Page 3 of 3 of your work"]),
   );
+  // Read out on their own, the links still say which page each one opens.
+  expect(screen.getAllByRole("link", { name: /Full size/ }).map((a) => a.textContent)).toEqual([
+    "Full size, Page 1 of 3, in a new tab",
+    "Full size, Page 3 of 3, in a new tab",
+  ]);
 });
 
 test("a page that failed can be tried again, on a fresh list", async () => {
@@ -160,6 +166,8 @@ test("the same page is asked for again when nothing else changed", async () => {
   await answer(1, 502);
   files.clear();
   fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
+  // The button has gone, so a keyboard keeps its place on the page itself.
+  expect(screen.getByRole("listitem", { name: "Page 1 of 1" })).toHaveFocus();
   await answer(1);
   expect(await screen.findByAltText("Page 1 of 1 of your work")).toBeInTheDocument();
 });
@@ -183,7 +191,35 @@ test("a list that fails says so and can be tried again", async () => {
   expect(await screen.findByRole("alert")).toHaveTextContent("We couldn't load what you sent.");
   sent = { submission_id: 9, pages: [], typed_answer: "1. An isotope" };
   fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+  expect(document.body).not.toHaveFocus();
   expect(await screen.findByText("1. An isotope")).toBeInTheDocument();
+});
+
+test("a sign-in that ran out is renewed before any page is asked for", async () => {
+  storeTokens({ access_token: "old", token_type: "bearer" });
+  const server = globalThis.fetch;
+  const used: string[] = [];
+  vi.stubGlobal(
+    "fetch",
+    vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.endsWith("/auth/refresh")) {
+        const fresh = { access_token: "new", token_type: "bearer" };
+        return Promise.resolve(new Response(JSON.stringify(fresh), { status: 200 }));
+      }
+      const token = new Headers(init?.headers).get("Authorization");
+      if (url.endsWith("/pages") && token === "Bearer old")
+        return Promise.resolve(new Response("{}", { status: 401 }));
+      if (url.includes("/files/")) used.push(token!);
+      return server(input, init);
+    }),
+  );
+  start();
+  await see();
+  await answer(1);
+  expect(await screen.findByAltText("Page 1 of 3 of your work")).toBeInTheDocument();
+  expect(used[0]).toBe("Bearer new");
+  storeTokens(null);
 });
 
 test("work the tutor has set aside leaves the page on trying again", async () => {
@@ -216,9 +252,9 @@ test("a PDF opens from a link once it is here", async () => {
   start();
   await see();
   expect(await screen.findByText("work.pdf")).toBeInTheDocument();
-  expect(screen.queryByRole("link", { name: "Open PDF" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("link", { name: /^Open PDF/ })).not.toBeInTheDocument();
   await answer(1);
-  const link = await screen.findByRole("link", { name: "Open PDF" });
+  const link = await screen.findByRole("link", { name: /^Open PDF/ });
   expect(link).toHaveAttribute("href", "blob:1");
   expect(link).toHaveAttribute("target", "_blank");
   fireEvent.click(screen.getByRole("button", { name: "Hide what you sent" }));
