@@ -13,6 +13,7 @@ import StudentDetailPage from "../tutor/StudentDetailPage";
 let calls: string[] = [];
 type Json = Record<string, unknown>;
 type StubOpts = {
+  erasure?: () => unknown;
   readinessStatus?: number;
   subjects?: Json[];
   /** Answers POST /observations; omit for an immediate success. */
@@ -74,7 +75,7 @@ function stub(o: StubOpts = {}) {
         return o.postObservation ? o.postObservation() : json({ id: 1 });
       if (m === "POST" && url.pathname.endsWith("/seed-readiness"))
         return o.postSeed ? o.postSeed() : json({ seeded: 1 });
-      if (url.pathname.endsWith("/erasure")) return json(null);
+      if (url.pathname.endsWith("/erasure")) return json(o.erasure?.() ?? null);
       if (url.pathname.endsWith("/redos")) return json(o.redos ?? []);
       if (url.pathname.endsWith("/crm")) return json({ homework: [] });
       if (url.pathname === "/api/v1/students") return json({ items: [], limit: 500 });
@@ -98,6 +99,7 @@ function Where() {
       <output data-testid="visits">{visits.current.size}</output>
       <button onClick={() => nav(-1)}>history back</button>
       <button onClick={() => nav("/tutor/students/3")}>go to Omar</button>
+      <button onClick={() => nav(TO_UNDO)}>press the bell line</button>
     </>
   );
 }
@@ -167,12 +169,38 @@ test("?tab=about opens Account and data, with the way back to the student", asyn
   expect(screen.getByRole("heading", { level: 1 })).toHaveFocus();
 });
 
-test("a link to the deletion lands on it, not at the top of Account and data", async () => {
-  stub();
-  renderPage("/tutor/students/2?tab=about#delete-data");
-  const undo = await screen.findByRole("button", { name: "Delete this student's data" });
-  await waitFor(() => expect(document.activeElement?.id).toBe("delete-data"));
-  expect(document.activeElement).toContainElement(undo);
+const asked = {
+  id: 1,
+  status: "pending",
+  scheduled_for: "2027-01-12T12:00:00Z",
+  requested_role: "parent",
+  created_at: "2026-12-29T12:00:00Z",
+};
+const TO_UNDO = "/tutor/students/2?tab=about#delete-data";
+
+test("the bell's link lands on Undo, and again when it is pressed again", async () => {
+  stub({ erasure: () => asked });
+  renderPage(TO_UNDO);
+  const undo = await screen.findByRole("button", { name: "Undo" });
+  const place = screen.getByRole("region", { name: "Delete this student's data" });
+  await waitFor(() => expect(place).toHaveFocus());
+  expect(place).toContainElement(undo);
+  place.blur();
+  fireEvent.click(screen.getByRole("button", { name: "press the bell line" }));
+  expect(place).toHaveFocus();
+});
+
+test("the bell's link shows a request made since the page was opened", async () => {
+  let request: typeof asked | null = null;
+  stub({ erasure: () => request });
+  renderPage();
+  await tab("Summary");
+  openAccount();
+  await screen.findByRole("button", { name: "Delete this student's data" });
+  request = asked;
+  fireEvent.click(screen.getByRole("button", { name: "press the bell line" }));
+  expect(await screen.findByRole("button", { name: "Undo" })).toBeInTheDocument();
+  expect(screen.getByRole("region", { name: "Delete this student's data" })).toHaveFocus();
 });
 
 test("arrow keys, Home and End only move focus; Enter or a click opens the tab", async () => {

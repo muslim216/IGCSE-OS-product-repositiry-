@@ -250,6 +250,41 @@ async def test_the_fourth_request_in_a_day_sends_nothing_and_still_shows_in_the_
     assert len(await _messages()) == 4
 
 
+async def test_requests_undone_before_they_were_sent_do_not_use_up_the_day(asks, inbox):
+    for _ in range(3):
+        await asks()
+        await asks(undo=True)
+    await asks()
+    await _drain()
+    assert len(inbox) == 1
+
+
+async def test_one_child_using_up_the_day_leaves_another_child_told(
+    client, tutor, subject, group, org, asks, inbox
+):
+    for _ in range(3):
+        await asks()
+        await _drain()
+        await asks(undo=True)
+    await asks()
+    await _drain()
+    assert len(inbox) == 3
+    async with async_session() as s:
+        omar = await make_user(
+            s, organization_id=org, role=UserRole.student, name="Omar", email="omar@example.com"
+        )
+        s.add(GroupMember(group_id=group["id"], student_id=omar.id))
+        theirs = await make_user(
+            s, organization_id=org, role=UserRole.parent, name="Dina", email="dina@example.com"
+        )
+        s.add(ParentLink(parent_id=theirs.id, student_id=omar.id))
+        await s.flush()
+        await erasure.request_erasure(s, omar, theirs, "Omar")
+    await _drain()
+    assert len(inbox) == 4
+    assert inbox[-1]["params"]["student_name"] == "Omar"
+
+
 async def test_two_requests_at_once_are_one_request_and_one_message(
     student, parent, asks, monkeypatch, caplog
 ):

@@ -37,12 +37,13 @@ from app.models import (
     Assignment,
     AssignmentStatus,
     ErasureRequest,
-    ErasureRequesterRole,
     Group,
     GroupMember,
     Job,
     JobStatus,
+    Notification,
     NotificationKind,
+    NotificationStatus,
     Organization,
     ParentLink,
     Subject,
@@ -71,7 +72,7 @@ DUE_SOON = timedelta(hours=24)
 #: The review nudge goes out once a day, and only inside these local hours: a
 #: tutor is not woken at 3am because a student handed work in at 3am.
 REVIEW_NUDGE_HOURS = range(8, 20)
-#: A child's tutors are messaged about this many deletion requests a day, so a
+#: A tutor is messaged about one child's deletion this many times a day, so a
 #: parent asking and undoing over and over cannot flood them. The bell has no limit.
 DELETION_MESSAGES_A_DAY = 3
 
@@ -247,23 +248,32 @@ async def announce_deletion_requested(session: AsyncSession, request: ErasureReq
     request tells nobody. The request must already be flushed: its id is the key."""
 
     async def send() -> None:
-        earlier = await session.scalar(
-            select(func.count())
-            .select_from(ErasureRequest)
-            .where(
-                ErasureRequest.student_id == request.student_id,
-                ErasureRequest.requested_role == ErasureRequesterRole.parent,
-                ErasureRequest.id != request.id,
-                ErasureRequest.created_at > request.created_at - timedelta(days=1),
+        earlier = (
+            await session.scalars(
+                select(ErasureRequest.id).where(
+                    ErasureRequest.student_id == request.student_id,
+                    ErasureRequest.id != request.id,
+                    ErasureRequest.created_at > request.created_at - timedelta(days=1),
+                )
             )
-        )
-        if (earlier or 0) >= DELETION_MESSAGES_A_DAY:
-            return
+        ).all()
         student = await session.get(User, request.student_id)
         org = await session.get(Organization, request.organization_id)
         if student is None:
             return
         for tutor in await tutors_to_tell(session, request.id):
+            told = await session.scalar(
+                select(func.count())
+                .select_from(Notification)
+                .where(
+                    Notification.idempotency_key.in_([message_key(i, tutor.id) for i in earlier]),
+                    # One still waiting to go is about a request since undone, and
+                    # will be dropped: it must not cost the tutor this one.
+                    Notification.status != NotificationStatus.queued,
+                )
+            )
+            if (told or 0) >= DELETION_MESSAGES_A_DAY:
+                continue
             await notify(
                 session,
                 recipient=tutor,

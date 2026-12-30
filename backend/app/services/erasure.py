@@ -488,7 +488,8 @@ async def _deletion_messages(scope: Scope) -> None:
     )
     told = await s.execute(
         select(Notification.id, Notification.idempotency_key).where(
-            Notification.kind == NotificationKind.deletion_requested
+            Notification.organization_id == scope.organization_id,
+            Notification.kind == NotificationKind.deletion_requested,
         )
     )
     await _delete_in(
