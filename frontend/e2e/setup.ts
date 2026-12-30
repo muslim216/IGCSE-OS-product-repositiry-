@@ -8,6 +8,10 @@ import {
 
 export const PASSWORD = "journey-password-1";
 
+/** What the student's page says of work that has arrived: still waiting, or being
+    marked. When it was sent is said beside it, so neither is at the start. */
+export const HANDED_IN = /Submitted \d|Your work is in/;
+
 export interface Classroom {
   groupId: number;
   tutorEmail: string;
@@ -112,8 +116,38 @@ export async function answerTo(
   return response.json();
 }
 
+/** Opens the student's work from the homework page the tutor is on. It says
+ *  "Review" only once it is marked and waiting for the tutor. If marks went out
+ *  on their own it would say "View", and this fails. */
+export async function openToReview(tutor: Page, studentName: string): Promise<void> {
+  const review = tutor.getByRole("link", { name: `Review ${studentName}'s work` });
+  await expect(async () => {
+    await tutor.reload();
+    await expect(review).toBeVisible({ timeout: 10_000 });
+  }).toPass({ timeout: 60_000 });
+  await review.click();
+}
+
+/** The tutor sees exactly these pages, in this order, and every one opens. */
+export async function expectPages(tutor: Page, names: string[]): Promise<void> {
+  const pictures = new Set<string>();
+  for (const [i, name] of names.entries()) {
+    const page = tutor.getByRole("figure").nth(i);
+    await expect(page).toContainText(name);
+    const picture = page.getByRole("img", {
+      name: `Page ${i + 1} of ${names.length} of the student's work`,
+    });
+    await expect(picture).toHaveJSProperty("complete", true);
+    await expect(picture).not.toHaveJSProperty("naturalWidth", 0);
+    pictures.add(await pictureBytes(picture));
+  }
+  // Different pages, not one page shown again under another name.
+  expect(pictures.size).toBe(names.length);
+  await expect(tutor.getByRole("figure")).toHaveCount(names.length);
+}
+
 /** The picture a person is looking at, so two pages can be told apart. */
-export function pictureBytes(picture: Locator): Promise<string> {
+function pictureBytes(picture: Locator): Promise<string> {
   return picture.evaluate(async (img: HTMLImageElement) => {
     const bytes = new Uint8Array(await (await fetch(img.src)).arrayBuffer());
     return bytes.join();
