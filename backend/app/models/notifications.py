@@ -46,6 +46,7 @@ class NotificationKind(str, enum.Enum):
     review_queue = "review_queue"
     invite = "invite"
     contact_confirm = "contact_confirm"
+    deletion_requested = "deletion_requested"
 
 
 class NotificationStatus(str, enum.Enum):

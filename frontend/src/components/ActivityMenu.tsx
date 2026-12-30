@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { Bell, CheckCircle2, ClipboardCheck, FileText, type LucideIcon } from "lucide-react";
+import { Bell, CheckCircle2, ClipboardCheck, FileText, UserX, type LucideIcon } from "lucide-react";
 import { myActivity } from "../api/activity";
 import { useMyTimezone } from "../auth/AuthContext";
 import { formatDate } from "../lib/dates";
@@ -14,6 +14,7 @@ const KIND_ICON: Record<string, LucideIcon> = {
   submission_awaiting_review: ClipboardCheck,
   homework_marked: CheckCircle2,
   report_ready: FileText,
+  deletion_requested: UserX,
 };
 
 function relativeTime(iso: string, timeZone: string | null): string {

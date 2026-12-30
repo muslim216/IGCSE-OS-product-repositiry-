@@ -15,12 +15,13 @@ export const KIND_LABEL: Record<NotificationKind, string> = {
   review_queue: "Work waiting for review",
   invite: "Invitations",
   contact_confirm: "Contact confirmation",
+  deletion_requested: "A parent asks to delete a student",
 };
 
 /** The kinds each role is ever sent, so nobody is offered a switch for a
  *  message they could never receive. */
 export const KINDS_FOR_ROLE: Record<string, NotificationKind[]> = {
-  tutor: ["weekly_send", "lesson_reminder", "review_queue"],
+  tutor: ["weekly_send", "lesson_reminder", "review_queue", "deletion_requested"],
   admin: ["weekly_send", "lesson_reminder", "review_queue"],
   student: ["weekly_send", "homework_set", "homework_due", "marked_work_ready", "lesson_reminder"],
   parent: ["weekly_send", "homework_set", "marked_work_ready"],

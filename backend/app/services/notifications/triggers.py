@@ -2,7 +2,8 @@
 
 Two kinds of trigger, deliberately different in shape:
 
-- **Events** — homework published, marked work ready. Announced from the code
+- **Events** — homework published, marked work ready, a parent asking for their
+  child's data to be deleted. Announced from the code
   path where the thing happens, in the same transaction, so a message is never
   queued for something that then rolled back.
 - **Moments** — homework due tomorrow, a lesson about to start, work waiting for
@@ -27,7 +28,7 @@ from collections.abc import Sequence
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import get_settings
@@ -35,11 +36,15 @@ from app.db import async_session
 from app.models import (
     Assignment,
     AssignmentStatus,
+    ErasureRequest,
+    ErasureRequesterRole,
     Group,
     GroupMember,
     Job,
     JobStatus,
+    Notification,
     NotificationKind,
+    NotificationStatus,
     Organization,
     ParentLink,
     Subject,
@@ -51,6 +56,7 @@ from app.models import (
 )
 from app.services.erasing import not_erasing
 from app.services.lesson_reminders import due_reminders
+from app.services.notifications.deletion import message_key, tutors_to_tell, undo_path
 from app.services.notifications.service import notify
 from app.services.submission_kind import HOMEWORK, kind_of
 from app.services.timezones import effective_timezone
@@ -67,6 +73,13 @@ DUE_SOON = timedelta(hours=24)
 #: The review nudge goes out once a day, and only inside these local hours: a
 #: tutor is not woken at 3am because a student handed work in at 3am.
 REVIEW_NUDGE_HOURS = range(8, 20)
+#: A tutor is messaged about one child's deletion this many times a day, so a
+#: parent asking and undoing over and over cannot flood them. The bell has no limit.
+DELETION_MESSAGES_A_DAY = 3
+#: And after this many requests about one child in a day, none is messaged at all.
+#: One undone before it went out is not counted above, but it has already spent
+#: from the workspace's daily allowance, which everyone's messages share.
+DELETION_REQUESTS_A_DAY = 10
 
 
 def _zone(name: str | None) -> ZoneInfo | timezone:
@@ -88,6 +101,12 @@ def _moment(value: datetime) -> str:
     return _aware(value).astimezone(timezone.utc).strftime("%Y%m%dT%H%MZ")
 
 
+def day_phrase(value: datetime, zone_name: str | None) -> str:
+    """The day alone, "Tue 12 Jan", in the zone it will be read in."""
+    local = _aware(value).astimezone(_zone(zone_name))
+    return f"{local.strftime('%a')} {local.day} {local.strftime('%b')}"
+
+
 def due_phrase(due_at: datetime | None, zone_name: str | None) -> str:
     """How a deadline reads after the word "due". No deadline is said in words:
     the template needs something there, and a blank or a made-up date would both
@@ -95,7 +114,7 @@ def due_phrase(due_at: datetime | None, zone_name: str | None) -> str:
     if due_at is None:
         return "whenever it is ready"
     local = _aware(due_at).astimezone(_zone(zone_name))
-    return f"on {local.strftime('%a')} {local.day} {local.strftime('%b')} at {local:%H:%M}"
+    return f"on {day_phrase(due_at, zone_name)} at {local:%H:%M}"
 
 
 async def _readers(
@@ -141,13 +160,19 @@ def _link(reader: User, student_path: str) -> str:
     return student_path if reader.role == UserRole.student else "/parent"
 
 
-async def _announce(session: AsyncSession, what: str, send) -> None:
-    """Run one announcement so that it cannot fail the caller's transaction."""
+async def _announce(session: AsyncSession, what: str, send, *, log_text: bool = True) -> None:
+    """Run one announcement so that it cannot fail the caller's transaction.
+    `log_text=False` logs the error's type alone, since its text can carry the
+    values it failed on, a child's name among them."""
     try:
         async with session.begin_nested():
             await send()
-    except Exception:  # noqa: BLE001 - see the module docstring
-        log.exception("could not queue a message for %s", what)
+    except Exception as exc:  # noqa: BLE001 - see the module docstring
+        if log_text:
+            log.exception("could not queue a message for %s", what)
+        else:
+            # NOSONAR below: the traceback `exception()` adds is what must stay out.
+            log.error("could not queue a message for %s: %s", what, type(exc).__name__)  # NOSONAR
 
 
 # --------------------------------------------------------------------- events
@@ -220,6 +245,57 @@ async def announce_marked_work(
             )
 
     await _announce(session, f"submission {submission.id}", send)
+
+
+async def announce_deletion_requested(session: AsyncSession, request: ErasureRequest) -> None:
+    """Tell the tutors who teach a child that a parent asked for the child's data
+    to be deleted, while there is time to undo it. A tutor's or an admin's own
+    request tells nobody. The request must already be flushed: its id is the key."""
+
+    async def send() -> None:
+        earlier = (
+            await session.scalars(
+                select(ErasureRequest.id).where(
+                    ErasureRequest.student_id == request.student_id,
+                    ErasureRequest.requested_role == ErasureRequesterRole.parent,
+                    ErasureRequest.id != request.id,
+                    ErasureRequest.created_at > request.created_at - timedelta(days=1),
+                )
+            )
+        ).all()
+        if len(earlier) >= DELETION_REQUESTS_A_DAY:
+            return
+        student = await session.get(User, request.student_id)
+        org = await session.get(Organization, request.organization_id)
+        if student is None:
+            return
+        for tutor in await tutors_to_tell(session, request.id):
+            told = await session.scalar(
+                select(func.count())
+                .select_from(Notification)
+                .where(
+                    Notification.idempotency_key.in_([message_key(i, tutor.id) for i in earlier]),
+                    # Only what reached them. One still waiting to go is about a
+                    # request since undone and will be dropped, and one that failed
+                    # told them nothing: neither may cost them this one.
+                    Notification.status == NotificationStatus.sent,
+                )
+            )
+            if (told or 0) >= DELETION_MESSAGES_A_DAY:
+                continue
+            await notify(
+                session,
+                recipient=tutor,
+                kind=NotificationKind.deletion_requested,
+                params={
+                    "student_name": student.name,
+                    "delete_date": day_phrase(request.scheduled_for, org.timezone if org else None),
+                },
+                link_path=undo_path(student.id),
+                idempotency_key=message_key(request.id, tutor.id),
+            )
+
+    await _announce(session, f"deletion request {request.id}", send, log_text=False)
 
 
 # -------------------------------------------------------------------- moments

@@ -206,6 +206,22 @@ test("the weekly summary's day, time and language each save on their own", async
 
 // -------------------------------------------------------------- preferences
 
+test.each([
+  ["tutor", true],
+  // An admin is never sent it: they see the request in the bell.
+  ["admin", false],
+  ["parent", false],
+  ["student", false],
+])("a switch for a parent's request to delete a student, for a %s: %s", async (who, offered) => {
+  role.current = who;
+  stub({ "GET /me/notification-preferences": () => [] });
+  mount(<NotificationPreferences />);
+  await screen.findByLabelText("The weekly summary by Email");
+  expect(screen.queryAllByLabelText("A parent asks to delete a student by Email")).toHaveLength(
+    offered ? 1 : 0,
+  );
+});
+
 test("a reader is offered only the messages their role is sent, on by default", async () => {
   role.current = "parent";
   const calls = stub({

@@ -15,6 +15,7 @@ function renderIt(asker: "tutor" | "parent", name = "Sara Ali") {
       <DeleteChildData asker={asker} studentId={7} name={name} />
     </QueryClientProvider>,
   );
+  return client;
 }
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
@@ -255,4 +256,20 @@ test("Cancel returns focus to the button that opened the panel", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
   const opener = await screen.findByRole("button", { name: "Delete this student's data" });
   await waitFor(() => expect(document.activeElement).toBe(opener));
+});
+
+test("an undo asks the bell to look again", async () => {
+  let pending = true;
+  stub(({ method }) => {
+    if (method === "DELETE") {
+      pending = false;
+      return new Response(null, { status: 204 });
+    }
+    return json(pending ? req : null);
+  });
+  const client = renderIt("tutor");
+  client.setQueryData(["activity"], { count: 1, items: [] });
+  await open("Undo");
+  await screen.findByRole("button", { name: "Delete this student's data" });
+  expect(client.getQueryState(["activity"])?.isInvalidated).toBe(true);
 });

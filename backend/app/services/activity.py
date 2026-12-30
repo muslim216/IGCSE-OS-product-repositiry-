@@ -2,18 +2,22 @@
 
 Derived entirely from existing rows — there is no read/unread state. For a
 tutor "waiting on you" is a fact about the work, not about whether they glanced
-at a bell, and students and parents are shown their most recent results. That
-keeps this a plain read with no extra table to keep in sync.
+at a bell (a parent asking for their child's data to be deleted is read the same
+way, from the request itself), and students and parents are shown their most
+recent results. That keeps this a plain read with no extra table to keep in sync.
 """
 
 from sqlalchemy import Select, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
 from app.models import (
     SETTLED_STATUSES,
     AssessableWork,
     Assignment,
+    ErasureRequest,
     Mock,
+    Organization,
     ParentLink,
     PastPaper,
     Report,
@@ -26,6 +30,12 @@ from app.models import (
 from app.schemas.activity import ActivityItem, ActivitySummary
 from app.services.erasing import not_erasing
 from app.services.groups import AWAITING_REVIEW
+from app.services.notifications.deletion import (
+    child_is_taught_by,
+    undo_path,
+    waiting_and_asked_by_a_parent,
+)
+from app.services.notifications.triggers import day_phrase
 
 #: Most recent items returned; the summary's `count` is the true total.
 ACTIVITY_LIMIT = 12
@@ -88,6 +98,25 @@ def tutor_scope(user: User) -> Select:
     )
 
 
+def _deletion_requests(user: User) -> Select:
+    """Parents' requests to delete a child's data that this tutor could still undo;
+    for an admin, every one in the organization. Read from the request and not from
+    the message about it, so it is right even when no message could be sent."""
+    child, asker = aliased(User), aliased(User)
+    scope = (
+        select(ErasureRequest, child.name, asker.name, Organization.timezone)
+        .join(child, child.id == ErasureRequest.student_id)
+        .join(Organization, Organization.id == ErasureRequest.organization_id)
+        # Outer: the request stands after the account that made it is gone.
+        .outerjoin(asker, asker.id == ErasureRequest.requested_by_id)
+        .where(
+            ErasureRequest.organization_id == user.organization_id,
+            *waiting_and_asked_by_a_parent(),
+        )
+    )
+    return scope if user.role == UserRole.admin else scope.where(child_is_taught_by(user.id))
+
+
 async def _count(session: AsyncSession, scope: Select) -> int:
     """The true total behind a feed, which `items` is capped below."""
     return (await session.execute(select(func.count()).select_from(scope.subquery()))).scalar_one()
@@ -102,13 +131,30 @@ async def for_user(session: AsyncSession, user: User) -> ActivitySummary:
 
 
 async def _tutor_activity(session: AsyncSession, user: User) -> ActivitySummary:
+    deletions = _deletion_requests(user)
+    # First, above the work: the time to undo one runs out.
+    asked = [
+        ActivityItem(
+            kind="deletion_requested",
+            label=f"{parent or 'A parent'} asked to delete {student}'s data",
+            sublabel=f"Will be deleted on {day_phrase(request.scheduled_for, zone)}",
+            link=undo_path(request.student_id),
+            occurred_at=request.created_at,
+        )
+        for request, student, parent, zone in await session.execute(
+            deletions.order_by(ErasureRequest.created_at.desc()).limit(ACTIVITY_LIMIT)
+        )
+    ]
     scope = tutor_scope(user)
     rows = (
-        await session.execute(scope.order_by(Submission.submitted_at.desc()).limit(ACTIVITY_LIMIT))
+        await session.execute(
+            scope.order_by(Submission.submitted_at.desc()).limit(ACTIVITY_LIMIT - len(asked))
+        )
     ).all()
     return ActivitySummary(
-        count=await _count(session, scope),
-        items=[
+        count=await _count(session, deletions) + await _count(session, scope),
+        items=asked
+        + [
             ActivityItem(
                 kind="submission_awaiting_review",
                 label=f"{student.name} submitted {_work_title(assignment, past_paper, mock)}",

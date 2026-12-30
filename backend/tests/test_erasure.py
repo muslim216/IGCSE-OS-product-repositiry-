@@ -1047,6 +1047,7 @@ def test_the_erase_order_never_deletes_a_row_something_later_still_points_at():
         "_submissions",
         "_the_rest",
         "_credentials",
+        "_deletion_messages",
         "_readers_of_the_child",
         "_queued_work",
         "_class_paragraphs",
@@ -1733,10 +1734,12 @@ def test_every_key_to_a_user_is_on_a_named_side_of_the_child():
     assert not {t for t, _ in CHILD_COLUMNS} & set(erasure.STAFF_ONLY)
 
 
-def test_no_message_a_tutor_or_admin_receives_carries_a_childs_name():
+def test_every_message_that_carries_a_childs_name_is_one_the_wipe_removes():
     """The kinds sent to staff hold counts, a class's name or the tutor's own
-    name; only the parent-facing kinds take a student's name, and those are
-    scrubbed by key. A new kind with a name in it must be decided here."""
+    name, except `deletion_requested`: it tells a tutor which child, and the wipe
+    removes it for every reader (`_deletion_messages`). The other kinds that take
+    a student's name go to the family, and those are scrubbed by key. A new kind
+    with a name in it must be decided here."""
     from app.services.notifications.templates import TEMPLATES
 
     named = {k for k, t in TEMPLATES.items() if {"student_name", "child_name"} & set(t.params)}
@@ -1744,6 +1747,7 @@ def test_no_message_a_tutor_or_admin_receives_carries_a_childs_name():
         NotificationKind.homework_set,
         NotificationKind.homework_due,
         NotificationKind.marked_work_ready,
+        NotificationKind.deletion_requested,
     }
 
 
