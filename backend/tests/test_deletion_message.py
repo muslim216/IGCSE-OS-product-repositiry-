@@ -312,7 +312,9 @@ async def test_it_is_sent_although_the_child_is_waiting_to_be_deleted(student, a
     await _drain()
     [sent] = inbox
     assert sent["params"]["student_name"] == "Sara"
-    assert sent["link_url"].endswith(f"/tutor/students/{student['user']['id']}?tab=about#delete-data")
+    assert sent["link_url"].endswith(
+        f"/tutor/students/{student['user']['id']}?tab=about#delete-data"
+    )
     assert [n.status for n in await _messages()] == [NotificationStatus.sent]
 
 
