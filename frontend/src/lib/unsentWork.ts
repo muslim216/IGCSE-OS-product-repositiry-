@@ -1,11 +1,66 @@
 import { useEffect, useState } from "react";
-import { useMutationState, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import {
+  useMutationState,
+  useQueryClient,
+  type MutationState,
+  type QueryClient,
+} from "@tanstack/react-query";
 import { friendlyError } from "./errors";
 import { LeftWhileSending, isAbort } from "./uploadRefused";
 
 const UNSENT = "unsent-work";
 
 type Work = { files: File[]; typed?: string };
+
+/** When the work the server holds was sent, from the page's own query for it: null
+ *  for none held, undefined while that is not known. */
+type HeldAt = string | null | undefined;
+
+export function heldAt(query: {
+  isSuccess: boolean;
+  data?: { submitted_at?: string | null } | null;
+}): HeldAt {
+  return query.isSuccess ? (query.data?.submitted_at ?? null) : undefined;
+}
+
+/** What was true when a send began, and when it ended. */
+type Send = { before: HeldAt; began: number; ended: number };
+
+/** How far a phone's clock may be from the server's. */
+const CLOCKS_APART_MS = 60_000;
+
+function sameWork(a: Work, b: Work) {
+  return (
+    (a.typed ?? "") === (b.typed ?? "") &&
+    a.files.length === b.files.length &&
+    a.files.every((file, i) => file === b.files[i])
+  );
+}
+
+/** A send whose connection went before an answer came (`upload` in
+ *  `api/client.ts`): the one failure in which the work may have arrived. */
+const answerLost = (state: MutationState) =>
+  state.status === "error" && state.error instanceof TypeError;
+
+/**
+ * Whether a send that failed got there after all, so that what is on this page is
+ * what the server holds.
+ *
+ * True only when it is certain. The page then lets the work go, and any doubt has
+ * to keep it: keeping what was sent costs the student a second look, and letting
+ * go of what was not costs them the work.
+ */
+function arrived(state: MutationState | undefined, work: Work, now: HeldAt) {
+  if (!state || !answerLost(state) || !now) return false;
+  const send = state.context as Send | undefined;
+  // Not known what was there before, so what is there now may be old.
+  if (!send || send.before === undefined || now === send.before) return false;
+  // Sent from another device, before this or after it.
+  const at = Date.parse(now);
+  if (at < send.began - CLOCKS_APART_MS || at > send.ended + CLOCKS_APART_MS) return false;
+  // A page added since, or taken out, has not been sent.
+  return sameWork(state.variables as Work, work);
+}
 
 /** Anything the student would have to do again. A date or a tick is not. */
 function hasWork(work: Work | undefined) {
@@ -36,10 +91,6 @@ export function useAskBeforeLosingWork() {
  * cost is that reloading loses it, so the browser asks first
  * (`useAskBeforeLosingWork`).
  *
- * `sentAt` is when the work the server holds was sent, or nothing while it holds
- * none. It is how a send that failed only because its answer was lost is told
- * from one that never arrived.
- *
  * `kind` and `id` must not change while the page is up: key the page by its id,
  * or one piece of homework's answers would be shown on another.
  */
@@ -47,7 +98,7 @@ export function useUnsentWork<T extends Work>(
   kind: "homework" | "past-paper" | "mock",
   id: number,
   empty: () => T,
-  sentAt: string | null | undefined,
+  held: HeldAt,
 ) {
   const queryClient = useQueryClient();
   const [work, setWork] = useState<T>(() => keptWork<T>(queryClient, kind, id) ?? empty());
@@ -99,8 +150,24 @@ export function useUnsentWork<T extends Work>(
     mutationKey: sendKey,
     gcTime: Infinity,
     networkMode: "always" as const,
-    // What the server held before, to know this send by (`arrived`).
-    onMutate: () => sentAt ?? null,
+    onMutate: (sent: T): Send => {
+      const began = Date.now();
+      const lost = queryClient
+        .getMutationCache()
+        .findAll({ mutationKey: sendKey, exact: true })
+        .map((send) => send.state)
+        .filter(answerLost)
+        .at(-1);
+      if (!lost) return { before: held, began, ended: began };
+      // An earlier try may be the one that turns up. The same work can count from
+      // there; changed work cannot tell which of the two arrived.
+      const first = lost.context as Send;
+      const same = sameWork(lost.variables as Work, sent);
+      return { before: same ? first.before : undefined, began: first.began, ended: began };
+    },
+    onSettled: (_data: unknown, _error: unknown, _sent: T, send: Send | undefined) => {
+      if (send) send.ended = Date.now();
+    },
   };
 
   // True on every page for this work, not only the one it was sent from: a
@@ -114,16 +181,13 @@ export function useUnsentWork<T extends Work>(
   const sending = lastSend?.status === "pending";
   // Read from the same place, so a send that fails after the student has left is
   // still explained on the page they come back to.
-  const failed = lastSend?.status === "error";
-  // The work got there and only the answer was lost: saying it failed, beside the
-  // time it was sent, would have the student send it all again.
-  const arrived = failed && Boolean(sentAt) && sentAt !== lastSend.context;
-  const failure = failed ? lastSend.error : null;
+  const failure = lastSend?.status === "error" ? lastSend.error : null;
+  const gotThere = arrived(lastSend, work, held);
   useEffect(() => {
-    if (arrived) clear();
+    if (gotThere) clear();
     // `clear` is new on every render and reads only what is listed.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [arrived, queryClient, kind, id]);
+  }, [gotThere, queryClient, kind, id]);
 
   return {
     work,

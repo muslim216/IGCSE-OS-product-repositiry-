@@ -19,7 +19,7 @@ import { SectionCard } from "../components/ui";
 import { formatDateTime } from "../lib/dates";
 import { friendlyError } from "../lib/errors";
 import { useMarkingRefetchInterval } from "../lib/markingPoll";
-import { sendProblem, useUnsentWork } from "../lib/unsentWork";
+import { heldAt, sendProblem, useUnsentWork } from "../lib/unsentWork";
 
 const BACK = { to: "/student/homework", label: "Homework" };
 
@@ -54,7 +54,7 @@ function SubmitHomework({ id }: Readonly<{ id: number }>) {
       files: [] as File[],
       typed: "",
     }),
-    view.data?.submitted_at,
+    heldAt(view),
   );
 
   const up = useUpload();
