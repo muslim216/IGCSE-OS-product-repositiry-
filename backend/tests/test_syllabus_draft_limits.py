@@ -601,16 +601,18 @@ def test_a_stored_tree_nested_past_any_syllabus_is_refused_in_words():
     """Apply's own check, for a draft stored before saving had this limit."""
     from app.services.syllabus_extraction import DraftNotValid, check_draft
 
+    draft = _nested(250)
     with pytest.raises(DraftNotValid, match="too many levels"):
-        check_draft(_nested(250))
+        check_draft(draft)
 
 
 @pytest.mark.parametrize("chapters", [None, "1", [None, 1, {"topics": None}, {"topics": [1]}]])
 def test_a_stored_draft_of_the_wrong_shape_is_refused_not_a_crash(chapters):
     from app.services.syllabus_extraction import DraftNotValid, check_draft
 
+    draft = draft_of(chapters=chapters)
     with pytest.raises(DraftNotValid):
-        check_draft({**draft_of(chapters=[]), "chapters": chapters})
+        check_draft(draft)
 
 
 async def test_apply_counts_the_rows_before_it_reads_them(client, tutor, uploaded):
