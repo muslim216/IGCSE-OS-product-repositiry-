@@ -77,6 +77,9 @@ _BY_LINK = "one piece of work, opened by its own link"
 # Reads that keep the child on purpose, so nobody "fixes" them:
 #   groups.tutor_teaches_student, groups.live_classes_taught_by,
 #   students._tutor_student, erasure._linked_child: who may undo or export.
+#   activity._deletion_requests: the bell says a parent asked for the deletion and
+#     leads to the undo. `/me/activity` is not in STILL_SHOWN, because the child's
+#     work must leave it: `test_activity_deletion.py` proves both.
 #   assignments.replace_questions, mocks.assign_mock_group: questions stay locked
 #     once handed in, or an undo brings back marks on questions that are gone.
 #   meeting_integrations._apply: matched, or the whole class's absences are
@@ -85,9 +88,6 @@ _BY_LINK = "one piece of work, opened by its own link"
 #   today.auto_marked_count and the agreement rate in analytics.group_analytics:
 #     they measure the AI, not the class.
 #   averaging, student_crm, data_export, erasure: one child, not a class.
-#   activity._deletion_requests: the bell says a parent asked for the deletion and
-#     leads to the undo. `/me/activity` is not in STILL_SHOWN, because the child's
-#     work must leave it: `test_activity.py` seeds a request and proves both.
 
 #: Routes that still show the child while the deletion is pending, each with why.
 #: Exact: a route that stops showing them must leave this list.

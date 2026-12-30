@@ -1,7 +1,7 @@
 """T-131: a parent asks to delete their child's data, and the child's tutors are told.
 
 Who is told and who is not, the words, the second check at sending, and that the
-wipe takes the messages with it. The line in the bell is in `test_activity.py`.
+wipe takes the messages with it. The line in the bell is in `test_activity_deletion.py`.
 """
 
 from datetime import datetime, timedelta, timezone
