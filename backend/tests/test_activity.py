@@ -15,6 +15,7 @@ def marked_by_ai(fake_ai, monkeypatch):
     result = MarkingResult(
         questions=[
             QuestionMarkDraft(
+                item=1,
                 number="1",
                 transcription="An isotope has the same protons, different neutrons.",
                 proposed_marks=1,
@@ -22,6 +23,7 @@ def marked_by_ai(fake_ai, monkeypatch):
                 confidence="high",
             ),
             QuestionMarkDraft(
+                item=2,
                 number="2",
                 transcription="Ionic bonding is electrostatic attraction.",
                 proposed_marks=2,

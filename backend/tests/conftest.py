@@ -338,6 +338,8 @@ async def tutor(client):
 
 PDF_BYTES = b"%PDF-1.4 fake test pdf"
 PNG_BYTES = b"\x89PNG\r\n\x1a\n fake test png"
+#: A number of marks no integer column takes, so the write fails in the database.
+TOO_BIG_TO_STORE = 10**30
 
 
 @pytest.fixture

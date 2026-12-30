@@ -467,7 +467,7 @@ def test_the_marking_prompt_moved_when_it_started_reading_them():
     which the mark scheme was absolute."""
     from app.services import prompts
 
-    assert prompts.PROMPTS["marking"].version == "v5"
+    assert prompts.PROMPTS["marking"].version == "v6"
 
 
 async def test_created_at_is_on_upload_list_and_patch_responses(client, tutor, subject):

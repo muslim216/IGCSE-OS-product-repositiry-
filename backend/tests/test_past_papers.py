@@ -35,7 +35,7 @@ from app.services import storage
 from app.services.submission_kind import PAST_PAPER, kind_of
 from app.services.work import create_work, parent_of
 from app.workers.jobs import JOB_STALL_SECONDS, process_one_job
-from tests.conftest import PDF_BYTES, PNG_BYTES
+from tests.conftest import PDF_BYTES, PNG_BYTES, TOO_BIG_TO_STORE
 from tests.factories import make_mistake_category, make_past_paper, subject_defaults
 from tests.test_admin_org_scope import _admin_headers
 
@@ -75,6 +75,7 @@ def _marking_double(fake_ai, *, confidence="high"):
         MarkingResult(
             questions=[
                 QuestionMarkDraft(
+                    item=1,
                     number="1",
                     transcription="a",
                     proposed_marks=2,
@@ -82,6 +83,7 @@ def _marking_double(fake_ai, *, confidence="high"):
                     confidence=confidence,
                 ),
                 QuestionMarkDraft(
+                    item=2,
                     number="2",
                     transcription="b",
                     proposed_marks=3,
@@ -1587,14 +1589,12 @@ async def test_a_re_read_that_fails_in_the_database_still_says_why(
     monkeypatch,
     fake_ai,  # noqa: F811
 ):
-    """Two questions read with the same number break the paper's unique
-    (past_paper_id, number) at flush. Committing the reason on top of that
-    failed too, and since a fix clears the reason before it queues the read,
-    the paper was stranded "being read": off the to-do list, and refused by
-    both fixes."""
+    """A value the database refuses fails the read at flush. The reason has to be
+    written on a clean transaction, or the paper would stay "being read": off
+    the to-do list, and refused by both fixes."""
     from app.services.extraction import ExtractedQuestion, PastPaperExtractionResult
 
-    question = {"text_summary": "x", "max_marks": 2, "topic_codes": [], "has_mark_scheme": True}
+    question = {"text_summary": "x", "topic_codes": [], "has_mark_scheme": True}
     monkeypatch.setattr(
         "app.services.extraction.structured_complete",
         fake_ai(
@@ -1603,8 +1603,8 @@ async def test_a_re_read_that_fails_in_the_database_still_says_why(
                 session_label="S",
                 paper_number="P",
                 questions=[
-                    ExtractedQuestion(number="1", **question),
-                    ExtractedQuestion(number="1", **question),
+                    ExtractedQuestion(number="1", max_marks=2, **question),
+                    ExtractedQuestion(number="2", max_marks=TOO_BIG_TO_STORE, **question),
                 ],
             )
         ),

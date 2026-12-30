@@ -1,6 +1,7 @@
-"""WS2: the auto-marking trust model — confident scheme-backed marks count
-without a tutor, everything else queues for review, overrides are audited, and
-a student can contest any mark that counted."""
+"""WS2: the auto-marking trust model — a confident scheme-backed mark is
+pre-filled and waits for the tutor's sign-off, or counts by itself where
+`marks_count_at_once` turns that on. Everything else queues for review,
+overrides are audited, and a student can contest any mark that counted."""
 
 import pytest
 from sqlalchemy import select
@@ -71,6 +72,7 @@ def _confident_result(*, confidence="high"):
     return MarkingResult(
         questions=[
             QuestionMarkDraft(
+                item=1,
                 number="1",
                 transcription="Same protons, different neutrons.",
                 proposed_marks=2,
@@ -78,6 +80,7 @@ def _confident_result(*, confidence="high"):
                 confidence=confidence,
             ),
             QuestionMarkDraft(
+                item=2,
                 number="2",
                 transcription="Electrostatic attraction between oppositely charged ions.",
                 proposed_marks=3,
@@ -175,6 +178,7 @@ async def test_auto_finalized_marks_become_readiness_evidence(
             MarkingResult(
                 questions=[
                     QuestionMarkDraft(
+                        item=1,
                         number="1",
                         transcription="ok",
                         proposed_marks=2,
@@ -182,6 +186,7 @@ async def test_auto_finalized_marks_become_readiness_evidence(
                         confidence="high",
                     ),
                     QuestionMarkDraft(
+                        item=2,
                         number="2",
                         transcription="ok",
                         proposed_marks=3,
@@ -259,6 +264,7 @@ async def test_a_no_scheme_question_is_marked_but_flagged_unsure(
             MarkingResult(
                 questions=[
                     QuestionMarkDraft(
+                        item=1,
                         number="1",
                         transcription="a",
                         proposed_marks=2,
@@ -266,6 +272,7 @@ async def test_a_no_scheme_question_is_marked_but_flagged_unsure(
                         confidence="high",
                     ),
                     QuestionMarkDraft(
+                        item=2,
                         number="2",
                         transcription="b",
                         proposed_marks=3,
@@ -309,6 +316,7 @@ async def test_finalize_only_needs_the_unsure_questions_resolved(
             MarkingResult(
                 questions=[
                     QuestionMarkDraft(
+                        item=1,
                         number="1",
                         transcription="a",
                         proposed_marks=2,
@@ -316,6 +324,7 @@ async def test_finalize_only_needs_the_unsure_questions_resolved(
                         confidence="high",
                     ),
                     QuestionMarkDraft(
+                        item=2,
                         number="2",
                         transcription="b",
                         proposed_marks=3,
@@ -409,6 +418,7 @@ async def test_setting_a_mark_for_the_first_time_is_not_an_override(
             MarkingResult(
                 questions=[
                     QuestionMarkDraft(
+                        item=1,
                         number="1",
                         transcription="a",
                         proposed_marks=2,
@@ -416,6 +426,7 @@ async def test_setting_a_mark_for_the_first_time_is_not_an_override(
                         confidence="high",
                     ),
                     QuestionMarkDraft(
+                        item=2,
                         number="2",
                         transcription="b",
                         proposed_marks=3,
@@ -555,6 +566,7 @@ async def test_a_remark_cannot_be_requested_on_an_unmarked_question(
             MarkingResult(
                 questions=[
                     QuestionMarkDraft(
+                        item=1,
                         number="1",
                         transcription="a",
                         proposed_marks=2,
@@ -562,6 +574,7 @@ async def test_a_remark_cannot_be_requested_on_an_unmarked_question(
                         confidence="high",
                     ),
                     QuestionMarkDraft(
+                        item=2,
                         number="2",
                         transcription="b",
                         proposed_marks=3,

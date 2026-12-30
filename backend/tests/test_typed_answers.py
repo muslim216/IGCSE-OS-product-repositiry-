@@ -160,6 +160,7 @@ async def typed_setup(client, tutor, student, published_assignment, monkeypatch,
             MarkingResult(
                 questions=[
                     QuestionMarkDraft(
+                        item=1,
                         number="1",
                         transcription=ANSWER,
                         proposed_marks=2,
