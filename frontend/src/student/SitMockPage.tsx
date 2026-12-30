@@ -11,7 +11,7 @@ import { useFocusSubmitOnFailure, useUpload } from "../lib/photoUpload";
 import { ErrorState, NotFoundState, PageHeader, PageSkeleton } from "../components/page";
 import { SectionCard } from "../components/ui";
 import { formatDateTime } from "../lib/dates";
-import { heldAt, sendProblem, useUnsentWork } from "../lib/unsentWork";
+import { sendProblem, useUnsentWork } from "../lib/unsentWork";
 
 const BACK = { to: "/student/mocks", label: "Mocks" };
 
@@ -89,7 +89,7 @@ function SitMock({ id }: Readonly<{ id: number }>) {
       files: [] as File[],
       typed: "",
     }),
-    heldAt(submission),
+    submission,
   );
 
   const up = useUpload();

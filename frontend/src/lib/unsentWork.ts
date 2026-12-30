@@ -12,16 +12,16 @@ const UNSENT = "unsent-work";
 
 type Work = { files: File[]; typed?: string };
 
-/** When the work the server holds was sent, from the page's own query for it: null
- *  for none held, undefined while that is not known. */
+/** When the work the server holds was sent: null for none held, undefined while
+ *  that is not known. */
 type HeldAt = string | null | undefined;
 
-export function heldAt(query: {
+/** The page's own query for what the server holds, as far as is needed here. */
+type HeldQuery = {
   isSuccess: boolean;
   data?: { submitted_at?: string | null } | null;
-}): HeldAt {
-  return query.isSuccess ? (query.data?.submitted_at ?? null) : undefined;
-}
+  dataUpdatedAt: number;
+};
 
 /** What was true when a send began, and when it ended. */
 type Send = { before: HeldAt; began: number; ended: number };
@@ -94,6 +94,8 @@ export function useAskBeforeLosingWork() {
  * cost is that reloading loses it, so the browser asks first
  * (`useAskBeforeLosingWork`).
  *
+ * `query` is the page's own for what the server holds of this work.
+ *
  * `kind` and `id` must not change while the page is up: key the page by its id,
  * or one piece of homework's answers would be shown on another.
  */
@@ -101,9 +103,10 @@ export function useUnsentWork<T extends Work>(
   kind: "homework" | "past-paper" | "mock",
   id: number,
   empty: () => T,
-  held: HeldAt,
+  query: HeldQuery,
 ) {
   const queryClient = useQueryClient();
+  const held: HeldAt = query.isSuccess ? (query.data?.submitted_at ?? null) : undefined;
   const [work, setWork] = useState<T>(() => keptWork<T>(queryClient, kind, id) ?? empty());
   // Bumped when the work has gone, so a file picker keyed on it stops listing
   // the files: still showing them would read as "not sent yet".
@@ -145,6 +148,22 @@ export function useUnsentWork<T extends Work>(
   );
 
   const sendKey = [UNSENT, kind, id];
+  /** What the server held before this send, if that is sure. An earlier send may be
+      the one that turns up later, whatever became of it here. */
+  function before(sent: T): HeldAt {
+    const last = queryClient
+      .getMutationCache()
+      .findAll({ mutationKey: sendKey, exact: true })
+      .map((send) => send.state)
+      .reverse()
+      .find((state) => state.status === "success" || state.status === "error");
+    if (!last) return held;
+    const earlier = last.context as Send;
+    if (last.status === "success") return query.dataUpdatedAt >= earlier.ended ? held : undefined;
+    // For the same work either will do. Changed work cannot tell which arrived.
+    return sameWork(last.variables as Work, sent) ? earlier.before : undefined;
+  }
+
   /** How a page sends this work. A failed send is kept for as long as the work
       is, or a student back after five minutes would find their photos and no word
       of why. And it is tried even when the browser thinks it is offline: waiting
@@ -155,17 +174,7 @@ export function useUnsentWork<T extends Work>(
     networkMode: "always" as const,
     onMutate: (sent: T): Send => {
       const began = Date.now();
-      const lost = queryClient
-        .getMutationCache()
-        .findAll({ mutationKey: sendKey, exact: true })
-        .map((send) => send.state)
-        .reverse()
-        .find(answerLost);
-      if (!lost) return { before: held, began, ended: began };
-      // An earlier try may be the one that turns up. For the same work either will
-      // do; changed work cannot tell which of the two arrived.
-      const same = sameWork(lost.variables as Work, sent);
-      return { before: same ? (lost.context as Send).before : undefined, began, ended: began };
+      return { before: before(sent), began, ended: began };
     },
     onSettled: (_data: unknown, _error: unknown, _sent: T, send: Send | undefined) => {
       if (send) send.ended = Date.now();

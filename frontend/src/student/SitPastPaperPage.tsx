@@ -16,7 +16,7 @@ import { Button, Field, FileInput, Input, UploadStatus } from "../components/con
 import { useFocusSubmitOnFailure, useUpload } from "../lib/photoUpload";
 import { ErrorState, NotFoundState, PageHeader, PageSkeleton } from "../components/page";
 import { SectionCard } from "../components/ui";
-import { heldAt, sendProblem, useUnsentWork } from "../lib/unsentWork";
+import { sendProblem, useUnsentWork } from "../lib/unsentWork";
 import { useMarkingRefetchInterval } from "../lib/markingPoll";
 import { formatCalendarDate, formatDateTime } from "../lib/dates";
 
@@ -50,7 +50,7 @@ function SitPastPaper({ id }: Readonly<{ id: number }>) {
       timed: true,
       minutes: "",
     }),
-    heldAt(attempt),
+    attempt,
   );
 
   const up = useUpload();

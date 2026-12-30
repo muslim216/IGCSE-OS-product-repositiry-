@@ -513,6 +513,61 @@ test("a past paper's date put right after a lost answer is kept", async () => {
   expect(client.getQueriesData({ queryKey: ["unsent-work"] })).toHaveLength(1);
 });
 
+test("a page added after a send that worked is not taken for it", async () => {
+  const client = start("/student/homework/4");
+  add(await photos(), page("1.pdf"));
+  stubXhr(() => ({ status: 200, body: NOT_SENT }));
+  // It arrives, and the signal goes before the page can ask what is held now.
+  offline();
+  await send();
+  await waitFor(() => expect(screen.queryByText("1.pdf")).not.toBeInTheDocument());
+  // Still being asked for, as with a signal that comes and goes.
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(() => new Promise(() => {})),
+  );
+  client.setQueryData(["my-submission", 4], NOT_SENT, { updatedAt: Date.now() - 1000 });
+  add(await photos(), page("2.pdf"));
+  lostAnswer();
+  await send();
+  await screen.findByRole("alert");
+  serverHolds(new Date().toISOString());
+  await act(() => client.refetchQueries());
+  await stillThere("2.pdf");
+});
+
+test("after a send that worked, the next one can be known too", async () => {
+  start("/student/homework/4");
+  add(await photos(), page("1.pdf"));
+  const first = new Date(Date.now() - 1000).toISOString();
+  stubXhr(() => ({ status: 200, body: NOT_SENT }));
+  serverHolds(first);
+  await send();
+  await screen.findByText(/Submitted \d/);
+  await settled();
+  add(await photos(), page("2.pdf"));
+  lostAnswer();
+  serverHolds(new Date(Date.now() + 1000).toISOString());
+  await send();
+  await waitFor(() => expect(screen.queryByText("2.pdf")).not.toBeInTheDocument());
+});
+
+test("a page added after the server broke off is not taken for what it had", async () => {
+  const client = start("/student/homework/4");
+  add(await photos(), page("1.pdf"));
+  stubXhr(() => ({ status: 504, body: { detail: "Too slow" } }));
+  await send();
+  await screen.findByRole("alert");
+  await settled();
+  add(await photos(), page("2.pdf"));
+  lostAnswer();
+  await send();
+  await settled();
+  serverHolds(new Date().toISOString());
+  await act(() => client.refetchQueries());
+  await stillThere("1.pdf", "2.pdf");
+});
+
 test("work sent from another device between two tries is not taken for either", async () => {
   start("/student/homework/4");
   add(await photos(), page("1.pdf"));
