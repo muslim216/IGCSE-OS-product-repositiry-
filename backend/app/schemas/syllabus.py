@@ -81,7 +81,8 @@ TREE_DEPTH_MAX = 3
 SAVED_DEPTH_MAX = 10
 # Rows in one syllabus, chapters and topics together. Each is a database write at
 # apply. The longest specifications run to several hundred, so this only ever
-# stops a document that is not one syllabus.
+# stops a document that is not one syllabus. `check_draft` counts them first,
+# before this module's models look at any row.
 TREE_ROWS_MAX = 2000
 
 # Lone surrogates too: they cannot be encoded as UTF-8, so Postgres cannot
@@ -167,22 +168,10 @@ class SyllabusDraftChecked(BaseModel):
 
     @model_validator(mode="after")
     def _tree_is_applicable(self) -> SyllabusDraftChecked:
-        rows = len(self.chapters) + sum(_count(c.topics) for c in self.chapters)
-        if rows > TREE_ROWS_MAX:
-            raise PydanticCustomError(
-                "too_many_rows",
-                "This syllabus has {rows} chapters and topics, and a subject can hold "
-                "{most}. Upload only the part you teach",
-                {"rows": rows, "most": TREE_ROWS_MAX},
-            )
         for c, chapter in enumerate(self.chapters):
             for t, topic in enumerate(chapter.topics):
                 _check_node(topic, at=(c, t), above=())
         return self
-
-
-def _count(nodes: list[SyllabusTopicChecked]) -> int:
-    return sum(1 + _count(node.children) for node in nodes)
 
 
 def _check_node(node: SyllabusTopicChecked, *, at: tuple[int, ...], above: tuple[str, ...]) -> None:

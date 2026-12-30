@@ -34,6 +34,7 @@ from app.schemas.syllabus import (
     SUBJECT_NAME_MAX,
     TOPIC_CODE_MAX,
     TOPIC_TITLE_MAX,
+    TREE_ROWS_MAX,
     WEIGHT_MAX,
     SyllabusDraft,
     SyllabusDraftChecked,
@@ -310,20 +311,32 @@ class DraftNotValid(Exception):
     """A draft that cannot be saved or applied, with the reason in words for the tutor."""
 
 
-def _deeper_than(draft: dict, most: int) -> bool:
-    """Whether the tree has more than `most` levels, the chapters being the first.
+def _rows_and_levels(draft: dict) -> tuple[int, int]:
+    """How many chapters and topics the tree holds, and how many levels deep it
+    goes, the chapters being the first.
 
-    One level at a time rather than by calling itself: the schema lets a tree
-    through deeper than `_tidy`, which calls itself several times per level, has
-    stack for (T-034)."""
-    level = [topic for chapter in draft["chapters"] for topic in chapter["topics"]]
-    depth = 1
-    while level:
-        depth += 1
-        if depth > most:
-            return True
-        level = [child for topic in level for child in topic["children"]]
-    return False
+    One level at a time rather than by calling itself: this is what bounds a
+    draft, so it has to be safe on one that nothing has bounded yet. It reads
+    stored drafts too, so anything that is not a list of rows counts as none."""
+    rows = levels = 0
+    level: list = [draft]
+    key = "chapters"
+    while True:
+        lists = [node.get(key) for node in level if isinstance(node, dict)]
+        level = [item for items in lists if isinstance(items, list) for item in items]
+        if not level:
+            return rows, levels
+        rows += len(level)
+        levels += 1
+        key = "topics" if levels == 1 else "children"
+
+
+def _refuse_too_many_levels(levels: int) -> None:
+    if levels > SAVED_DEPTH_MAX:
+        raise DraftNotValid(
+            "This syllabus has too many levels. A syllabus goes chapter, topic, sub-topic, "
+            "no further."
+        )
 
 
 def tidy_for_save(draft: dict) -> dict:
@@ -339,11 +352,8 @@ def tidy_for_save(draft: dict) -> dict:
     which a JSON column on Postgres cannot store, and a tree nested far past
     any syllabus, which the page cannot produce.
     """
-    if _deeper_than(draft, SAVED_DEPTH_MAX):
-        raise DraftNotValid(
-            "This syllabus has too many levels to save. A syllabus goes chapter, topic, "
-            "sub-topic, no further."
-        )
+    _, levels = _rows_and_levels(draft)
+    _refuse_too_many_levels(levels)
     tidy = _tidy(draft)
     for at, node in _every_node(tidy):
         weight = node.get("weight")
@@ -362,7 +372,18 @@ def check_draft(raw: object) -> SyllabusDraftChecked:
     draft, the tutor's own text and already on their screen, but never
     Pydantic's echo of the input or anything from the database.
     """
-    data = _tidy(raw) if isinstance(raw, dict) else raw
+    data = raw
+    if isinstance(raw, dict):
+        # Before anything reads the rows themselves: tidying and checking a
+        # draft both cost more the bigger it is (T-034).
+        rows, levels = _rows_and_levels(raw)
+        if rows > TREE_ROWS_MAX:
+            raise DraftNotValid(
+                f"This syllabus has {rows} chapters and topics, and a subject can hold "
+                f"{TREE_ROWS_MAX}. Upload only the part you teach."
+            )
+        _refuse_too_many_levels(levels)
+        data = _tidy(raw)
     try:
         return SyllabusDraftChecked.model_validate(data)
     except ValidationError as exc:
@@ -384,7 +405,7 @@ _NODE_FIELDS = {
     "topics": "topic list",
     "children": "sub-topic list",
 }
-_OUR_OWN_WORDS = {"too_deep", "repeats_ancestor", "too_many_rows"}
+_OUR_OWN_WORDS = {"too_deep", "repeats_ancestor"}
 _NUMBER_PROBLEMS = {
     "finite_number",
     "greater_than",

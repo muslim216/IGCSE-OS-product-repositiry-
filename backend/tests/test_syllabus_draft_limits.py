@@ -23,7 +23,7 @@ from sqlalchemy.engine import make_url
 
 from app.db import async_session
 from app.models import Chapter, Subject, SyllabusUpload
-from app.schemas.syllabus import SAVED_DEPTH_MAX
+from app.schemas.syllabus import SAVED_DEPTH_MAX, TREE_ROWS_MAX
 from tests.test_syllabus_upload import CHAPTERS, draft_of, extraction_returning, upload_pdf
 
 # The owner's real failing draft (upload #4). From the owner's Render log: the
@@ -592,10 +592,46 @@ async def test_put_refuses_a_tree_nested_past_any_syllabus(client, tutor, upload
     refused = await _put(client, tutor, uploaded, _nested(depth))
     assert refused.status_code == 422, refused.text
     assert refused.json()["detail"] == (
-        "This syllabus has too many levels to save. A syllabus goes chapter, topic, "
-        "sub-topic, no further."
+        "This syllabus has too many levels. A syllabus goes chapter, topic, sub-topic, no further."
     )
     assert await _stored(uploaded) == before
+
+
+def test_a_stored_tree_nested_past_any_syllabus_is_refused_in_words():
+    """Apply's own check, for a draft stored before saving had this limit."""
+    from app.services.syllabus_extraction import DraftNotValid, check_draft
+
+    with pytest.raises(DraftNotValid, match="too many levels"):
+        check_draft(_nested(250))
+
+
+@pytest.mark.parametrize("chapters", [None, "1", [None, 1, {"topics": None}, {"topics": [1]}]])
+def test_a_stored_draft_of_the_wrong_shape_is_refused_not_a_crash(chapters):
+    from app.services.syllabus_extraction import DraftNotValid, check_draft
+
+    with pytest.raises(DraftNotValid):
+        check_draft({**draft_of(chapters=[]), "chapters": chapters})
+
+
+async def test_apply_counts_the_rows_before_it_reads_them(client, tutor, uploaded):
+    """Every row here is also wrong in two ways. The count is the answer, so the
+    size of a draft is settled before the work that grows with it."""
+    rows = [{"code": "", "title": ""}] * TREE_ROWS_MAX
+    await _put(client, tutor, uploaded, draft_of(chapters=[{**rows[0], "topics": rows}]))
+    refused = await _apply(client, tutor, uploaded)
+    assert refused.status_code == 422, refused.text
+    assert refused.json()["detail"] == (
+        "This syllabus has 2001 chapters and topics, and a subject can hold 2000. "
+        "Upload only the part you teach."
+    )
+
+
+async def test_apply_accepts_a_syllabus_at_the_limit(client, tutor, uploaded):
+    topics = [{"code": f"1.{n}", "title": "T", "weight": 1.0} for n in range(TREE_ROWS_MAX - 1)]
+    chapters = [{"code": "1", "title": "One", "topics": topics}]
+    await _put(client, tutor, uploaded, draft_of(chapters=chapters))
+    applied = await _apply(client, tutor, uploaded)
+    assert applied.status_code == 200, applied.text
 
 
 @pytest.mark.parametrize("where", ["chapters", "topics", "children"])
