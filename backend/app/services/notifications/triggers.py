@@ -37,6 +37,7 @@ from app.models import (
     Assignment,
     AssignmentStatus,
     ErasureRequest,
+    ErasureRequesterRole,
     Group,
     GroupMember,
     Job,
@@ -256,6 +257,7 @@ async def announce_deletion_requested(session: AsyncSession, request: ErasureReq
             await session.scalars(
                 select(ErasureRequest.id).where(
                     ErasureRequest.student_id == request.student_id,
+                    ErasureRequest.requested_role == ErasureRequesterRole.parent,
                     ErasureRequest.id != request.id,
                     ErasureRequest.created_at > request.created_at - timedelta(days=1),
                 )

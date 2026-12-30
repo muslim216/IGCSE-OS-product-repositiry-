@@ -225,7 +225,7 @@ async def test_the_fourth_message_in_a_day_is_not_sent_and_the_bell_still_shows_
     client, tutor, student, asks, inbox
 ):
     # The tutor's own requests do not use up what a parent may send.
-    for _ in range(3):
+    for _ in range(triggers.DELETION_REQUESTS_A_DAY):
         assert (await _ask(client, tutor["headers"], student["user"]["id"])).status_code == 202
         await asks(undo=True)
     for _ in range(3):
