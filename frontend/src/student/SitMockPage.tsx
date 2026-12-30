@@ -89,6 +89,7 @@ function SitMock({ id }: Readonly<{ id: number }>) {
       files: [] as File[],
       typed: "",
     }),
+    submission.data?.submitted_at,
   );
 
   const up = useUpload();

@@ -50,6 +50,7 @@ function SitPastPaper({ id }: Readonly<{ id: number }>) {
       timed: true,
       minutes: "",
     }),
+    attempt.data?.submitted_at,
   );
 
   const up = useUpload();

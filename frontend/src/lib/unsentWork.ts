@@ -36,6 +36,10 @@ export function useAskBeforeLosingWork() {
  * cost is that reloading loses it, so the browser asks first
  * (`useAskBeforeLosingWork`).
  *
+ * `sentAt` is when the work the server holds was sent, or nothing while it holds
+ * none. It is how a send that failed only because its answer was lost is told
+ * from one that never arrived.
+ *
  * `kind` and `id` must not change while the page is up: key the page by its id,
  * or one piece of homework's answers would be shown on another.
  */
@@ -43,6 +47,7 @@ export function useUnsentWork<T extends Work>(
   kind: "homework" | "past-paper" | "mock",
   id: number,
   empty: () => T,
+  sentAt: string | null | undefined,
 ) {
   const queryClient = useQueryClient();
   const [work, setWork] = useState<T>(() => keptWork<T>(queryClient, kind, id) ?? empty());
@@ -90,7 +95,13 @@ export function useUnsentWork<T extends Work>(
       is, or a student back after five minutes would find their photos and no word
       of why. And it is tried even when the browser thinks it is offline: waiting
       for a connection would leave the page sending, with nothing said. */
-  const sendAs = { mutationKey: sendKey, gcTime: Infinity, networkMode: "always" as const };
+  const sendAs = {
+    mutationKey: sendKey,
+    gcTime: Infinity,
+    networkMode: "always" as const,
+    // What the server held before, to know this send by (`arrived`).
+    onMutate: () => sentAt ?? null,
+  };
 
   // True on every page for this work, not only the one it was sent from: a
   // student who left while it was going and came back must not send it twice.
@@ -103,7 +114,16 @@ export function useUnsentWork<T extends Work>(
   const sending = lastSend?.status === "pending";
   // Read from the same place, so a send that fails after the student has left is
   // still explained on the page they come back to.
-  const failure = lastSend?.status === "error" ? lastSend.error : null;
+  const failed = lastSend?.status === "error";
+  // The work got there and only the answer was lost: saying it failed, beside the
+  // time it was sent, would have the student send it all again.
+  const arrived = failed && Boolean(sentAt) && sentAt !== lastSend.context;
+  const failure = failed ? lastSend.error : null;
+  useEffect(() => {
+    if (arrived) clear();
+    // `clear` is new on every render and reads only what is listed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [arrived, queryClient, kind, id]);
 
   return {
     work,

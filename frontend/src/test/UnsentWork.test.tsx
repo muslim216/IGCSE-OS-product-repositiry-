@@ -31,6 +31,19 @@ function answer(url: string): unknown {
   return [];
 }
 
+/** From now on the server holds work sent at this time. */
+function serverHolds(submitted_at: string) {
+  const held = { ...NOT_SENT, submission_id: 9, status: "submitted", submitted_at };
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      const mine = url.includes("/my-submission") || url.includes("/my-attempt");
+      return new Response(JSON.stringify(mine ? held : answer(url)), { status: 200 });
+    }),
+  );
+}
+
 function start(path: string) {
   vi.stubGlobal(
     "fetch",
@@ -312,6 +325,63 @@ test.each(HAND_INS)(
     expect(screen.getByRole("button", { name: button })).toBeEnabled();
   },
 );
+
+const lostAnswer = () =>
+  stubXhr(() => {
+    throw new TypeError("Network request failed");
+  });
+
+test.each(HAND_INS)(
+  "%s that arrived, with only the answer lost, never says it could not be sent",
+  async (_, path, button) => {
+    const client = start(path);
+    add(await photos(), page("1.pdf"));
+    await waitFor(() => expect(screen.getByRole("button", { name: button })).toBeEnabled());
+    lostAnswer();
+    serverHolds("2026-12-30T09:00:00Z");
+    fireEvent.click(screen.getByRole("button", { name: button }));
+
+    await waitFor(() => expect(client.getQueriesData({ queryKey: ["unsent-work"] })).toEqual([]));
+    expect(screen.queryByText("1.pdf")).not.toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  },
+);
+
+test("work sent again that did not arrive still says so, beside the first time it was sent", async () => {
+  start("/student/homework/4");
+  await photos();
+  serverHolds("2026-12-29T09:00:00Z");
+  go("Away");
+  go("Back to it");
+  await screen.findByText(/Submitted 29 Dec/);
+  add(await photos(), page("2.pdf"));
+  lostAnswer();
+  fireEvent.click(screen.getByRole("button", { name: "Submit work" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent(/reach/);
+  await act(() => new Promise((r) => setTimeout(r, 50)));
+  expect(screen.getByRole("alert")).toBeInTheDocument();
+  expect(screen.getByText("2.pdf")).toBeInTheDocument();
+});
+
+test("a lost answer is put right on the next visit, when the page could not ask at the time", async () => {
+  start("/student/homework/4");
+  add(await photos(), page("1.pdf"));
+  lostAnswer();
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => {
+      throw new TypeError("Failed to fetch");
+    }),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Submit work" }));
+  await screen.findByRole("alert");
+  go("Away");
+  serverHolds("2026-12-30T09:00:00Z");
+  go("Back to it");
+  await screen.findByText(/Submitted 30 Dec/);
+  await waitFor(() => expect(screen.queryByText("1.pdf")).not.toBeInTheDocument());
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+});
 
 test("with no connection a send is tried and says it failed, not left spinning", async () => {
   const sent = stubXhr(() => ({ status: 500, body: { detail: "Down" } }));

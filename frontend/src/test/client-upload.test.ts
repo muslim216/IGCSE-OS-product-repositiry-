@@ -286,3 +286,18 @@ test("100 percent means every byte has gone", () => {
   FakeXHR.all[0].upload.onprogress?.({ lengthComputable: true, loaded: 999, total: 1000 });
   expect(onProgress).toHaveBeenCalledWith(99);
 });
+
+test("cancel while the sign-in is being refreshed is a cancel, at once", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(() => new Promise(() => {})),
+  );
+  const ac = new AbortController();
+  const p = upload("/x", new FormData(), { signal: ac.signal });
+  const cancelled = expect(p).rejects.toMatchObject({ name: "AbortError" });
+  void FakeXHR.all[0].respond(401, { detail: "expired" });
+  await Promise.resolve();
+  ac.abort();
+  await cancelled;
+  expect(FakeXHR.all).toHaveLength(1);
+});

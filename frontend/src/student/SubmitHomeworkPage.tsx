@@ -54,6 +54,7 @@ function SubmitHomework({ id }: Readonly<{ id: number }>) {
       files: [] as File[],
       typed: "",
     }),
+    view.data?.submitted_at,
   );
 
   const up = useUpload();
