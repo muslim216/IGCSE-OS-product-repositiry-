@@ -15,6 +15,7 @@ from app.api.deps import (
     form_typed_answer,
 )
 from app.api.file_responses import FILE_RESPONSES, proxied_file
+from app.db import release_connection
 from app.models import (
     PUBLIC_STATUS,
     SETTLED_STATUSES,
@@ -49,6 +50,8 @@ from app.schemas.homework import (
     RemarkRequestCreate,
     RemarkRequestOut,
     ReviewQueueItem,
+    SentPageOut,
+    SentWorkOut,
     StudentAssignment,
     StudentMarkRow,
     StudentSubmissionView,
@@ -448,10 +451,11 @@ async def _best_settled_totals(db, assignment_ids: list[int]) -> dict[int, tuple
     }
 
 
-@router.get("/assignments/{assignment_id}/my-submission", response_model=StudentSubmissionView)
-async def my_submission(
-    assignment_id: int, db: DbSession, user: StudentUser
-) -> StudentSubmissionView:
+async def _own_submission(
+    db, assignment_id: int, user: User
+) -> tuple[Assignment, Submission | None]:
+    """A homework this student may open, and what they themselves handed in for
+    it, if anything. A 404 for homework that is not theirs to open."""
     assignment = await db.get(Assignment, assignment_id)
     if assignment is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Assignment not found")
@@ -469,7 +473,38 @@ async def my_submission(
     )
     if submission is None and await _class_deleted(db, assignment.group_id):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Assignment not found")
+    return assignment, submission
+
+
+@router.get("/assignments/{assignment_id}/my-submission", response_model=StudentSubmissionView)
+async def my_submission(
+    assignment_id: int, db: DbSession, user: StudentUser
+) -> StudentSubmissionView:
+    assignment, submission = await _own_submission(db, assignment_id, user)
     return await _student_view(db, assignment, submission)
+
+
+@router.get("/assignments/{assignment_id}/my-submission/pages")
+async def my_sent_work(
+    assignment_id: int, db: DbSession, user: StudentUser, response: Response
+) -> SentWorkOut:
+    """What the student sent, for them to look back at. Apart from
+    `my-submission`, which is asked for every few seconds while work is being
+    marked and carries the marks."""
+    _, submission = await _own_submission(db, assignment_id, user)
+    if submission is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Assignment not found")
+    pages = await db.scalars(
+        select(SubmissionFile)
+        .where(SubmissionFile.submission_id == submission.id)
+        .order_by(SubmissionFile.position)
+    )
+    response.headers["Cache-Control"] = "no-store, private"
+    return SentWorkOut(
+        submission_id=submission.id,
+        pages=[SentPageOut.model_validate(page) for page in pages],
+        typed_answer=submission.typed_answer,
+    )
 
 
 @router.get("/assignments/{assignment_id}/submissions", response_model=list[SubmissionSummary])
@@ -827,6 +862,8 @@ async def submission_file(
     file = next((f for f in submission.files if f.id == file_id), None)
     if file is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Not found")
+    # The file can take a phone a minute to receive, and needs no database.
+    await release_connection(db)
     # Proxied, not signed: the ownership check above must run on every view
     # (threat review F3). See app/api/file_responses.py.
     return await proxied_file(file.path, mime=file.mime, filename=file.name)

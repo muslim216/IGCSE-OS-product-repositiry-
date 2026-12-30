@@ -394,6 +394,27 @@ class StudentSubmissionView(BaseModel):
     marks: list[StudentMarkRow]
 
 
+class SentPageOut(BaseModel):
+    """One page as the student who sent it sees it. Its own model, not the
+    tutor's `SubmissionFileOut`, so a field added there cannot reach a student."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    name: str
+    mime: str
+
+
+class SentWorkOut(BaseModel):
+    """What a student handed in, and nothing about how it is being marked: a
+    student may read this before their tutor returns the work."""
+
+    submission_id: int
+    #: In the order they were sent.
+    pages: list[SentPageOut]
+    typed_answer: str | None
+
+
 class ReviewQueueItem(BaseModel):
     """One submission waiting on the tutor — the whole marking workload."""
 

@@ -243,6 +243,14 @@ export const myAssignments = () => api<StudentAssignment[]>("/api/v1/me/assignme
 export const mySubmission = (assignmentId: number) =>
   api<StudentSubmissionView>(`/api/v1/assignments/${assignmentId}/my-submission`);
 
+/** What the student handed in, for them to look back at. Nothing in it says how
+ *  the marking is going. */
+export type SentWork = components["schemas"]["SentWorkOut"];
+export type SentPage = components["schemas"]["SentPageOut"];
+
+export const mySentWork = (assignmentId: number, signal?: AbortSignal) =>
+  api<SentWork>(`/api/v1/assignments/${assignmentId}/my-submission/pages`, { signal });
+
 /** Mirrors `MAX_TYPED_ANSWER` in backend/app/schemas/homework.py, which is the
     control — this one is so the student sees the limit while typing rather than
     as a rejected submission. */
@@ -345,9 +353,10 @@ export class FileFetchError extends Error {
  * allow the frontend origin for GET — otherwise `resp.blob()` below rejects.
  * Local disk and MinIO never redirect (`LocalBackend.get_signed_url` returns
  * None), so this only bites once a signing backend is actually configured. */
-export async function fetchFileUrl(path: string): Promise<string> {
+export async function fetchFileUrl(path: string, signal?: AbortSignal): Promise<string> {
   const tokens = getStoredTokens();
   const resp = await fetch(apiUrl(path), {
+    signal,
     redirect: "follow",
     headers: tokens ? { Authorization: `Bearer ${tokens.access_token}` } : {},
   });
